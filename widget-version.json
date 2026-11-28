@@ -3,7 +3,7 @@
   "versionName": "1.5.3",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
   "notes": "v1.5.3 — 예정 열의 산모 이름 옆에 관리사를 붙입니다. 예) 11/30 이다현-이종미 · 배정된 관리사는 검은색, 아직 확정되지 않은 표기(미정·대기·확인·요청·상담)는 빨간색, 관리사가 없으면 회색 '-미배정'. 예정 열을 넓혀 이름과 관리사가 잘리지 않게 했습니다.",
-  "size": 44936,
-  "sha256": "31e07f95e0a74df830362ea57c9133adf5d990882368a40e6d8e2758f2fba9b7",
+  "size": 44940,
+  "sha256": "97ccade425f1507bbf2bb8d04ca766713f6d1c88b5044be2603ce8772d45f908",
   "updatedAt": "2026-11-29"
 }
