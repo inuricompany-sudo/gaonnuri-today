@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "colors": {
+    "ok": "#212121",
+    "warn": "#D32F2F",
+    "warnLight": "#E57373",
+    "done": "#E65100",
+    "muted": "#9E9E9E",
+    "prefix": "#111827"
+  },
+  "unassignedKeywords": ["요청", "상담", "대기", "미정", "확인", "미배정", "미확정"],
+  "unassignedLabel": "미배정",
+  "headers": { "ended": "종료", "today": "오늘", "next": "예정" },
+  "maxLines": { "ended": 24, "today": 24, "next": 24 }
+}
