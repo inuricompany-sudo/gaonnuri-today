@@ -3,7 +3,7 @@
   "versionName": "1.5.5",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
   "notes": "v1.5.5 — ① 새 버전이 나오면 위젯이 백그라운드에서 미리 내려받아 두고 상단 알림으로 알려 줍니다. 알림을 누르면 설치 화면이 바로 열려 [설치] 한 번만 누르면 됩니다(위젯 배지에도 ↓ 표시). ② 색·미확정 키워드·미배정 라벨·열 머리·줄 수 같은 표시 규칙을 서버에서 받아 쓰므로, 이런 규칙은 앱을 다시 설치하지 않아도 다음 갱신 때 바뀝니다.",
-  "size": 50452,
-  "sha256": "391e07250d64c1d54afee2115cde3e673dc111eb760cdc5458f35a621595ccbf",
+  "size": 50540,
+  "sha256": "c0351bb137bf7fbad989f371bd5400afe2e50059efe10dd77f52b5e24f7f18c9",
   "updatedAt": "2026-11-29"
 }
