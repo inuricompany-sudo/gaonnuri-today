@@ -601,12 +601,13 @@ function buildField(f) {
     node = el('<div class="f radio" style="' + styles + '"></div>');
     f.rows.forEach(function (ry, i) {
       var o = el('<div class="opt"><span class="box"></span></div>');
+      if (S.opts[f.id] === i) o.classList.add('on');   // 회신 확인 — 수신자가 고른 항목 표시
       o.addEventListener('click', function () { pickOpt(f, i); });
       node.appendChild(o);
     });
   } else if (f.t === 'area') {
-    node = el('<div class="f area" style="' + styles + '">' +
-      '<span class="ph">눌러서 의견을 입력해 주세요 (선택)</span><span class="val"></span></div>');
+    node = el('<div class="f area' + (S.texts[f.id] ? ' on' : '') + '" style="' + styles + '">' +
+      '<span class="ph">눌러서 의견을 입력해 주세요 (선택)</span><span class="val">' + esc(S.texts[f.id] || '') + '</span></div>');
     node.addEventListener('click', function () { openArea(f); });
   } else if (f.t === 'check') {
     node = el('<div class="f chk" style="' + styles + '" role="checkbox" aria-checked="' + (S.checks[f.id] ? 'true' : 'false') + '">' +
