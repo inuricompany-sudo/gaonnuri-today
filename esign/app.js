@@ -567,7 +567,12 @@ function buildRecipientUi() {
     var l = $('#load'); if (l) l.remove();
     layoutDoc();
     updateBar();
-    if (PREVIEW) { bindZoom(); return; }      // 미리보기에서는 제출 준비·입력 연결을 하지 않습니다
+    if (PREVIEW) {
+      if (REPLY_SIG_PAINT) {                 // 회신 확인 — 받은 서명을 서명란에 그대로 그립니다
+        signFieldIds().forEach(function (id) { if (S.signs[id]) paintSignNode(id, S.signs[id]); });
+      }
+      bindZoom(); return;                    // 미리보기에서는 제출 준비·입력 연결을 하지 않습니다
+    }
     bindUi();
     if (SIG_ONE) {          // 2단계 문서에는 1단계 서명을 그대로 적용
       signFieldIds().forEach(function (id) { S.signs[id] = SIG_ONE; paintSignNode(id, SIG_ONE); });
@@ -1331,6 +1336,7 @@ function isCloseType(c) { return /종료/.test((c && c.type) || ''); }
 /* v34: 상태 3단계 — 대기 / 발송 / 완료 (예전 자료에 빈 값이면 대기로 봅니다) */
 var FILTER = '대기';        // 관리자 목록 필터 탭: 대기 · 발송 · 완료 · 전체
 var PREVIEW = false;        // 미리보기 모드 — 수신자 화면을 읽기 전용으로 그림
+var REPLY_SIG_PAINT = false; // 회신 확인 모드 — 저장된 서명을 서명란에 그림
 var _realApp = null;        // 미리보기에서 잠시 바꾼 app 컨테이너를 되돌리기 위해
 function stOf(c) {
   var s = String((c && c.status) || '');
@@ -1700,21 +1706,18 @@ function openReadonly(token, mode) {
       opts: c.opts || {}, texts: c.texts || {}, filledFirst: false
     };
     CONSENT_OK = true; CONSENT_AT = '';
+    REPLY_SIG_PAINT = reply;
     applyDoc({ ct: c, co: {} });
     buildRecipientUi();
     setTimeout(function () {
       layoutDoc();
-      if (reply) {                       // 회신 확인: 받은 서명을 서명란에 그대로 그립니다
-        signFieldIds().forEach(function (id) {
-          if (S.signs[id]) paintSignNode(id, S.signs[id]);
-        });
-      }
       var b = $('#pvbody .bottombar'); if (b) b.remove();
     }, 90);
   }).catch(function () { toast('네트워크 오류'); });
 }
 function closePreview() {
   PREVIEW = false;
+  REPLY_SIG_PAINT = false;
   var host = document.getElementById('pvsheet'); if (host) host.remove();
   var back = _realApp || document.getElementById('app');
   app = back;
