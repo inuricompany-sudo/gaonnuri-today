@@ -1347,12 +1347,15 @@ var KAKAO_JS_KEY = 'd9c778f46f68a0f4e86b5b5e88b5a859';
 var KAKAO_IMG = 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/og.png?v=2';   // v2: 배너 이미지에서 지사명 제거(카톡 캐시 방지용 쿼리)
 var KAKAO_IMG_CLOSE = 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/og_close.png';   // 종료안내문 전용 배너
 function shareUrlOf(c) { return certLink(c); }
+function recipientBase() {               // 관리자 페이지(admin.html)에서 만든 링크도 수신자용 주소로 나가게
+  return location.origin + location.pathname.replace(/admin\.html$/i, '');
+}
 function duoLinkOf(a, b) {
-  return location.origin + location.pathname + '?t=' + encodeURIComponent(a) + '&t2=' + encodeURIComponent(b);
+  return recipientBase() + '?t=' + encodeURIComponent(a) + '&t2=' + encodeURIComponent(b);
 }
 function certLink(c) {                    // 두 지사 동시 발송이면 링크 1개(두 토큰)
   if (c && c._t2) return duoLinkOf(c.token, c._t2);
-  return location.origin + location.pathname + '?t=' + encodeURIComponent((c && c.token) || '');
+  return recipientBase() + '?t=' + encodeURIComponent((c && c.token) || '');
 }
 function branchLabelOf(c) { return c && c._t2 ? '계룡·논산' : ((c && c.branch) || '계룡'); }
 
