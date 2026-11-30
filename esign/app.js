@@ -521,7 +521,7 @@ function showConsentDetails() {
 }
 
 function buildRecipientUi() {
-  PAGES = isClose() ? CLOSE_PAGES.slice(0) : branchPages(CT.branch);
+  PAGES = isClose() ? CLOSE_PAGES.slice(0) : (isSanmo() ? SANMO_PAGES.slice(0) : branchPages(CT.branch));
   fieldEls = {}; pageEls = {};
   app.innerHTML = '';
   var top = el(
