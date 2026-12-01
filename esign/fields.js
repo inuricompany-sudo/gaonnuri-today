@@ -89,3 +89,75 @@ var CLOSE_FIELDS = [
 
 var FIELDS = CONTRACT_FIELDS;
 var CLOSE_PAGES = [1, 2, 3, 4, 5];
+
+/* ────────────────────────────────────────────────────────────────
+   산모계약서 — 이폼사인 `(논산지사) 가온누리 계약서 (안내문)` 7쪽 그대로
+   · 원본: 가온누리안내문(1) · 업무계획표(2) · 산후도우미이용계약서(3~5) · 계약금산출(6) · 본인부담영수증(7)
+   · 수신자(산모) 작성: 3쪽 동의 4항목(sc1~sc4) + 서명 3곳(sig1~sig3)
+     나머지 칸은 발송인이 미리 채우는 칸이라 읽기 전용으로 표시합니다
+     (좌표는 이폼사인 양식 원본 spec.json의 pt 값 그대로)
+   ──────────────────────────────────────────────────────────────── */
+var SANMO_FIELDS = [
+  /* 3쪽 · 개인정보 수집·이용 및 제3자 제공 동의서 */
+  {id:'sc1', t:'check', p:3, x:293.25, y:590.25, w:22.5, h:22.5, req:true},
+  {id:'sc2', t:'check', p:3, x:293.25, y:605.25, w:22.5, h:22.5, req:true},
+  {id:'sc3', t:'check', p:3, x:293.25, y:621.75, w:22.5, h:22.5, req:true},
+  {id:'sc4', t:'check', p:3, x:293.25, y:637.5, w:22.5, h:22.5, req:true},
+  {id:'s_applicant', t:'text', p:3, x:273.75, y:804, w:124.5, h:15.75, src:'name'},
+  {id:'sd_y', t:'text', p:3, x:279, y:779.25, w:59.25, h:17.25, src:'yyyy'},
+  {id:'sd_m', t:'text', p:3, x:343.5, y:779.25, w:59.25, h:17.25, src:'mm'},
+  {id:'sd_d', t:'text', p:3, x:405.75, y:779.25, w:59.25, h:17.25, src:'dd'},
+  {id:'sig1', t:'sign', p:3, x:447.75, y:795.75, w:39.75, h:23.25, src:'sig1', req:true},
+
+  /* 4쪽 · 산모·신생아 건강관리 서비스 이용계약서 (1쪽) */
+  {id:'k_name', t:'text', p:4, x:147.75, y:153, w:77.25, h:18.75, src:'name'},
+  {id:'k_birth', t:'text', p:4, x:282, y:153, w:85.5, h:19.5, src:'birth'},
+  {id:'k_phone', t:'text', p:4, x:409.5, y:153, w:123, h:19.5, src:'phone'},
+  {id:'k_addr', t:'text', p:4, x:192.75, y:174, w:337.5, h:23.25, src:'address'},
+  {id:'k_sy', t:'text', p:4, x:122.25, y:459, w:42.75, h:17.25, src:'startY'},
+  {id:'k_sm', t:'text', p:4, x:180.75, y:459, w:33, h:17.25, src:'startM'},
+  {id:'k_sd', t:'text', p:4, x:231, y:459, w:30.75, h:17.25, src:'startD'},
+  {id:'k_ey', t:'text', p:4, x:298.5, y:457.5, w:38.25, h:17.25, src:'endY'},
+  {id:'k_em', t:'text', p:4, x:354.75, y:458.25, w:38.25, h:17.25, src:'endM'},
+  {id:'k_ed', t:'text', p:4, x:408, y:458.25, w:38.25, h:17.25, src:'endD'},
+  {id:'k_days', t:'text', p:4, x:465, y:458.25, w:38.25, h:17.25, src:'p:days'},
+  {id:'k_total', t:'text', p:4, x:141.75, y:480, w:80.25, h:17.25, src:'p:total'},
+  {id:'k_gov', t:'text', p:4, x:302.25, y:480.75, w:74.25, h:17.25, src:'p:gov'},
+  {id:'k_self', t:'text', p:4, x:450.75, y:480.75, w:72.75, h:17.25, src:'p:self'},
+  {id:'k_w1', t:'text', p:4, x:217.5, y:612, w:118.5, h:17.25, src:'p:worker'},
+  {id:'k_wp1', t:'text', p:4, x:387.75, y:612, w:132.75, h:17.25, src:'p:workerPhone'},
+  {id:'k_w2', t:'text', p:4, x:216.75, y:634.5, w:118.5, h:17.25, src:'p:worker2'},
+  {id:'k_wp2', t:'text', p:4, x:387, y:635.25, w:132.75, h:17.25, src:'p:workerPhone2'},
+
+  /* 5쪽 · 이용계약서 (2쪽) — 계약당사자 서명 */
+  {id:'c_sname', t:'text', p:5, x:230.25, y:727.5, w:105, h:24.75, src:'name'},
+  {id:'c_sy', t:'text', p:5, x:217.5, y:704.25, w:49.5, h:15, src:'yyyy'},
+  {id:'c_sm', t:'text', p:5, x:282.75, y:704.25, w:49.5, h:15, src:'mm'},
+  {id:'c_sd', t:'text', p:5, x:343.5, y:703.5, w:49.5, h:15, src:'dd'},
+  {id:'sig2', t:'sign', p:5, x:357, y:723, w:63.75, h:33, src:'sig1', req:true},
+
+  /* 6쪽 · 계약금액 산출내역 — 이용자 이름만 */
+  {id:'g_user', t:'text', p:6, x:328.5, y:96.75, w:103.5, h:24, src:'name'},
+
+  /* 7쪽 · 본인부담 영수증 — 기간·이름·금액·수령일 + 서명 */
+  {id:'r_sy', t:'text', p:7, x:126, y:254.25, w:42.75, h:20.25, src:'startY'},
+  {id:'r_sm', t:'text', p:7, x:182.25, y:254.25, w:38.25, h:20.25, src:'startM'},
+  {id:'r_sd', t:'text', p:7, x:231.75, y:255, w:35.25, h:20.25, src:'startD'},
+  {id:'r_ey', t:'text', p:7, x:303.75, y:255, w:33, h:20.25, src:'endY'},
+  {id:'r_em', t:'text', p:7, x:349.5, y:255, w:33, h:20.25, src:'endM'},
+  {id:'r_ed', t:'text', p:7, x:393.75, y:255, w:33.75, h:20.25, src:'endD'},
+  {id:'r_days', t:'text', p:7, x:450.75, y:255, w:31.5, h:20.25, src:'p:days'},
+  {id:'r_user', t:'text', p:7, x:228, y:336, w:157.5, h:30, src:'name'},
+  {id:'r_total', t:'text', p:7, x:378.75, y:381.75, w:126.75, h:30, src:'p:total'},
+  {id:'r_gov', t:'text', p:7, x:378.75, y:423, w:126.75, h:30, src:'p:gov'},
+  {id:'r_self', t:'text', p:7, x:378.75, y:464.25, w:126.75, h:30, src:'p:self'},
+  {id:'r_pay', t:'text', p:7, x:193.5, y:527.25, w:87, h:30, src:'p:self'},
+  {id:'r_py', t:'text', p:7, x:310.5, y:527.25, w:55.5, h:30, src:'yyyy'},
+  {id:'r_pm', t:'text', p:7, x:378, y:526.5, w:45, h:30, src:'mm'},
+  {id:'r_pd', t:'text', p:7, x:435.75, y:526.5, w:45, h:30, src:'dd'},
+  {id:'r_ry', t:'text', p:7, x:144.75, y:611.25, w:68.25, h:30, src:'yyyy'},
+  {id:'r_rm', t:'text', p:7, x:239.25, y:611.25, w:51.75, h:30, src:'mm'},
+  {id:'r_rd', t:'text', p:7, x:319.5, y:611.25, w:51.75, h:30, src:'dd'},
+  {id:'sig3', t:'sign', p:7, x:433.5, y:329.25, w:74.25, h:45, src:'sig1', req:true}
+];
+var SANMO_PAGES = [1, 2, 3, 4, 5, 6, 7];
