@@ -42,7 +42,7 @@ var FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",s
 var SIDKEY = 'esign_sid_v3';
 /* v29: 관리자 자동로그인 — 오늘현황 앱과 같은 방식으로 PIN을 이 기기에만 저장합니다.
    (localStorage / 가역 인코딩. [나가기]를 누르면 즉시 지웁니다.) */
-var PINKEY = 'esign_pin_v1';
+var TOKKEY = 'esign_tok_v1';   // v42: 비밀번호 대신 30일 토큰을 저장합니다
 var ROLEKEY = 'esign_role_v1';
 /* v38: 4자리 PIN → 최대 12자 비밀번호 + 권한 분리(관리자/일반).
    · 관리자 비밀번호: 모든 기능(작성·발송·수정·삭제·미리보기·회신 미리보기·PDF 다운로드)
@@ -1362,15 +1362,15 @@ function encPin_(p) { try { return btoa(String(p)); } catch (e) { return ''; } }
 function decPin_(v) { try { return atob(String(v)); } catch (e) { return ''; } }
 function savedPin() {
   var l = ls_();
-  try { var v = l && l.getItem(PINKEY); return v ? decPin_(v) : ''; } catch (e) { return ''; }
+  try { return (l && l.getItem(TOKKEY)) || ''; } catch (e) { return ''; }
 }
-function savePin(p) {
+function savePin(t) {
   var l = ls_();
-  try { if (l && p) l.setItem(PINKEY, encPin_(p)); } catch (e) {}
+  try { if (l && t) l.setItem(TOKKEY, String(t)); } catch (e) {}
 }
 function clearSavedPin() {
   var l = ls_();
-  try { if (l) l.removeItem(PINKEY); } catch (e) {}
+  try { if (l) l.removeItem(TOKKEY); } catch (e) {}
 }
 function clearSession() {
   SID = '';
@@ -1548,27 +1548,17 @@ function showAdmin() {
 }
 /* 저장된 비밀번호가 있으면 잠금 화면 없이 바로 관리자 화면 (오늘현황 앱과 같은 자동로그인) */
 function autoLogin() {
-  var pw = savedPin();
-  if (!pw) { showPass(''); return; }
+  var tok = savedPin();
+  if (!tok) { showPass(''); return; }
   showPass('', true);
-  api({ action: 'login', pin: pw }).then(function (r) {
+  api({ action: 'list', sid: tok }).then(function (r) {
     if (r && r.ok) {
-      SID = r.sid; saveRole(r.role || '');
+      SID = tok; saveRole(r.role || '');
       try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
-      if (r.list) return renderDash(r.list);
-      return api({ action: 'list', sid: SID }).then(function (l) {
-        if (l && l.ok) { if (l.role) saveRole(l.role); return renderDash(l.list); }
-        clearSavedPin();
-        showPass('목록을 불러오지 못했습니다. 비밀번호를 다시 입력해 주세요.');
-      });
+      return renderDash(r.list);
     }
-    if (r && r.error === 'locked') { showPass('5회 오입력으로 10분간 잠겼습니다'); return; }
-    if (r && r.error === 'bad_pin') {
-      clearSavedPin();          // 저장된 비밀번호가 더 이상 맞지 않습니다 — 처음부터 다시
-      showPass('저장된 비밀번호가 맞지 않습니다. 다시 입력해 주세요.');
-      return;
-    }
-    showPass('');
+    clearSavedPin();
+    showPass('자동로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
   }).catch(function () { showPass('네트워크 오류 — 비밀번호를 입력해 주세요.'); });
 }
 /* 비밀번호 입력 화면 (최대 12자 · 영문·숫자·특수문자) */
@@ -1607,9 +1597,9 @@ function showPass(msg0, opening) {
     api({ action: 'login', pin: pw }).then(function (r) {
       busy = false;
       if (r && r.ok) {
-        SID = r.sid; saveRole(r.role || '');
+        SID = r.token || r.sid; saveRole(r.role || '');
         try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
-        savePin(pw);                       // 자동로그인용 저장 (나가기 때 지움)
+        savePin(r.token || '');            // 자동로그인용 30일 토큰 저장 (나가기 때 지움)
         if (r.list) return renderDash(r.list);
         return api({ action: 'list', sid: SID }).then(function (l) {
           if (l && l.ok) { if (l.role) saveRole(l.role); return renderDash(l.list); }
