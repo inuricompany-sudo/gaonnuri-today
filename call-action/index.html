@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1f3d18">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>통화·문자 조치</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;background:#f4f6f3;color:#1b1c1e;
+  font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
+  -webkit-text-size-adjust:100%;overflow-x:hidden}
+body{padding-bottom:24px}
+header{position:sticky;top:0;z-index:20;background:#f4f6f3;padding:12px 14px 8px;border-bottom:1px solid #e6e9e4}
+.hrow{display:flex;align-items:center;gap:8px}
+h1{margin:0;font-size:17px;letter-spacing:-.02em;color:#1f3d18;white-space:nowrap}
+.role{font-size:10px;font-weight:700;border-radius:6px;padding:1px 6px;border:1px solid transparent;white-space:nowrap}
+.role.admin{color:#1f6b21;background:#e8f3e6;border-color:#d3e6cf}
+.role.view{color:#8a5300;background:#fdf3e0;border-color:#f0dfbc}
+.sp{flex:1}
+.ib{border:1px solid #dde1dc;background:#fff;border-radius:9px;height:30px;min-width:30px;padding:0 8px;
+  font-size:12.5px;color:#3c4043;display:flex;align-items:center;justify-content:center;gap:4px}
+.sub{display:flex;align-items:center;gap:8px;margin-top:7px;font-size:12px;color:#5f6368;flex-wrap:wrap}
+.auto{display:flex;align-items:center;gap:7px;background:#fff;border:1px solid #e2e6e0;border-radius:10px;
+  padding:6px 9px;font-size:12px;font-weight:600;color:#3c4043}
+.sw{position:relative;width:38px;height:21px;border-radius:11px;background:#cfd6cd;transition:background .18s;flex:0 0 auto}
+.sw.on{background:#2e8b3a}
+.sw i{position:absolute;top:2px;left:2px;width:17px;height:17px;border-radius:50%;background:#fff;
+  transition:left .18s;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on i{left:19px}
+.filters{display:flex;gap:6px;margin-top:9px;overflow-x:auto;padding-bottom:2px}
+.chip{flex:0 0 auto;border:1px solid #dfe4dd;background:#fff;color:#4a4f4a;border-radius:16px;
+  padding:5px 11px;font-size:12.5px;font-weight:600;white-space:nowrap}
+.chip.on{background:#1f3d18;border-color:#1f3d18;color:#fff}
+.chip b{font-weight:800}
+main{padding:10px 10px 0}
+.card{background:#fff;border:1px solid #e8eae6;border-radius:14px;padding:11px 12px;margin-bottom:9px}
+.ctop{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#5f6368}
+.kind{font-weight:800;border-radius:6px;padding:1px 6px;font-size:10.5px;border:1px solid transparent}
+.kind.call{color:#0b4f8a;background:#e6f0f9;border-color:#d3e3f3}
+.kind.sms{color:#1f6b21;background:#e8f3e6;border-color:#d3e6cf}
+.st{margin-left:auto;font-size:10.5px;font-weight:800;border-radius:6px;padding:1px 6px;white-space:nowrap}
+.st.pend{color:#8a4b00;background:#fff2e0;border:1px solid #f5dfc2}
+.st.done{color:#1f6b21;background:#e8f3e6;border:1px solid #d3e6cf}
+.st.skip{color:#6b6f6b;background:#f1f3f0;border:1px solid #e2e6e0}
+.who{margin-top:5px;font-size:13.5px;font-weight:800;color:#1b1c1e;display:flex;gap:6px;align-items:baseline}
+.who span{font-size:11px;font-weight:600;color:#7a807a}
+.sum{margin-top:5px;font-size:13px;line-height:1.5;color:#2b2f2b;display:-webkit-box;-webkit-line-clamp:3;
+  -webkit-box-orient:vertical;overflow:hidden}
+.act{margin-top:7px;background:#f7faf5;border-left:3px solid #2e8b3a;border-radius:8px;padding:7px 9px;
+  font-size:12.5px;line-height:1.5;color:#234021;display:-webkit-box;-webkit-line-clamp:4;
+  -webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.act.none{display:none}
+.btns{display:flex;gap:6px;margin-top:9px}
+.btns button{flex:1;border-radius:10px;height:34px;font-size:12.5px;font-weight:700;border:1px solid transparent}
+.b-full{flex:1.2!important;background:#fff;border-color:#d8ded6;color:#3c4043}
+.b-do{background:#2e8b3a;color:#fff}
+.b-del{background:#fff;border-color:#e6d3d3;color:#b3261e}
+.b-full:disabled,.b-do:disabled,.b-del:disabled{opacity:.45}
+.empty{text-align:center;color:#7a807a;font-size:13px;padding:40px 10px;line-height:1.6}
+.lock{max-width:340px;margin:12vh auto 0;padding:0 22px;text-align:center}
+.lock h2{font-size:16px;margin:0 0 4px;color:#1f3d18}
+.lock p{font-size:12.5px;color:#6b706b;margin:0 0 18px}
+.dots{display:flex;justify-content:center;gap:12px;margin-bottom:18px}
+.dots i{width:13px;height:13px;border-radius:50%;background:#dfe4dd}
+.dots i.f{background:#1f3d18}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
+.pad button{height:56px;border-radius:12px;border:1px solid #e2e6e0;background:#fff;font-size:20px;
+  font-weight:700;color:#1b1c1e}
+.pad button:active{background:#eef2ec}
+.msg{min-height:18px;font-size:12.5px;color:#b3261e;margin-top:12px}
+.modal{position:fixed;inset:0;background:rgba(20,22,20,.55);display:none;z-index:60;align-items:flex-end}
+.modal.on{display:flex}
+.sheet{background:#fff;width:100%;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+.shead{display:flex;align-items:center;gap:8px;padding:13px 14px 9px;border-bottom:1px solid #eceeea}
+.shead b{font-size:14px}
+.shead .x{margin-left:auto;border:0;background:#f1f3f0;border-radius:8px;width:28px;height:28px;font-size:15px;color:#5f6368}
+.sbody{padding:12px 14px 20px;overflow:auto;font-size:13px;line-height:1.65;white-space:pre-wrap;color:#262a26}
+.meta{font-size:11.5px;color:#7a807a;padding:0 14px 8px;border-bottom:1px solid #f1f3f0}
+.toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(23,24,26,.92);color:#fff;
+  font-size:13px;padding:9px 15px;border-radius:20px;z-index:80;max-width:86vw;text-align:center;opacity:0;
+  transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+.loading{text-align:center;color:#7a807a;font-size:13px;padding:36px 0}
+</style>
+</head>
+<body>
+<div id="lock" style="display:none">
+  <div class="lock">
+    <h2>통화·문자 조치</h2>
+    <p>비밀번호를 입력하세요</p>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+    <div class="pad" id="pad"></div>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+
+<div id="app" style="display:none">
+  <header>
+    <div class="hrow">
+      <h1>통화·문자 조치</h1>
+      <span class="role" id="role"></span>
+      <span class="sp"></span>
+      <button class="ib" id="btnReload" title="새로고침">↻</button>
+      <button class="ib" id="btnOut" title="나가기">나가기</button>
+    </div>
+    <div class="sub">
+      <div class="auto"><span class="sw" id="swAuto"><i></i></span><span id="autoTxt">자동조치</span></div>
+      <span id="stamp"></span>
+    </div>
+    <div class="filters" id="filters"></div>
+  </header>
+  <main id="list"><div class="loading">불러오는 중…</div></main>
+</div>
+
+<div class="modal" id="modal">
+  <div class="sheet">
+    <div class="shead"><b id="mtitle">전문</b><span class="role view" id="mkind"></span><button class="x" id="mclose">✕</button></div>
+    <div class="meta" id="mmeta"></div>
+    <div class="sbody" id="mbody"></div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var API = 'https://script.google.com/macros/s/AKfycbxs_KaYc_uRVozseapEUYued4tt7aEvqmwkPIZMttW3-ertN1MnQs6lxAv3YxIC34CPhQ/exec';
+var SID = sessionStorage.getItem('ca_sid') || '';
+var ROLE = sessionStorage.getItem('ca_role') || '';
+var ITEMS = [], AUTO = 'OFF', FILTER = 'pend', BUSY = false;
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+function api(p){
+  return fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},
+    body:JSON.stringify(p),redirect:'follow'}).then(function(r){
+      return r.text().then(function(t){
+        try{ return JSON.parse(t); }
+        catch(e){
+          var m = String(t||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,120);
+          throw new Error('HTTP '+r.status+(m?' · '+m:''));
+        }
+      });
+    });
+}
+function toast(msg){
+  var t=$('toast'); t.textContent=msg; t.classList.add('on');
+  clearTimeout(t._h); t._h=setTimeout(function(){ t.classList.remove('on'); },1900);
+}
+function fmtAt(s){ return String(s||'').replace(/^\d{4}-/,'').replace(/:\d\d$/,''); }
+
+/* ── 잠금 ── */
+var PIN='';
+function buildPad(){
+  var keys=['1','2','3','4','5','6','7','8','9','←','0','C'], h='';
+  for(var i=0;i<keys.length;i++){
+    h+='<button data-k="'+keys[i]+'">'+keys[i]+'</button>';
+  }
+  $('pad').innerHTML=h;
+  $('pad').addEventListener('click',function(e){
+    var b=e.target.closest('button'); if(!b) return;
+    var k=b.getAttribute('data-k');
+    if(k==='←'){ PIN=PIN.slice(0,-1); }
+    else if(k==='C'){ PIN=''; }
+    else if(PIN.length<4){ PIN+=k; }
+    dots();
+    if(PIN.length===4) setTimeout(tryPin,120);
+  });
+}
+function dots(){
+  var d=$('dots').children;
+  for(var i=0;i<d.length;i++) d[i].className = i<PIN.length ? 'f' : '';
+}
+function tryPin(){
+  $('msg').textContent='';
+  api({action:'login',pin:PIN}).then(function(r){
+    if(r.ok){
+      SID=r.sid; ROLE=r.role; AUTO=r.auto;
+      sessionStorage.setItem('ca_sid',SID); sessionStorage.setItem('ca_role',ROLE);
+      PIN=''; dots(); showApp(); load();
+    }else{
+      PIN=''; dots();
+      if(r.error==='locked'){ $('msg').textContent='5회 틀렸습니다. 10분 후에 다시 시도하세요.'; }
+      else if(r.left){ $('msg').textContent='비밀번호가 맞지 않습니다. ('+r.left+'회 남음)'; }
+      else { $('msg').textContent='비밀번호를 다시 확인하세요.'; }
+    }
+  }).catch(function(e){ PIN=''; dots(); $('msg').textContent='연결 실패: '+e.message; });
+}
+function showApp(){
+  $('lock').style.display='none'; $('app').style.display='';
+  $('role').textContent = ROLE==='admin' ? '관리자' : '보기';
+  $('role').className = 'role '+(ROLE==='admin'?'admin':'view');
+  $('btnOut').style.display = '';
+}
+
+/* ── 목록 ── */
+function counts(){
+  var c={pend:0,all:ITEMS.length,call:0,sms:0};
+  for(var i=0;i<ITEMS.length;i++){
+    if(ITEMS[i].pending) c.pend++;
+    if(ITEMS[i].type==='call') c.call++; else c.sms++;
+  }
+  return c;
+}
+function renderFilters(){
+  var c=counts();
+  var defs=[['pend','미조치',c.pend],['all','전체',c.all],['call','통화',c.call],['sms','문자',c.sms]];
+  var h='';
+  for(var i=0;i<defs.length;i++){
+    h+='<button class="chip'+(FILTER===defs[i][0]?' on':'')+'" data-f="'+defs[i][0]+'">'
+      +defs[i][1]+' <b>'+defs[i][2]+'</b></button>';
+  }
+  $('filters').innerHTML=h;
+}
+function visible(){
+  return ITEMS.filter(function(it){
+    if(FILTER==='pend') return it.pending;
+    if(FILTER==='call') return it.type==='call';
+    if(FILTER==='sms') return it.type==='sms';
+    return true;
+  });
+}
+function stClass(s){
+  if(s==='조치완료') return 'done';
+  if(s==='조치불필요') return 'skip';
+  if(s==='해당없음'||s==='조치없음') return 'skip';
+  return 'pend';
+}
+function render(){
+  renderFilters();
+  var list=visible(), h='';
+  if(!list.length){
+    h='<div class="empty">'+(FILTER==='pend'?'조치할 건이 없습니다. 👍':'표시할 항목이 없습니다.')+'</div>';
+    $('list').innerHTML=h; return;
+  }
+  for(var i=0;i<list.length;i++){
+    var it=list[i];
+    var who = it.name ? esc(it.name)+(it.num?'<span>'+esc(it.num)+'</span>':'')
+                      : esc(it.num||'번호 없음');
+    h+='<div class="card" data-k="'+it.key+'">'
+      +'<div class="ctop"><span class="kind '+(it.type==='call'?'call':'sms')+'">'
+      +(it.type==='call'?'통화':'문자')+'</span><span>'+esc(fmtAt(it.at))+'</span>'
+      +(it.dir?'<span>'+esc(it.dir)+'</span>':'')
+      +'<span class="st '+stClass(it.status)+'">'+esc(it.status||'미정')+'</span></div>'
+      +'<div class="who">'+who+'</div>'
+      +'<div class="sum">'+esc(it.summary||'(요약 없음)')+'</div>'
+      +(it.action?'<div class="act">'+esc(it.action)+'</div>':'')
+      +'<div class="btns">'
+      +'<button class="b-full" data-a="full">전문읽기</button>'
+      +'<button class="b-do" data-a="done"'+(ROLE!=='admin'?' disabled':'')+'>조치</button>'
+      +'<button class="b-del" data-a="skip"'+(ROLE!=='admin'?' disabled':'')+'>삭제</button>'
+      +'</div></div>';
+  }
+  $('list').innerHTML=h;
+}
+function load(){
+  $('list').innerHTML='<div class="loading">불러오는 중…</div>';
+  api({action:'load',sid:SID}).then(function(r){
+    if(!r.ok){ if(r.error==='unauthorized'){ logout(); } else { $('list').innerHTML='<div class="empty">불러오지 못했습니다.</div>'; } return; }
+    ITEMS=r.items||[]; AUTO=r.auto||'OFF';
+    $('stamp').textContent = (r.at||'').slice(11)+' 기준';
+    setAutoUi();
+    render();
+  }).catch(function(e){
+    $('list').innerHTML='<div class="empty">연결 실패<br>'+esc(e.message)+'</div>';
+  });
+}
+function setAutoUi(){
+  $('swAuto').className='sw'+(AUTO==='ON'?' on':'');
+  $('autoTxt').textContent='자동조치 '+(AUTO==='ON'?'ON':'OFF');
+}
+
+/* ── 동작 ── */
+function act(key,decision){
+  if(BUSY) return;
+  var it=null; for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key) it=ITEMS[i];
+  if(!it) return;
+  var q = decision==='done'
+    ? '이 건을 [조치완료]로 기록할까요?\n\n'+(it.summary||'').slice(0,90)
+    : '이 건을 [조치불필요]로 기록하고 목록에서 숨길까요?\n\n'+(it.summary||'').slice(0,90);
+  if(!confirm(q)) return;
+  BUSY=true;
+  api({action:'act',sid:SID,key:key,decision:decision}).then(function(r){
+    BUSY=false;
+    if(!r.ok){ toast(r.error==='forbidden'?'보기 권한에서는 바꿀 수 없습니다.':'저장하지 못했습니다.'); return; }
+    for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key){
+      ITEMS[i].status=r.status; ITEMS[i].pending=false;
+    }
+    toast(decision==='done'?'조치완료로 기록했습니다.':'목록에서 숨겼습니다.');
+    render();
+  }).catch(function(e){ BUSY=false; toast('저장 실패: '+e.message); });
+}
+function openFull(key){
+  var it=null; for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key) it=ITEMS[i];
+  $('mtitle').textContent='전문 읽기';
+  $('mkind').textContent = it?(it.type==='call'?'통화':'문자'):'';
+  $('mmeta').textContent = it?(fmtAt(it.at)+(it.name?' · '+it.name:'')+(it.file?' · '+it.file:'')):'';
+  $('mbody').textContent='불러오는 중…';
+  $('modal').classList.add('on');
+  api({action:'full',sid:SID,key:key}).then(function(r){
+    if(!r.ok){ $('mbody').textContent='전문을 불러오지 못했습니다.'; return; }
+    var out='';
+    if(r.summary) out+='[요약]\n'+r.summary+'\n\n';
+    if(r.action) out+='[조치내용]\n'+r.action+'\n\n';
+    if(r.text) out+='['+(r.from||'전문')+']\n'+r.text;
+    else out+=(r.note||'전문이 없습니다.');
+    $('mbody').textContent=out;
+  }).catch(function(e){ $('mbody').textContent='연결 실패: '+e.message; });
+}
+function logout(){
+  try{ api({action:'logout',sid:SID}); }catch(e){}
+  SID=''; ROLE=''; sessionStorage.removeItem('ca_sid'); sessionStorage.removeItem('ca_role');
+  $('app').style.display='none'; $('lock').style.display='';
+  PIN=''; dots(); $('msg').textContent='';
+}
+
+document.addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b) return;
+  var card=b.closest('.card'), k=card?card.getAttribute('data-k'):'';
+  if(b.id==='btnReload'){ load(); return; }
+  if(b.id==='btnOut'){ if(confirm('나갈까요?')) logout(); return; }
+  if(b.id==='mclose'){ $('modal').classList.remove('on'); return; }
+  if(b.parentNode&&b.parentNode.id==='filters'){ FILTER=b.getAttribute('data-f'); render(); return; }
+  var a=b.getAttribute('data-a');
+  if(a==='full') openFull(k);
+  else if(a==='done') act(k,'done');
+  else if(a==='skip') act(k,'skip');
+});
+$('modal').addEventListener('click',function(e){ if(e.target===$('modal')) $('modal').classList.remove('on'); });
+$('swAuto').parentNode.addEventListener('click',function(){
+  if(ROLE!=='admin'){ toast('관리자만 바꿀 수 있습니다.'); return; }
+  var on = AUTO!=='ON';
+  if(!confirm('자동조치를 '+(on?'ON':'OFF')+'로 바꿀까요?'+(on?'\n\n(켜면 자동화가 새 통화·문자를 스스로 조치합니다.)':''))) return;
+  api({action:'auto',sid:SID,on:on}).then(function(r){
+    if(!r.ok){ toast('바꾸지 못했습니다.'); return; }
+    AUTO=r.auto; setAutoUi(); toast('자동조치 '+AUTO);
+  }).catch(function(e){ toast('실패: '+e.message); });
+});
+window.addEventListener('focus',function(){ if(SID) load(); });
+
+/* 시작 */
+buildPad();
+if(SID){
+  api({action:'load',sid:SID}).then(function(r){
+    if(r.ok){ ROLE=r.role; AUTO=r.auto||'OFF'; showApp(); load(); }
+    else { sessionStorage.removeItem('ca_sid'); SID=''; $('lock').style.display=''; }
+  }).catch(function(){ $('lock').style.display=''; });
+}else{ $('lock').style.display=''; }
+</script>
+</body>
+</html>
