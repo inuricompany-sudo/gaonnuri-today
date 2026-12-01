@@ -17,8 +17,11 @@
 | `manifest.json` | 홈 화면 추가(PWA)용 |
 | `icon.svg` | 아이콘 |
 
-백엔드는 `앱스토어_API`(Apps Script · 실행 `youjinyena2` · 액세스 모든 사용자) 하나입니다.
-`action`: `status` / `setupPin` / `auth` / `catalog` / `download` / `version` / `changePin`.
+백엔드는 **`가온누리 앱스토어 API v2`**(Apps Script · 실행 `inuricompany@gmail.com` · 액세스 모든 사용자)입니다.
+- exec: `https://script.google.com/macros/s/AKfycbwukThNgnGgpAM-91RqWtvXfcYXHhFOiw1lCjjD79NjhCbfqL0EGpffzVp_iEQd61UFWg/exec`
+- 프로젝트 ID: `1SX3E6v7f1utiUAho0CNTjyZBVFEj_tG1X-1u5rSxlVneo5dMsXWgkCnZ`
+- `action`: `status` / `auth` / `verify` / `catalog` / `download` / `changePw`
+- 2026-12-01: youjinyena2 소유의 옛 `앱스토어_API`가 응답을 멈춰(55초 타임아웃) 새 백엔드로 교체했습니다.
 
 ## 서버 호출 방식 (CORS)
 ```
@@ -33,14 +36,16 @@ body: {"action":"catalog","token":"…"}
 `통화·문자 조치`(`/call-action/`) 웹앱과 같은 방식입니다.
 
 ## 보안
-- **PIN 을 코드·저장소에 넣지 않습니다.** 첫 사용 시 서버에 해시로 저장되고(`setupPin`), 이후 `auth` 로토큰(7일)을 받습니다.
-- 토큰은 `sessionStorage` — 탭을 닫으면 사라집니다. [잠금] 버튼으로 즉시 지울 수 있습니다.
-- PIN 인증 전 `catalog` 응답에는 `fileId`·`sha256` 이 없으므로(서버가 숨김) 목록 상세·다운로드도 PIN 뒤에만 있습니다.
+- **비밀번호를 코드·저장소에 넣지 않습니다.** 서버(ScriptProperties)에 SHA-256 해시로만 보관하고 `auth` 로 검증합니다.
+  관리자 비밀번호는 role `admin`, 일반 비밀번호는 `default`로 토큰에 서명됩니다.
+- 로그인하면 **30일 토큰**을 받습니다. `[자동로그인 유지]`(기본 ON)면 `localStorage`, 아니면 `sessionStorage`.
+  `[로그아웃]` 버튼이 토큰을 즉시 지웁니다.
+- 로그인 전 `catalog` 응답에는 `fileId`·`sha256` 이 없으므로(서버가 숨김) 목록 상세·다운로드도 로그인 뒤에만 있습니다.
 - 검색엔진 수집 방지(`noindex`).
-- 5회 틀리면 서버가 10분 잠급니다(앱과 같은 잠금).
+- 5회 틀리면 서버가 10분 잠급니다.
 
 ## 기능
-- PIN 인증(첫 사용은 PIN 정하기) → 목록 13개(안드로이드·웹앱·PC)
+- 비밀번호 로그인(자동로그인 유지) → 목록 13개(안드로이드·웹앱·PC)
 - **APK/ZIP 내려받기**: 700KB 청크를 이어 붙이고 **SHA-256·크기 확인** 후 저장. 실패하면 `드라이브에서 열기`,
   앱스토어 자신은 정적 사본(`../store/GaonnuriStore_v1.4.apk`)으로도 받을 수 있습니다.
 - 웹앱 [열기]·[링크 복사], 릴리스노트 [정보] 펼치기
