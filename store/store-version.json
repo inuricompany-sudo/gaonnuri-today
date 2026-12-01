@@ -1,0 +1,10 @@
+{
+  "version": "1.4",
+  "versionCode": 5,
+  "apkUrl": "https://inuricompany-sudo.github.io/gaonnuri-today/store/GaonnuriStore_v1.4.apk",
+  "size": 694293,
+  "sha256": "53ed28a8cbc3988e29cae038039886f800856d06b8d9865d8871420a28cc1238",
+  "notes": "v1.4 — 서버 응답이 멈출 때(타임아웃)의 오류를 고치고, 새 버전 확인·내려받기를 두 곳(앱스토어_API + 이 정적 주소)으로 이중화했습니다. 상단에 [오늘 업데이트] 버튼이 생겨 오늘 바뀐 모든 앱을 한 화면에 모아 보고 [전체 복사]로 복사할 수 있습니다.",
+  "updatedAt": "2026-12-01",
+  "note": "앱스토어 자신의 예비 업데이트 경로입니다. 표준 릴리스는 앱목록 10행과 앱스토어_API action=version 이 정본이며, 이 파일은 그 서버가 응답하지 않을 때 쓰입니다(PIN·파일ID 등 비밀 없음)."
+}
