@@ -14,7 +14,7 @@
 html,body{margin:0;padding:0;background:#f4f6f3;color:#1b1c1e;
   font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
   -webkit-text-size-adjust:100%;overflow-x:hidden}
-body{padding-bottom:24px}
+body{padding-bottom:24px;max-width:560px;margin:0 auto}
 header{position:sticky;top:0;z-index:20;background:#f4f6f3;padding:12px 14px 8px;border-bottom:1px solid #e6e9e4}
 .hrow{display:flex;align-items:center;gap:8px}
 h1{margin:0;font-size:17px;letter-spacing:-.02em;color:#1f3d18;white-space:nowrap}
@@ -75,7 +75,7 @@ main{padding:10px 10px 0}
 .msg{min-height:18px;font-size:12.5px;color:#b3261e;margin-top:12px}
 .modal{position:fixed;inset:0;background:rgba(20,22,20,.55);display:none;z-index:60;align-items:flex-end}
 .modal.on{display:flex}
-.sheet{background:#fff;width:100%;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
+.sheet{background:#fff;width:100%;max-width:560px;margin:0 auto;max-height:86vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column}
 .shead{display:flex;align-items:center;gap:8px;padding:13px 14px 9px;border-bottom:1px solid #eceeea}
 .shead b{font-size:14px}
 .shead .x{margin-left:auto;border:0;background:#f1f3f0;border-radius:8px;width:28px;height:28px;font-size:15px;color:#5f6368}
@@ -244,7 +244,7 @@ function render(){
       +'<div class="ctop"><span class="kind '+(it.type==='call'?'call':'sms')+'">'
       +(it.type==='call'?'통화':'문자')+'</span><span>'+esc(fmtAt(it.at))+'</span>'
       +(it.dir?'<span>'+esc(it.dir)+'</span>':'')
-      +'<span class="st '+stClass(it.status)+'">'+esc(it.status||'미정')+'</span></div>'
+      +'<span class="st '+stClass(it.status)+'">'+esc(it.status||'미조치')+'</span></div>'
       +'<div class="who">'+who+'</div>'
       +'<div class="sum">'+esc(it.summary||'(요약 없음)')+'</div>'
       +(it.action?'<div class="act">'+esc(it.action)+'</div>':'')
