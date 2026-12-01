@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42" fill="#1f3d18"/>
+  <path d="M58 44c-6 0-10 5-10 11 0 44 34 78 78 78 6 0 11-4 11-10v-16c0-5-3-9-8-10l-15-4c-4-1-8 1-10 4l-4 5c-14-7-25-18-32-32l5-4c3-2 5-6 4-10l-4-15c-1-5-5-8-10-8z" fill="#a9d98f"/>
+  <text x="96" y="168" font-family="sans-serif" font-size="26" font-weight="700" fill="#8fbf76" text-anchor="middle">조치</text>
+</svg>
