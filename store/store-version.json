@@ -1,0 +1,10 @@
+{
+  "version": "1.5",
+  "versionCode": 6,
+  "apkUrl": "https://inuricompany-sudo.github.io/gaonnuri-today/store/GaonnuriStore_v1.5.apk",
+  "size": 697793,
+  "sha256": "39a2f830ebf0496c1c74be41d508cba2d5bb2274332e8025c4909788666abb2f",
+  "notes": "v1.5 — 백엔드를 가온누리 앱스토어 API v2 로 교체하고, PIN 대신 비밀번호로 엽니다(기본 1q2w3e4r**, 관리자 Qawsedrf1!1). [자동로그인 유지]를 켜면 30일 동안 다시 묻지 않고, 상단·설정의 [로그아웃]으로 바로 잠급니다. v1.4 의 [오늘 업데이트]·[홈 화면에 추가]·설치/업데이트 구분·자기 업데이트는 그대로입니다.",
+  "updatedAt": "2026-12-01",
+  "note": "앱스토어 자신의 예비 업데이트 경로입니다. 표준 릴리스는 앱목록 10행과 API v2 catalog 의 store 행이 정본이며, 이 파일은 그 서버가 응답하지 않을 때 쓰입니다(비밀번호·파일ID 등 비밀 없음)."
+}
