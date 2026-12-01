@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <rect width="192" height="192" rx="42" fill="#1f3d18"/>
+  <rect x="52" y="60" width="34" height="34" rx="9" fill="#a9d98f"/>
+  <rect x="94" y="60" width="34" height="34" rx="9" fill="#8fbf76" opacity=".85"/>
+  <rect x="52" y="102" width="34" height="34" rx="9" fill="#8fbf76" opacity=".85"/>
+  <rect x="94" y="102" width="34" height="34" rx="9" fill="#a9d98f"/>
+  <text x="96" y="176" font-family="sans-serif" font-size="24" font-weight="700" fill="#cfe6c2" text-anchor="middle">앱스토어</text>
+</svg>
