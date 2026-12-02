@@ -206,6 +206,15 @@
       color:#2b3247;text-decoration:underline;text-decoration-style:dotted;text-decoration-color:#c6ccc5;
       text-underline-offset:3px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
     .trname:active{opacity:.5}
+    /* ── v47: 📞 교육문의 — 전화로만 문의한 분 (기타 탭 D열 '교육문의') ── */
+    .thead .ttl.ask{color:#8a5300}
+    .askrow{display:flex;align-items:baseline;gap:6px;padding:7px 11px;margin:0 10px 4px;background:#fffdf7;
+      border:1px solid #f0e7d5;border-radius:10px}
+    .askrow .aname{font-size:13px;font-weight:700;color:#3a3320;background:none;border:0;padding:0;
+      font-family:inherit;cursor:pointer;white-space:nowrap}
+    .askrow .aname:active{opacity:.5}
+    .askrow .anote{font-size:11.5px;color:#8a8f8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .askrow .atel{margin-left:auto;font-size:12px;font-weight:700;color:#2f4f8f;text-decoration:none;white-space:nowrap}
     /* ── v23: 종료 서류 발송 여부 (v24: 어제 화면에서만 사용) ── */
     .cdrow{background:#fff;border:1px solid #e8eae6;border-radius:12px;padding:9px 11px;margin:0 10px 7px}
     /* v26: 오늘 종료·오늘 발송분은 살짝 다른 배경으로 구분 */
@@ -900,7 +909,7 @@
       } else if (VIEW.isFuture) {
         // v30.1: 시작 예정 · 계속 진행 인원 요약은 유지, 교육대기는 v29 상세 카드로 복구 (예찬님 지시)
         // v31: 요약 카드 아래에 폴라리스 통합시트 예정 산모 목록, 교육대기는 맨 뒤 (예찬님 지시)
-        html = planSumHtml(data) + polarisSection(data) + eduSection(data);
+        html = planSumHtml(data) + polarisSection(data) + eduSection(data) + eduAskSection(data);   // v47: 📞 교육문의
       } else if (!data.items || !data.items.length) {
         // v28: 주말(토·일)은 캘린더 기간을 무시하고 실제 근무표 기록만 보므로, 비어 있는 게 정상입니다.
         html = IS_WEEKEND
@@ -1169,6 +1178,30 @@
       for (var i = 0; i < tr.length; i++) html += eduRowHtml(tr[i], i);
       return html + '</section>';
     }
+    /* ── v47: 📞 교육문의 — 전화로만 문의한 분 ───────────────────────────
+       교육생(🎓 교육대기)과 같은 기타 탭을 쓰지만 아직 교육 신청 전이라
+       서류·교육 안내 대상이 아닙니다. 이름·지역/메모·전화번호만 한 줄로 보여 줍니다. */
+    function eduAskRowHtml(a, idx) {
+      var sub = [];
+      if (a.jisa) sub.push(a.jisa);
+      if (a.note) sub.push(a.note);
+      return '<div class="askrow">' +
+        '<button class="aname" data-ask="' + idx + '" title="눌러서 번호·메모 보기">' + esc(a.name) + '</button>' +
+        (sub.length ? '<span class="anote">' + esc(sub.join(' · ')) + '</span>' : '') +
+        (a.phone
+          ? '<a class="atel" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '" title="' + esc(a.phone) + '">' + esc(a.phone) + '</a>'
+          : '') +
+      '</div>';
+    }
+    function eduAskSection(data) {
+      var list = data.eduAsks || [];
+      if (!list.length) return '';      // 교육문의가 없으면 그리지 않습니다
+      var html = '<section class="tsec" style="border-top:0;padding-top:0">' +
+        '<div class="thead"><span class="ttl ask">📞 교육문의 (' + list.length + '명)</span>' +
+        '<span class="tsub">전화로 문의만 한 분 · 눌러서 번호 확인</span></div>';
+      for (var i = 0; i < list.length; i++) html += eduAskRowHtml(list[i], i);
+      return html + '</section>';
+    }
 
 
     /* v23: 발송 상태 문구 — 산모 모달에서 씁니다. */
@@ -1309,6 +1342,16 @@
       }
       // v34: 교육 안내 문자 모달은 스스로 값을 유지합니다. (다시 그리지 않음)
       if (MODAL.kind === 'edu') return;
+      // v47: 📞 교육문의 패널 — 이름으로 다시 찾아 그립니다.
+      if (MODAL.kind === 'ask') {
+        var asks = DATA.eduAsks || [], ai = -1;
+        for (var qa = 0; qa < asks.length; qa++) if (asks[qa].name === MODAL.key) { ai = qa; break; }
+        if (ai < 0) return;
+        var boxA = document.getElementById('sheetbox'), keepA = boxA.scrollTop;
+        openAsk(ai);
+        boxA.scrollTop = keepA;
+        return;
+      }
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -1557,6 +1600,9 @@
       // v29: 교육대기생 카드 — 서류·전화 모달 (v30.1 복구)
       var trbtn = ev.target.closest ? ev.target.closest('[data-tr]') : null;
       if (trbtn) { openTrainee(Number(trbtn.getAttribute('data-tr'))); return; }
+      // v47: 📞 교육문의 이름 → 번호·메모 패널 (전화번호는 옆의 tel 링크로 바로 걸기)
+      var askbtn = ev.target.closest ? ev.target.closest('[data-ask]') : null;
+      if (askbtn) { openAsk(Number(askbtn.getAttribute('data-ask'))); return; }
       var btn = ev.target.closest ? ev.target.closest('.care') : null;
       if (btn) { syncQuiet(false); openDocs(Number(btn.dataset.idx)); return; }
       if (ev.target.id === 'modal' || ev.target.id === 'closeModal') closeModal();
@@ -1621,6 +1667,25 @@
         '<div class="meta">' + esc(meta.join(' · ')) + '</div>' +
         '<div class="docs">' + rows + '</div>' +
         '<div class="actions">' + drive + tel + '<button class="btn" id="closeModal">닫기</button></div>';
+      document.getElementById('modal').classList.add('open');
+    }
+    /* v47: 📞 교육문의 — 번호·지역·메모만 보여 주는 간단한 패널 */
+    function openAsk(idx) {
+      var a = (DATA.eduAsks || [])[idx];
+      if (!a) return;
+      MODAL = { kind: 'ask', key: a.name };
+      var meta = [];
+      if (a.jisa) meta.push(a.jisa);
+      if (a.note) meta.push(a.note);
+      meta.push('교육문의');
+      var tel = a.phone
+        ? '<a class="btn primary" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '">📞 ' + esc(a.phone) + '</a>'
+        : '<span class="btn" style="color:#8a8f8a">번호 없음</span>';
+      document.getElementById('sheetbox').innerHTML =
+        '<h2>' + esc(a.name) + ' <span class="nbadge">교육문의</span></h2>' +
+        '<div class="meta">' + esc(meta.join(' · ')) + '</div>' +
+        '<div class="docs"><div class="doc"><span class="nm">' + esc(a.note || '메모 없음') + '</span></div></div>' +
+        '<div class="actions">' + tel + '<button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
     }
     /* ══ v34: [종료] 탭 하단 자동화 ON/OFF ══════════════════════════
