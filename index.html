@@ -242,6 +242,22 @@
     .edubtns .btn.kakao{background:#FEE500;border-color:#FEE500;color:#3C1E1E}
     .edubtns2{display:flex;gap:6px;margin-top:6px}
     .edubtns2 .btn{flex:1 1 0;text-align:center}
+    /* ── v49.3: 교육·문의 목록 오른쪽 — 서류 갯수·전화번호 글자 대신 바로 누르는 [문자][카톡][전화] 아이콘 ──
+       · 이름·지사·배지 글자는 그대로, 오른쪽에 28px 아이콘 세 개만 한 줄로 가지런하게.
+       · 폰 폭(390px)에서 한 줄이 깨지지 않게: 이름·메모만 줄어들고(말줄임) 나머지는 고정폭. */
+    .edurow,.askrow{overflow:hidden}
+    .edurow .ename{flex:0 1 auto;min-width:48px}
+    .edurow .nextbadge,.edurow .ejisa{flex:0 0 auto}
+    .askrow .aname{flex:0 1 auto;min-width:44px;overflow:hidden;text-overflow:ellipsis}
+    .askrow .nextbadge{flex:0 0 auto}
+    .askrow .anote{flex:0 1 auto;min-width:0}
+    .qacts{display:flex;flex:0 0 auto;align-items:center;gap:4px;margin-left:auto;align-self:center}
+    .qbtn{flex:0 0 auto;width:28px;height:28px;display:flex;align-items:center;justify-content:center;
+      padding:0;border-radius:8px;border:1px solid #e0e4df;background:#fff;font-family:inherit;
+      font-size:14px;line-height:1;color:#202124}
+    .qbtn:active{background:#eef2ec}
+    .qbtn.kk{background:#FEE500;border-color:#E7D100}
+    .qbtn.off{opacity:.35;filter:grayscale(1)}
     /* ── v23: 종료 서류 발송 여부 (v24: 어제 화면에서만 사용) ── */
     .cdrow{background:#fff;border:1px solid #e8eae6;border-radius:12px;padding:9px 11px;margin:0 10px 7px}
     /* v26: 오늘 종료·오늘 발송분은 살짝 다른 배경으로 구분 */
@@ -1180,15 +1196,32 @@
       return n;
     }
     function eduRowHtml(tr, idx) {
-      var bad = tr.bad > 0;
       return '<div class="edurow">' +
-        '<button class="ename" data-edu="' + idx + '" title="눌러서 서류·교육 안내 문자 보기">' + esc(tr.name) + '</button>' +
+        '<button class="ename" data-edu="' + idx + '" title="눌러서 서류·교육 안내 확인">' + esc(tr.name) + '</button>' +
         '<span class="nextbadge edu">' + esc(whenText_(tr.when)) + '</span>' +
         (tr.jisa ? '<span class="ejisa">' + esc(tr.jisa) + '</span>' : '') +
-        '<button class="edocbtn" data-tr="' + idx + '" title="눌러서 서류·교육 안내 확인">' +
-          '<span class="edoc' + (bad ? ' bad' : '') + '">' + (bad ? '서류 ' + tr.bad : '서류 정상') + '</span>' +
-        '</button>' +
+        quickBtns_('tr', idx, tr.name, tr.phone) +
       '</div>';
+    }
+    /* v49.3: 목록 행 오른쪽 — 글자('서류 6'·전화번호) 대신 아이콘 세 개만.
+       · 📩 [문자] = 그 사람 교육 예정일에 맞춘 안내 문자를 문자 앱에 채워 열기
+       · 💬 [카톡] = 같은 문구를 클립보드에 복사하고 토스트를 띄운 뒤 카톡 열기
+       · 📞 [전화] = 바로 전화 걸기 (번호 없으면 흐리게 + 누르면 안내) */
+    function quickBtns_(kind, idx, name, phone) {
+      var has = !!String(phone == null ? '' : phone).replace(/[^0-9+]/g, '');
+      var off = has ? '' : ' off';
+      var who = name ? (' — ' + name) : '';
+      return '<span class="qacts">' +
+        '<button type="button" class="qbtn' + off + '" data-q="sms:' + kind + ':' + idx + '"' +
+          ' title="' + esc('문자 앱에 교육 안내 문자를 채워 열기' + who + (has ? '' : ' (번호 없음)')) + '"' +
+          ' aria-label="' + esc((name || '') + ' 교육 안내 문자 보내기') + '">📩</button>' +
+        '<button type="button" class="qbtn kk" data-q="kakao:' + kind + ':' + idx + '"' +
+          ' title="' + esc('안내 문구를 복사하고 카톡 열기' + who) + '"' +
+          ' aria-label="' + esc((name || '') + ' 교육 안내 문자 복사 후 카톡 열기') + '">💬</button>' +
+        '<button type="button" class="qbtn' + off + '" data-q="tel:' + kind + ':' + idx + '"' +
+          ' title="' + esc(has ? ('전화 걸기 — ' + phone) : '전화번호가 없습니다') + '"' +
+          ' aria-label="' + esc((name || '') + ' 전화 걸기') + '">📞</button>' +
+      '</span>';
     }
     /* v49: 교육대기(🎓)와 교육문의(📞)를 한 섹션으로 — 교육대기를 위에, 문의를 아래에.
        두 목록 모두 이름을 누르면 같은 모달(서류·교육비 안내·안내문자/카톡)이 열립니다. */
@@ -1210,12 +1243,10 @@
       if (a.jisa) sub.push(a.jisa);
       if (a.note) sub.push(a.note);
       return '<div class="askrow">' +
-        '<button class="aname" data-ask="' + idx + '" title="눌러서 서류·교육 안내 문자 보기">' + esc(a.name) + '</button>' +
+        '<button class="aname" data-ask="' + idx + '" title="눌러서 교육 안내·문자 보기">' + esc(a.name) + '</button>' +
         '<span class="nextbadge ask">문의</span>' +
         (sub.length ? '<span class="anote">' + esc(sub.join(' · ')) + '</span>' : '') +
-        (a.phone
-          ? '<a class="atel" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '" title="' + esc(a.phone) + '">' + esc(a.phone) + '</a>'
-          : '') +
+        quickBtns_('ask', idx, a.name, a.phone) +
       '</div>';
     }
 
@@ -1585,6 +1616,15 @@
       if (sms) { sendSms(Number(sms.dataset.sms)); return; }
       var mom = ev.target.closest ? ev.target.closest('.mother[data-mom]') : null;
       if (mom) { syncQuiet(false); openMother(Number(mom.getAttribute('data-mom'))); return; }
+      // v49.3: 목록 오른쪽 [문자] [카톡] — 모달을 열지 않고 바로 보냅니다. (행 클릭으로 번지지 않게 막음)
+      var qbtn = ev.target.closest ? ev.target.closest('[data-q]') : null;
+      if (qbtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        var qp = String(qbtn.getAttribute('data-q') || '').split(':');
+        eduQuick_(qp[0], qp[1], Number(qp[2]));
+        return;
+      }
       // v34: 교육대기 이름 → 교육 안내 문자 모달 / 자동화 토글 / 모달 안 단추
       var edbtn = ev.target.closest ? ev.target.closest('[data-edu]') : null;
       if (edbtn) { openEdu('tr', Number(edbtn.getAttribute('data-edu'))); return; }
@@ -1955,6 +1995,32 @@
       } catch (e) {}
       done(eduExecCopy_(ta));
     }
+    /* v49.3: 목록 단추용 — 글자만 복사 (모달의 textarea 없이) */
+    function eduCopyText_(txt, done) {
+      txt = String(txt == null ? '' : txt);
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { done(true); },
+            function () { done(eduExecCopyText_(txt)); });
+          return;
+        }
+      } catch (e) {}
+      done(eduExecCopyText_(txt));
+    }
+    function eduExecCopyText_(txt) {
+      var t = null;
+      try {
+        t = document.createElement('textarea');
+        t.value = txt;
+        t.setAttribute('readonly', '');
+        t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
+        document.body.appendChild(t);
+        t.select();
+        try { t.setSelectionRange(0, txt.length); } catch (e) {}
+        return document.execCommand('copy');
+      } catch (e) { return false; }
+      finally { if (t && t.parentNode) t.parentNode.removeChild(t); }
+    }
     function eduExecCopy_(ta) {
       try { ta.focus(); ta.select(); return document.execCommand('copy'); } catch (e) { return false; }
     }
@@ -2000,6 +2066,34 @@
         toast(ok ? '문자가 복사됐습니다. 카톡에 붙여넣기 하세요' : '길게 눌러 복사한 뒤 카톡에 붙여넣어 주세요');
         setTimeout(function () { eduOpenApp_('kakaotalk://'); }, 260);
       });
+    }
+    /* v49.3: 목록에서 바로 — 모달을 거치지 않고 그 사람의 교육 예정일 기준 안내 문자를 보냅니다.
+       모달과 같은 본문·같은 동작을 씁니다. (날짜는 그 사람 '교육예정' 달의 확정 교육일) */
+    function eduQuickBody_(tr) {
+      var d = eduBaseDate_(tr);
+      return eduSwapDates_(EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), eduTokens_(d));
+    }
+    function eduQuick_(type, kind, idx) {
+      var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
+      var tr = list[idx];
+      if (!tr) { toast('대상자를 찾지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
+      var num = String(tr.phone == null ? '' : tr.phone).replace(/[^0-9+]/g, '');
+      if (type === 'tel') {
+        if (!num) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
+        eduOpenApp_('tel:' + num);
+        return;
+      }
+      var body = eduQuickBody_(tr);
+      if (type === 'kakao') {
+        eduCopyText_(body, function (ok) {
+          toast(ok ? '문자가 복사됐습니다. 카톡에 붙여넣기 하세요' : '길게 눌러 복사한 뒤 카톡에 붙여넣어 주세요');
+          setTimeout(function () { eduOpenApp_('kakaotalk://'); }, 260);
+        });
+        return;
+      }
+      var href = eduSmsHref_(tr.phone, body);
+      if (!href) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
+      eduOpenApp_(href);
     }
     document.addEventListener('change', function (ev) {
       if (!ev.target || ev.target.id !== 'eduDate') return;
