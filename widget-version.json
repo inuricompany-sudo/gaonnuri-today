@@ -1,9 +1,9 @@
 {
-  "versionCode": 15,
-  "versionName": "1.9",
+  "versionCode": 16,
+  "versionName": "2.0",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v1.9 — 매칭칸에 '카드'가 있으면 배정 완료로 봅니다. 카드만 찍어 주는 산모는 관리사를 배정하지 않아도 되므로, '카드(외국인산모)'·'카드대기(송미화산모)'·'12월8일 카드받으러' 같은 줄을 미배정(회색)·미확정(분홍)으로 그리지 않고 정상(검정)으로 표시하며 서류 부족 경고도 달지 않습니다. 카드로 보는 낱말은 widget-rules.json(cardKeywords)에서 바꿀 수 있습니다.",
-  "size": 54908,
-  "sha256": "aa7412bfcbc5f7a1706b32fec3fd6cbc953e69faa7ac348c84dc81fdefd21132",
+  "notes": "v2.0 — 앱을 열면 오늘현황 화면이 앱 안에서 전체 화면으로 열립니다(바탕화면 위젯은 그대로). 앱은 위젯이 받아 둔 최신 자료로 바로 그리고 뒤에서 새로 받습니다. 위에서 당기면 새로고침, 뒤로가기로 이전 화면, 카톡·전화·문자·드라이브 링크는 해당 앱으로 넘깁니다. 아이콘을 길게 누르면 [업데이트 확인]·[자료 새로고침] 바로가기가 있습니다.",
+  "size": 62236,
+  "sha256": "2dfa2dd6df05f08cbf401ce5962ecb63033f16c44b434117f6b0c7051f5ead03",
   "updatedAt": "2026-12-02"
 }

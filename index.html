@@ -591,7 +591,22 @@
         if (!raw) return null;
         var o = JSON.parse(raw);
         if (!o || !o.all || !o.all.today) return null;
-        return { last: o.last || 'today', all: o.all };
+        return { last: o.last || 'today', all: o.all, t: o.t || 0 };
+      } catch (e) { return null; }
+    }
+    /* v51: 하이브리드 앱(안드로이드 '가온누리 오늘현황' 앱)이 위젯에 받아 둔 자료를 넘겨 줍니다.
+       앱에서는 위젯이 30분마다 새로 받아 두므로, 마지막으로 앱을 연 때의 캐시보다 최신일 수 있습니다.
+       브라우저에는 GaonnuriNative 가 없으므로 아무 일도 하지 않습니다. */
+    function nativeCache() {
+      try {
+        if (!window.GaonnuriNative || !window.GaonnuriNative.getCache) return null;
+        var raw = window.GaonnuriNative.getCache();
+        if (!raw) return null;
+        var o = JSON.parse(raw);
+        var d = o && o.data;
+        if (!d || !d.days) return null;
+        return { t: o.t || 0, last: 'today',
+                 all: { ended: d.days.ended || null, today: d, upcoming: d.days.upcoming || null } };
       } catch (e) { return null; }
     }
     function clearCache() {
@@ -2477,6 +2492,8 @@
       if (saved) {
         // v30: 직전에 보던 세 탭을 잠금 화면 없이 바로 그립니다. (0.1초 목표)
         var cached = readCache();
+        var nat = nativeCache();   // v51: 앱에서는 위젯이 받아 둔 자료가 더 최신이면 그것부터
+        if (nat && (!cached || (nat.t || 0) > (cached.t || 0))) cached = nat;
         if (cached) {
           setAll(cached.all.today, cached.all.ended, cached.all.upcoming);
           hideLock();
