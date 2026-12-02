@@ -1,9 +1,10 @@
 {
-  "version": 2,
+  "version": 3,
   "colors": {
     "ok": "#212121",
     "warn": "#D32F2F",
     "warnLight": "#F48FB1",
+    "sent": "#7F1D1D",
     "done": "#E65100",
     "muted": "#9E9E9E",
     "prefix": "#111827"
