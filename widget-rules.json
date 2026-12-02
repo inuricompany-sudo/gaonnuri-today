@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "colors": {
     "ok": "#212121",
     "warn": "#D32F2F",
@@ -10,6 +10,7 @@
     "prefix": "#111827"
   },
   "unassignedKeywords": ["미정", "대기", "확인", "요청", "상담", "지정", "희망", "미배정", "미확정"],
+  "cardKeywords": ["카드"],
   "unassignedLabel": "미배정",
   "headers": { "ended": "종료", "today": "오늘", "next": "예정" },
   "maxLines": { "ended": 24, "today": 24, "next": 24 }

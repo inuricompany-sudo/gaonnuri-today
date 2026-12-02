@@ -805,8 +805,18 @@
        [배정정보] 관리사1·2 에 '곽서영(카드만)' 처럼 적힌 건은 실제로 근무하는 관리사가
        아니라 바우처 카드 명의자만 적어 둔 것입니다. 앱에서는 그 이름을 연한 색으로 그려
        실제 근무자와 눈으로 구분합니다. (이름·괄호 글자는 그대로 둡니다 — 서버로 보내는
-       값도 바꾸지 않습니다. 카드체크·소급 기록은 이 이름 그대로 저장됩니다.) */
+       값도 바꾸지 않습니다. 카드체크·소급 기록은 이 이름 그대로 저장됩니다.)
+
+       v50 (2026-12-02, 예찬님 지시): "산모 관리사 매칭칸에 카드 관련 뭔가가 있다면 매칭이
+       완료된걸로 간주해" / "카드만 받아서 찍어주는 고객이라 관리사가 따로 배정되지 않아도
+       상관없어" → 관리사 매칭칸(관리현황 O열·[배정정보] 관리사1·2)에 '카드'가 들어 있으면
+       ('카드(외국인산모)'·'카드대기(송미화산모)'·'12월8일 카드받으러'·'곽서영(카드만)' 등)
+       관리사 배정이 끝난 것으로 봅니다. '관리사 미정'·미배정으로 세지 않고, 서류 부족
+       경고(빨강)도 띄우지 않으며, 화면에는 연한 회색으로 그려 실근무자와 구분합니다. */
     var CARDONLY_RE = /카드\s*만/;
+    /* v50: 매칭칸에 '카드'가 있으면 배정 완료로 보는 판정 (카드만보다 넓은 규칙) */
+    var CARD_TXT_RE = /카드/;
+    function isCardText_(s) { return CARD_TXT_RE.test(String(s == null ? '' : s)); }
     function isCardName_(name) { return CARDONLY_RE.test(String(name == null ? '' : name)); }
     /* '(카드만)' 꼬리를 뗀 순수 이름 — 배정정보와 근무표의 이름을 맞출 때 씁니다. */
     function bareName_(name) {
@@ -828,11 +838,11 @@
       }
       return out;
     }
-    /* 화면에 그릴 이 관리사 이름이 '카드만' 표기인지
-       — 글자에 (카드만)이 있거나, 이 산모의 [배정정보]가 이 사람을 카드 명의자로 적어 둔 경우 */
+    /* 화면에 그릴 이 관리사 이름이 카드 건인지
+       — 글자에 '카드'가 있거나(v50: 카드만 포함), 이 산모의 [배정정보]가 이 사람을 카드 명의자로 적어 둔 경우 */
     function cardOnly_(mother, name) {
       var s = String(name == null ? '' : name);
-      if (isCardName_(s)) return true;
+      if (isCardText_(s)) return true;
       var b = bareName_(s);
       return !!b && cardOnlyNames_(mother).indexOf(b) >= 0;
     }
@@ -843,8 +853,11 @@
       return '<span' + (cardOnly_(mother, name) ? ' class="cardonly"' : '') + '>' + esc(name) + '</span>';
     }
     function rowHtml(it, idx) {
-      var careClass = careCls_('care' + (it.bad > 0 ? ' bad' : ''), it.mother, it.caregiver);
-      var badge = it.bad > 0 ? '<span class="dot">' + it.bad + '</span>' : '';
+      /* v50: 매칭칸이 '카드' 건이면 서류 부족(빨강·숫자) 경고를 달지 않습니다 — 실근무자가 아니라
+         카드 명의자만 적힌 줄이라 관리사 서류 판정 대상이 아닙니다. (예찬님 지시 2026-12-02) */
+      var isCardRow = isCardText_(it.caregiver);
+      var careClass = careCls_('care' + (it.bad > 0 && !isCardRow ? ' bad' : ''), it.mother, it.caregiver);
+      var badge = (it.bad > 0 && !isCardRow) ? '<span class="dot">' + it.bad + '</span>' : '';
       var fixed = !!it.isNormal;                       // v16: 일반 산모
       var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
       var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
@@ -867,8 +880,9 @@
       var lines = '';
       for (var g = 0; g < group.length; g++) {
         var it = group[g], idx = startIdx + g;
-        var careClass = careCls_('care' + (it.bad > 0 ? ' bad' : ''), it.mother, it.caregiver);
-        var badge = it.bad > 0 ? '<span class="dot">' + it.bad + '</span>' : '';
+        var isCardRow = isCardText_(it.caregiver);          // v50: 카드 건은 서류 경고 없음
+        var careClass = careCls_('care' + (it.bad > 0 && !isCardRow ? ' bad' : ''), it.mother, it.caregiver);
+        var badge = (it.bad > 0 && !isCardRow) ? '<span class="dot">' + it.bad + '</span>' : '';
         var fixed = !!it.isNormal;                       // v16: 일반 산모
         var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
         var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
@@ -899,6 +913,7 @@
       var names = '', i;
       for (i = 0; i < cares.length; i++) names += '<span class="tn' + (cardOnly_(it.mother, cares[i]) ? ' cardonly' : '') + '">' + esc(cares[i]) + '</span>';
       if (!names) names = '<span class="tnone">관리사 미정</span>';
+      /* v50: '카드' 매칭칸은 배정 완료로 봅니다 — 위 cares 루프에서 .cardonly 로 연하게 그립니다. */
       var note = it.noteShort ? '<div class="ntnote">' + esc(it.noteShort) + '</div>' : '';
       return '<div class="row next" title="' + esc(it.start || '') + ' 시작 · 오늘 목록 아님">' +
         '<div class="mnext">' +
@@ -1100,6 +1115,18 @@
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
       return '<span class="pbadge ' + k + '">' + esc(label + ' ' + (t || '-')) + '</span>';
     }
+    /* v50: 관리사 매칭칸에 '카드'가 있으면 배정 완료로 봅니다 — '관리사 미정'으로 쓰지 않고,
+       연한 회색으로 그려 실근무자와 구분합니다. (예찬님 지시 2026-12-02) */
+    function careText_(care) {
+      var s = String(care == null ? '' : care).trim();
+      if (s) return s;
+      return '관리사 미정';
+    }
+    function careTitle_(care) {
+      var s = String(care == null ? '' : care).trim();
+      if (isCardText_(s)) return ' title="카드 건 — 관리사 배정 없이 진행 (배정 완료로 봄)"';
+      return '';
+    }
     function polarisRowHtml(p) {
       var care = String(p.care == null ? '' : p.care).trim();
       var term = pTerm_(p.months);
@@ -1110,7 +1137,7 @@
           '<span class="pdate">' + esc(pDate_(p.start)) + '</span>' +
         '</div>' +
         '<div class="psub">' +
-          '<span class="pcare' + (cardOnly_(p.name, care) ? ' cardonly' : '') + '">' + esc(care || '관리사 미정') + '</span>' +
+          '<span class="pcare' + (cardOnly_(p.name, care) ? ' cardonly' : '') + '"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>' +
           '<span class="pbadges">' +
             pBadge_('바우처', p.voucher) + pBadge_('계약서', p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
