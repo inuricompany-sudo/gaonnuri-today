@@ -215,6 +215,33 @@
     .askrow .aname:active{opacity:.5}
     .askrow .anote{font-size:11.5px;color:#8a8f8a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
     .askrow .atel{margin-left:auto;font-size:12px;font-weight:700;color:#2f4f8f;text-decoration:none;white-space:nowrap}
+    /* ── v49: 🎓 교육·문의 통합 목록 + 교육 안내 문자 모달 ── */
+    .nextbadge.ask{color:#8a5300;background:#f6e6c6}
+    .askrow .nextbadge{margin-left:1px}
+    /* v49: 교육대기 줄 — 교육문의 줄과 같은 모양(파란 계열)으로 맞춰 한 목록처럼 보이게 */
+    .edurow{display:flex;align-items:baseline;gap:6px;padding:7px 11px;margin:0 10px 4px;background:#f6f8fc;
+      border:1px solid #dfe6f3;border-radius:10px}
+    .edurow .ename{border:0;background:none;padding:0;font-family:inherit;font-size:13px;font-weight:700;
+      color:#2b3247;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .edurow .ename:active{opacity:.5}
+    .edurow .ejisa{font-size:11.5px;color:#8a8f8a;white-space:nowrap}
+    .edurow .edocbtn{margin-left:auto;flex:0 0 auto;border:0;background:none;padding:0;font-family:inherit;cursor:pointer}
+    .edurow .edoc{font-size:11.5px;font-weight:700;color:#2e6b2e;white-space:nowrap}
+    .edurow .edoc.bad{color:#D93025}
+    .edusub{display:flex;align-items:baseline;gap:6px;font-size:11.5px;font-weight:800;color:#5f6368;
+      margin:12px 0 3px}
+    .edusub .ehint{font-size:10.5px;font-weight:400;color:#9aa09a}
+    .eduguide{background:#f6f8fc;border:1px solid #dfe6f3;border-radius:11px;padding:9px 11px;margin:8px 0 2px}
+    .eduguide .egtop{font-size:11.5px;font-weight:800;color:#2f4f8f;margin-bottom:3px}
+    .eduguide .egrow{display:flex;gap:7px;align-items:flex-start;padding:3px 0;font-size:12px;color:#3c4043}
+    .eduguide .egt{flex:0 0 74px;font-weight:800;color:#2b3247;line-height:1.45}
+    .eduguide .egv{flex:1 1 auto;min-width:0;line-height:1.45}
+    .eduguide .egnote{margin-top:4px;padding-top:4px;border-top:1px dashed #dfe6f3;
+      font-size:10.5px;color:#70757a;line-height:1.45}
+    .efolder{display:block;margin:5px 0 0;font-size:11.5px;font-weight:700;color:#2f4f8f;text-decoration:none}
+    .edubtns .btn.kakao{background:#FEE500;border-color:#FEE500;color:#3C1E1E}
+    .edubtns2{display:flex;gap:6px;margin-top:6px}
+    .edubtns2 .btn{flex:1 1 0;text-align:center}
     /* ── v23: 종료 서류 발송 여부 (v24: 어제 화면에서만 사용) ── */
     .cdrow{background:#fff;border:1px solid #e8eae6;border-radius:12px;padding:9px 11px;margin:0 10px 7px}
     /* v26: 오늘 종료·오늘 발송분은 살짝 다른 배경으로 구분 */
@@ -909,7 +936,7 @@
       } else if (VIEW.isFuture) {
         // v30.1: 시작 예정 · 계속 진행 인원 요약은 유지, 교육대기는 v29 상세 카드로 복구 (예찬님 지시)
         // v31: 요약 카드 아래에 폴라리스 통합시트 예정 산모 목록, 교육대기는 맨 뒤 (예찬님 지시)
-        html = planSumHtml(data) + polarisSection(data) + eduSection(data) + eduAskSection(data);   // v47: 📞 교육문의
+        html = planSumHtml(data) + polarisSection(data) + eduAllSection(data);   // v49: 🎓 교육대기 + 📞 교육문의 통합
       } else if (!data.items || !data.items.length) {
         // v28: 주말(토·일)은 캘린더 기간을 무시하고 실제 근무표 기록만 보므로, 비어 있는 게 정상입니다.
         html = IS_WEEKEND
@@ -1154,28 +1181,25 @@
     }
     function eduRowHtml(tr, idx) {
       var bad = tr.bad > 0;
-      var jisa = tr.jisa ? '<span class="jisa">' + esc(tr.jisa) + '</span>' : '';
-      var doc = '<span class="dnum' + (bad ? ' bad' : '') + '">' + (bad ? '서류 ' + tr.bad : '서류 정상') + '</span>';
-      return '<div class="row next edu">' +
-        '<div class="mnext">' +
-          '<button class="trname" data-edu="' + idx + '" title="눌러서 교육 안내 문자 보기">' + esc(tr.name) + '</button>' +
-          '<span class="nextbadge edu">' + esc(whenText_(tr.when)) + '</span>' +
-        '</div>' +
-        '<span class="line"></span>' +
-        '<div class="tnames">' +
-          '<button class="tredu" data-tr="' + idx + '" title="눌러서 서류·전화 확인">' +
-            '<span class="tedu">' + jisa + doc + '</span>' +
-          '</button>' +
-        '</div>' +
+      return '<div class="edurow">' +
+        '<button class="ename" data-edu="' + idx + '" title="눌러서 서류·교육 안내 문자 보기">' + esc(tr.name) + '</button>' +
+        '<span class="nextbadge edu">' + esc(whenText_(tr.when)) + '</span>' +
+        (tr.jisa ? '<span class="ejisa">' + esc(tr.jisa) + '</span>' : '') +
+        '<button class="edocbtn" data-tr="' + idx + '" title="눌러서 서류·교육 안내 확인">' +
+          '<span class="edoc' + (bad ? ' bad' : '') + '">' + (bad ? '서류 ' + tr.bad : '서류 정상') + '</span>' +
+        '</button>' +
       '</div>';
     }
-    function eduSection(data) {
-      var tr = data.trainees || [];
-      if (!tr.length) return '';        // 교육대기생이 없으면 그리지 않습니다
+    /* v49: 교육대기(🎓)와 교육문의(📞)를 한 섹션으로 — 교육대기를 위에, 문의를 아래에.
+       두 목록 모두 이름을 누르면 같은 모달(서류·교육비 안내·안내문자/카톡)이 열립니다. */
+    function eduAllSection(data) {
+      var tr = data.trainees || [], ask = data.eduAsks || [];
+      if (!tr.length && !ask.length) return '';
       var html = '<section class="tsec" style="border-top:0;margin-top:2px;padding-top:0">' +
-        '<div class="thead"><span class="ttl edu">🎓 교육대기 (' + tr.length + '명)</span>' +
-        '<span class="tsub">교육 후 근무 시작 · 눌러서 서류 확인</span></div>';
+        '<div class="thead"><span class="ttl edu">🎓 교육·문의 (' + (tr.length + ask.length) + '명)</span>' +
+        '<span class="tsub">교육대기 ' + tr.length + ' · 문의 ' + ask.length + '</span></div>';
       for (var i = 0; i < tr.length; i++) html += eduRowHtml(tr[i], i);
+      for (var k = 0; k < ask.length; k++) html += eduAskRowHtml(ask[k], k);
       return html + '</section>';
     }
     /* ── v47: 📞 교육문의 — 전화로만 문의한 분 ───────────────────────────
@@ -1186,21 +1210,13 @@
       if (a.jisa) sub.push(a.jisa);
       if (a.note) sub.push(a.note);
       return '<div class="askrow">' +
-        '<button class="aname" data-ask="' + idx + '" title="눌러서 번호·메모 보기">' + esc(a.name) + '</button>' +
+        '<button class="aname" data-ask="' + idx + '" title="눌러서 서류·교육 안내 문자 보기">' + esc(a.name) + '</button>' +
+        '<span class="nextbadge ask">문의</span>' +
         (sub.length ? '<span class="anote">' + esc(sub.join(' · ')) + '</span>' : '') +
         (a.phone
           ? '<a class="atel" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '" title="' + esc(a.phone) + '">' + esc(a.phone) + '</a>'
           : '') +
       '</div>';
-    }
-    function eduAskSection(data) {
-      var list = data.eduAsks || [];
-      if (!list.length) return '';      // 교육문의가 없으면 그리지 않습니다
-      var html = '<section class="tsec" style="border-top:0;padding-top:0">' +
-        '<div class="thead"><span class="ttl ask">📞 교육문의 (' + list.length + '명)</span>' +
-        '<span class="tsub">전화로 문의만 한 분 · 눌러서 번호 확인</span></div>';
-      for (var i = 0; i < list.length; i++) html += eduAskRowHtml(list[i], i);
-      return html + '</section>';
     }
 
 
@@ -1330,28 +1346,8 @@
     /* 열려 있는 패널을 최신 DATA로 다시 그립니다. (스크롤 위치 유지) */
     function refreshModal() {
       if (!MODAL) return;
-      // v29: 교육대기생 패널 — 이름으로 다시 찾아 최신 서류로 그립니다. (v30.1 복구)
-      if (MODAL.kind === 'trainee') {
-        var trs = DATA.trainees || [], ti = -1;
-        for (var tt = 0; tt < trs.length; tt++) if (trs[tt].name === MODAL.key) { ti = tt; break; }
-        if (ti < 0) return;
-        var boxT = document.getElementById('sheetbox'), keepT = boxT.scrollTop;
-        openTrainee(ti);
-        boxT.scrollTop = keepT;
-        return;
-      }
-      // v34: 교육 안내 문자 모달은 스스로 값을 유지합니다. (다시 그리지 않음)
+      // v49: 교육·문의 공용 모달은 스스로 값을 유지합니다. (다시 그리지 않음)
       if (MODAL.kind === 'edu') return;
-      // v47: 📞 교육문의 패널 — 이름으로 다시 찾아 그립니다.
-      if (MODAL.kind === 'ask') {
-        var asks = DATA.eduAsks || [], ai = -1;
-        for (var qa = 0; qa < asks.length; qa++) if (asks[qa].name === MODAL.key) { ai = qa; break; }
-        if (ai < 0) return;
-        var boxA = document.getElementById('sheetbox'), keepA = boxA.scrollTop;
-        openAsk(ai);
-        boxA.scrollTop = keepA;
-        return;
-      }
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -1591,18 +1587,18 @@
       if (mom) { syncQuiet(false); openMother(Number(mom.getAttribute('data-mom'))); return; }
       // v34: 교육대기 이름 → 교육 안내 문자 모달 / 자동화 토글 / 모달 안 단추
       var edbtn = ev.target.closest ? ev.target.closest('[data-edu]') : null;
-      if (edbtn) { openEdu(Number(edbtn.getAttribute('data-edu'))); return; }
+      if (edbtn) { openEdu('tr', Number(edbtn.getAttribute('data-edu'))); return; }
       var tog = ev.target.closest ? ev.target.closest('.autog[data-auto]') : null;
       if (tog) { toggleAuto(tog.getAttribute('data-auto'), tog.getAttribute('data-on') !== '1', tog); return; }
       if (ev.target.id === 'eduCopy') { eduCopy_(); return; }
       if (ev.target.id === 'eduSms') { eduSms_(); return; }
-      if (ev.target.id === 'eduDocs') { if (EDU.idx >= 0) openTrainee(EDU.idx); return; }
-      // v29: 교육대기생 카드 — 서류·전화 모달 (v30.1 복구)
+      if (ev.target.id === 'eduKakao') { eduKakao_(); return; }
+      // v29: 교육대기 카드 오른쪽(서류·전화) — 이름과 같은 통합 모달 (v49)
       var trbtn = ev.target.closest ? ev.target.closest('[data-tr]') : null;
-      if (trbtn) { openTrainee(Number(trbtn.getAttribute('data-tr'))); return; }
-      // v47: 📞 교육문의 이름 → 번호·메모 패널 (전화번호는 옆의 tel 링크로 바로 걸기)
+      if (trbtn) { openEdu('tr', Number(trbtn.getAttribute('data-tr'))); return; }
+      // v47: 📞 교육문의 이름 — 같은 통합 모달 (v49: 서류·교육 안내 + 문자/카톡)
       var askbtn = ev.target.closest ? ev.target.closest('[data-ask]') : null;
-      if (askbtn) { openAsk(Number(askbtn.getAttribute('data-ask'))); return; }
+      if (askbtn) { openEdu('ask', Number(askbtn.getAttribute('data-ask'))); return; }
       var btn = ev.target.closest ? ev.target.closest('.care') : null;
       if (btn) { syncQuiet(false); openDocs(Number(btn.dataset.idx)); return; }
       if (ev.target.id === 'modal' || ev.target.id === 'closeModal') closeModal();
@@ -1634,61 +1630,79 @@
         '<div class="actions">' + drive + '<button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
     }
-    /* v29: 교육대기생 — 서류 8종 · 드라이브 폴더 · 전화번호 (v30.1: v29 그대로 복구) */
-    function openTrainee(idx) {
-      var tr = (DATA.trainees || [])[idx];
+    /* ══ v49: 🎓 교육·문의 통합 모달 ═════════════════════════════════
+       교육대기·교육문의 목록에서 이름을 누르면 같이 열립니다.
+       · 대상자 정보(이름·구분·지사·전화·서류 상태)
+       · 서류 8종(교육대기) / 교육문의 단계 안내
+       · 교육비·시간 안내 (자격증 보유자 / 신규)
+       · 교육 시작일(교육 예정월에 맞춰 자동) + 지정 안내 문자
+       · [문자 보내기] = 문자 앱에 본문까지, [카톡 보내기] = 본문 복사 후 카톡 열기 */
+    var EDU_GUIDE_HTML =
+      '<div class="eduguide">' +
+        '<div class="egtop">교육 안내</div>' +
+        '<div class="egrow"><span class="egt">자격증 보유자</span><span class="egv">6일 40시간<br>교육비 200,000원 + 교재비 15,000원</span></div>' +
+        '<div class="egrow"><span class="egt">신규 교육생</span><span class="egv">8일 60시간<br>교육비 250,000원 + 교재비 15,000원</span></div>' +
+        '<div class="egnote">사회복지사·요양보호사·간호조무사는 26년 갱신 확인 · 800시간 근무 시 교육비 전액 환급</div>' +
+      '</div>';
+    function openEdu(kind, idx) {
+      var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
+      var tr = list[idx];
       if (!tr) return;
-      MODAL = { kind: 'trainee', key: tr.name };
+      MODAL = { kind: 'edu', key: tr.name };
+      EDU.kind = kind; EDU.idx = idx; EDU.last = null;
+      var base = eduBaseDate_(tr);
+      EDU.date = eduYmd_(base);
       var bad = 0, rows = '', i;
-      for (i = 0; i < (tr.docs || []).length; i++) {
-        var d = tr.docs[i];
-        if (d.counted && (d.status === 'expired' || d.status === 'missing')) bad++;
-        rows += '<div class="doc">' +
-          '<span class="nm">' + esc(d.label) + '</span>' +
-          '<span class="dt">' + esc(d.date) + '</span>' +
-          '<span class="st ' + d.status + '">' + esc(d.statusText) + '</span>' +
-        '</div>';
+      if (kind !== 'ask') {
+        for (i = 0; i < (tr.docs || []).length; i++) {
+          var d = tr.docs[i];
+          if (d.counted && (d.status === 'expired' || d.status === 'missing')) bad++;
+          rows += '<div class="doc">' +
+            '<span class="nm">' + esc(d.label) + '</span>' +
+            '<span class="dt">' + esc(d.date) + '</span>' +
+            '<span class="st ' + d.status + '">' + esc(d.statusText) + '</span>' +
+          '</div>';
+        }
       }
-      if (!tr.docs || !tr.docs.length) rows = '<div class="doc"><span class="nm">시트에 서류 정보가 없습니다</span></div>';
-      var head = bad > 0 ? '서류 부족·만료 ' + bad + '건' : '서류 정상';
+      if (!rows) rows = '<div class="doc"><span class="nm">' +
+        (kind === 'ask' ? '교육문의 — 서류는 교육 신청 후 접수합니다' : '시트에 서류 정보가 없습니다') + '</span></div>';
       var meta = [];
-      meta.push('교육대기 · ' + whenText_(tr.when));
-      if (tr.jisa) meta.push(tr.jisa);
+      if (kind === 'ask') {
+        meta.push('교육문의');
+        if (tr.jisa) meta.push(tr.jisa);
+        if (tr.note) meta.push(tr.note);
+      } else {
+        meta.push('교육대기 · ' + whenText_(tr.when));
+        if (tr.jisa) meta.push(tr.jisa);
+        meta.push(bad > 0 ? '서류 부족·만료 ' + bad + '건' : '서류 정상');
+      }
       if (tr.phone) meta.push(tr.phone);
-      meta.push(head);
-      var drive = tr.folder
-        ? '<a class="btn primary" href="' + esc(tr.folder) + '" target="_top">서류 폴더</a>'
-        : '<span class="btn" style="color:#8a8f8a">폴더 없음</span>';
+      var drive = (kind !== 'ask' && tr.folder)
+        ? '<a class="efolder" href="' + esc(tr.folder) + '" target="_top">📁 드라이브 서류 폴더 열기</a>'
+        : '';
       var tel = tr.phone
         ? '<a class="btn" href="tel:' + esc(String(tr.phone).replace(/[^0-9+]/g, '')) + '" title="' + esc(tr.phone) + '">📞 전화</a>'
         : '<span class="btn" style="color:#8a8f8a">번호 없음</span>';
       document.getElementById('sheetbox').innerHTML =
-        '<h2>' + esc(tr.name) + '</h2>' +
+        '<h2>' + esc(tr.name) + ' <span class="nbadge">' + (kind === 'ask' ? '교육문의' : '교육대기') + '</span></h2>' +
         '<div class="meta">' + esc(meta.join(' · ')) + '</div>' +
+        '<div class="edusub">서류</div>' +
         '<div class="docs">' + rows + '</div>' +
-        '<div class="actions">' + drive + tel + '<button class="btn" id="closeModal">닫기</button></div>';
+        drive +
+        EDU_GUIDE_HTML +
+        '<div class="edudate"><span>교육 시작일</span><input type="date" id="eduDate" value="' + esc(EDU.date) + '"></div>' +
+        '<div class="edusub">보낼 문자 <span class="ehint">교육일을 바꾸면 날짜도 함께 바뀝니다</span></div>' +
+        '<textarea class="edumsg" id="eduMsg" spellcheck="false"></textarea>' +
+        '<div class="edubtns">' +
+          '<button class="btn primary" id="eduSms">문자 보내기</button>' +
+          '<button class="btn kakao" id="eduKakao">카톡 보내기</button>' +
+        '</div>' +
+        '<div class="edubtns2">' +
+          '<button class="btn" id="eduCopy">안내문 복사</button>' + tel +
+          '<button class="btn" id="closeModal">닫기</button>' +
+        '</div>';
       document.getElementById('modal').classList.add('open');
-    }
-    /* v47: 📞 교육문의 — 번호·지역·메모만 보여 주는 간단한 패널 */
-    function openAsk(idx) {
-      var a = (DATA.eduAsks || [])[idx];
-      if (!a) return;
-      MODAL = { kind: 'ask', key: a.name };
-      var meta = [];
-      if (a.jisa) meta.push(a.jisa);
-      if (a.row) meta.push('기타 ' + a.row + '행');
-      var note = a.note
-        ? '<div class="docs"><div class="doc"><span class="nm">' + esc(a.note) + '</span></div></div>'
-        : '';
-      var tel = a.phone
-        ? '<a class="btn primary" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '">📞 ' + esc(a.phone) + '</a>'
-        : '<span class="btn" style="color:#8a8f8a">번호 없음</span>';
-      document.getElementById('sheetbox').innerHTML =
-        '<h2>' + esc(a.name) + ' <span class="nbadge">교육문의</span></h2>' +
-        '<div class="meta">' + esc(meta.join(' · ') || '교육문의') + '</div>' +
-        note +
-        '<div class="actions">' + tel + '<button class="btn" id="closeModal">닫기</button></div>';
-      document.getElementById('modal').classList.add('open');
+      eduFill_(tr, base, false);
     }
     /* ══ v34: [종료] 탭 하단 자동화 ON/OFF ══════════════════════════
        · 관리자 PIN 일 때만 그립니다. (보기 전용에는 목록 자체를 내려보내지 않습니다)
@@ -1780,12 +1794,74 @@
       });
     }
 
-    /* ══ v34: 교육대기 '교육 안내 문자' 모달 ═══════════════════════════
-       [예정] 탭의 교육대기 인원 이름을 누르면 열립니다.
-       · 위의 '교육 시작일'을 바꾸면 본문의 연도·월·일·요일이 그 자리에서 함께 바뀝니다.
-       · 본문은 직접 고칠 수 있고, 복사하거나 문자(sms:)로 바로 보낼 수 있습니다. */
-    var EDU = { idx: -1, date: '', last: null };
+    /* ══ v49: 교육 안내 문자 모달 (교육대기 + 교육문의 공용) ═══════════
+       [예정] 탭의 통합 '교육·문의' 목록에서 이름을 누르면 열립니다.
+       · 위의 '교육 시작일'을 바꾸면 본문의 월·일·요일이 그 자리에서 함께 바뀝니다.
+       · 본문은 예찬님이 주신 안내 문자 그대로이고, 직접 고칠 수 있습니다.
+       · [문자 보내기] = 문자 앱에 본문까지 채워 열기
+       · [카톡 보내기] = 본문을 클립보드에 복사한 뒤 카톡을 열어 붙여넣기 */
+    var EDU = { kind: 'tr', idx: -1, date: '', last: null };
     var WD_KO = ['일', '월', '화', '수', '목', '금', '토'];
+
+    /* 예찬님이 준 안내 문자 원문 — 한 글자도 바꾸지 않고 그대로 둡니다. (줄바꿈·뒤 공백 포함)
+       아래 EDU_LETTER_BASE_DATE(12월 01일 화요일)를 기준으로 잡고,
+       교육 시작일에 맞춰 '12월 01일 (화요일)' 부분만 바꿔 넣습니다. */
+    var EDU_LETTER_LINES = [
+      "♡♡가온누리산후도우미센타&산후건강관리사 교육원입니다.",
+      "♡♡12월 교육일정 안내드립니다!!",
+      "",
+      "12월 01일 (진잠)교육장 교육 일정 안내드립니다",
+      "",
+      "간호사 ,국제모유수유 전문가, 맘트미 모유육아 전문가가 직접 강의 합니다",
+      "",
+      "♡♡교육이수과목 ",
+      "",
+      "*신생아전문관리",
+      "*모유수유지원교육",
+      "*특수산모케어교육",
+      "*신생아 수유텀관리",
+      "*신생아목욕관리",
+      "*신생아제대관리",
+      "*가사관리전문관리",
+      "*심리교육",
+      "",
+      "■교육장 주소 : 가온누리 대전 교육장(진잠)",
+      "대전 유성구 진잠로 150번길 80 2층",
+      "",
+      "■일정 : 12월 01일 (화요일)",
+      "6~8일간 교육 및 시험 진행",
+      "",
+      "■시간 : 10시~ 17시",
+      "",
+      "■ 관련자격증 보유자 (6일 40시간)",
+      "사회복지사, 요양보호사, 간호조무사(26년갱신하셨어야합니다)",
+      "교육비 : 200,000원",
+      "교재비 : 15,000원",
+      "",
+      "■ 신규 교육생 (8일 60시간)",
+      "교육비 : 250,000원",
+      "교재비 : 15,000원",
+      "",
+      "※ 교육비는 800시간 근무시 전액 환급됩니다※",
+      "",
+      "■ 픽업차량 이동 안내",
+      "가온누리논산지사 09:00  차량탑승",
+      "(논산시 시민로 340-1, 1층)",
+      "가온누리계룡지사 09:40  차량탑승",
+      "(계룡시 엄사면 비사벌아파트상가동(뒷편) 1층109호)",
+      "(교육종료 후 다시 논산, 계룡사무실로 픽업해드립니다)",
+      "*희망인원 5인 이상일때 픽업차량 운행합니다",
+      " ",
+      "",
+      "■ 교육 참석 원하시는 분께서는 아래 양식 회신부탁드립니다",
+      "",
+      "■ 픽업차량 이용 여부 : ",
+      "■ 성함 :",
+      "■ 전화번호 :",
+      "■ 관련자격증 보유 : "
+    ];
+    var EDU_LETTER = EDU_LETTER_LINES.join('\n');
+    var EDU_LETTER_BASE_DATE = new Date(2026, 11, 1);   // 원문에 적힌 12월 01일 (화요일)
 
     function eduPad_(n) { return (n < 10 ? '0' : '') + n; }
     function eduYmd_(d) { return d.getFullYear() + '-' + eduPad_(d.getMonth() + 1) + '-' + eduPad_(d.getDate()); }
@@ -1794,112 +1870,146 @@
       if (!m) return null;
       return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
     }
-    function eduDateText_(d) {
-      return d.getFullYear() + '년 ' + (d.getMonth() + 1) + '월 ' + d.getDate() + '일 (' + WD_KO[d.getDay()] + ')';
+    /* 본문에 들어가는 날짜 글자 — '12월 01일 (화요일)' / '12월 01일' / '12월' 세 가지 */
+    function eduTokens_(d) {
+      var m = (d.getMonth() + 1) + '월';
+      var md = m + ' ' + eduPad_(d.getDate()) + '일';
+      return { D: md + ' (' + WD_KO[d.getDay()] + '요일)', MD: md, M: m };
     }
-    function eduMdText_(d) {
-      return (d.getMonth() + 1) + '월 ' + d.getDate() + '일(' + WD_KO[d.getDay()] + ')';
+    /* 본문 안의 날짜 글자만 바꿉니다. 긴 문구부터 자리표시자로 빼 두었다가 새 값으로 넣어,
+       월만 바뀔 때 새로 넣은 숫자까지 다시 바뀌는 일이 없게 합니다. */
+    function eduSwapDates_(text, from, to) {
+      if (!text || !from || !to) return text;
+      var t = text;
+      if (from.D !== to.D) t = t.split(from.D).join('\u0001D\u0001');
+      if (from.MD !== to.MD) t = t.split(from.MD).join('\u0001M\u0001');
+      if (from.M !== to.M) t = t.split(from.M).join('\u0002M\u0002');
+      t = t.split('\u0001D\u0001').join(to.D);
+      t = t.split('\u0001M\u0001').join(to.MD);
+      t = t.split('\u0002M\u0002').join(to.M);
+      return t;
     }
-    /* 교육 시작일 기본값 — '교육예정'에 적힌 달의 1일(주말이면 월요일로) */
-    function eduBaseDate_(tr) {
-      var tp = todayParts();
-      var y = tp ? tp.y : new Date().getFullYear();
-      var tm = tp ? tp.m : (new Date().getMonth() + 1);
-      var w = String((tr && tr.when) || '');
-      var mm = w.match(/(\d{1,2})\s*월/);
-      var m = mm ? Number(mm[1]) : tm;
-      if (m < tm) y += 1;                      // '1월 교육'을 12월에 안내하면 다음 해
+    /* 교육 시작일 기본값
+       · '교육예정'에 적힌 달(12월 · 27년 1월 · 27.01 …)의 확정 교육일
+       · 확정일이 등록되지 않은 달은 그 달 첫 월요일
+       · 월이 없으면(교육문의) 가장 가까운 다음 교육일 */
+    var EDU_MONTH_DAY = { '2026-12': 7 };    // 12월 교육일: 12/1 → 12/7 로 변경됨
+    function eduMonthDate_(y, m) {
+      var k = y + '-' + eduPad_(m);
+      if (EDU_MONTH_DAY[k]) return new Date(y, m - 1, EDU_MONTH_DAY[k]);
       var d = new Date(y, m - 1, 1);
-      while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1);
+      while (d.getDay() !== 1) d.setDate(d.getDate() + 1);   // 그 달 첫 월요일
       return d;
     }
-    function eduTemplate_(tr, d) {
-      var name = (tr && tr.name) ? String(tr.name).replace(/\s*\([^)]*\)\s*/g, ' ').replace(/\s+/g, ' ').trim() : '';
-      if (!name) name = '선생님';    // '김성재(노인취업지원센터)' → '김성재'
-      var jisa = (tr && tr.jisa) ? String(tr.jisa) : '';
-      return '안녕하세요, ' + name + ' 선생님. 가온누리입니다.\n' +
-        '\n요양보호사 교육 일정을 안내드립니다.\n' +
-        '\n· 교육 시작일: ' + eduDateText_(d) + '\n' +
-        '· 교육 장소·시간: 따로 안내드립니다\n' +
-        '· 준비물: 신분증, 필기도구\n' +
-        '\n교육 시작 전날 다시 연락드리겠습니다.\n' +
-        '\n감사합니다.' + (jisa ? ('\n\n' + jisa + ' 가온누리') : '');
+    function eduBaseDate_(tr) {
+      var tp = todayParts();
+      var now = new Date();
+      var ty = tp ? tp.y : now.getFullYear(), tm = tp ? tp.m : (now.getMonth() + 1);
+      var td = tp ? tp.d : now.getDate();
+      var today = new Date(ty, tm - 1, td);
+      var w = String((tr && tr.when) || '');
+      var mm = w.match(/(\d{1,2})\s*월/);
+      var yy = w.match(/(\d{2,4})\s*년/);
+      var dm = w.match(/(\d{2,4})\s*[.\/-]\s*(\d{1,2})/);
+      var y = ty, m = tm;
+      if (mm) {
+        m = Number(mm[1]);
+        y = yy ? (String(yy[1]).length === 2 ? 2000 + Number(yy[1]) : Number(yy[1])) : ty;
+        if (!yy && m < tm) y += 1;              // '1월 교육'을 12월에 안내하면 다음 해
+      } else if (dm) {
+        y = String(dm[1]).length === 2 ? 2000 + Number(dm[1]) : Number(dm[1]);
+        m = Number(dm[2]);
+      }
+      if (m < 1 || m > 12) { y = ty; m = tm; }
+      var d = eduMonthDate_(y, m);
+      var guard = 0;
+      while (d < today && guard++ < 24) {       // 이미 지난 교육일이면 다음 달 교육일로
+        m += 1;
+        if (m > 12) { m = 1; y += 1; }
+        d = eduMonthDate_(y, m);
+      }
+      return d;
     }
     function eduFill_(tr, d, keepEdits) {
       var ta = document.getElementById('eduMsg');
       if (!ta || !d) return;
-      var cur = { D: eduDateText_(d), MD: eduMdText_(d), Y: String(d.getFullYear()) };
-      var text = eduTemplate_(tr, d);
+      var cur = eduTokens_(d);
       if (keepEdits && EDU.last && ta.value) {
         // 본문을 고쳤어도 날짜 글자만 새 값으로 바꿔 줍니다.
-        text = ta.value;
-        if (EDU.last.D && EDU.last.D !== cur.D) text = text.split(EDU.last.D).join(cur.D);
-        if (EDU.last.MD && EDU.last.MD !== cur.MD) text = text.split(EDU.last.MD).join(cur.MD);
-        if (EDU.last.Y && EDU.last.Y !== cur.Y) text = text.split(EDU.last.Y + '년').join(cur.Y + '년');
+        ta.value = eduSwapDates_(ta.value, EDU.last, cur);
+      } else {
+        ta.value = eduSwapDates_(EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), cur);
       }
-      ta.value = text;
       EDU.last = cur;
     }
-    function openEdu(idx) {
-      var tr = (DATA.trainees || [])[idx];
-      if (!tr) return;
-      MODAL = { kind: 'edu', key: tr.name };
-      EDU.idx = idx;
-      EDU.last = null;
-      var base = eduBaseDate_(tr);
-      EDU.date = eduYmd_(base);
-      var info = [];
-      if (tr.when) info.push(whenText_(tr.when));
-      if (tr.jisa) info.push(tr.jisa);
-      if (tr.phone) info.push(tr.phone);
-      document.getElementById('sheetbox').innerHTML =
-        '<h2>' + esc(tr.name) + ' <span class="nbadge">교육대기</span></h2>' +
-        '<div class="mcount">' + esc(info.join(' · ')) + '</div>' +
-        '<div class="edudate"><span>교육 시작일</span><input type="date" id="eduDate" value="' + esc(EDU.date) + '"></div>' +
-        '<textarea class="edumsg" id="eduMsg" spellcheck="false"></textarea>' +
-        '<div class="edubtns">' +
-          '<button class="btn" id="eduDocs">서류·전화</button>' +
-          '<button class="btn" id="eduCopy">복사</button>' +
-          '<button class="btn primary" id="eduSms">문자 보내기</button>' +
-        '</div>' +
-        '<div class="actions"><button class="btn" id="closeModal">닫기</button></div>';
-      document.getElementById('modal').classList.add('open');
-      eduFill_(tr, base, false);
+    function eduTarget_() {
+      var list = (EDU.kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
+      return list[EDU.idx] || null;
+    }
+    function eduCopyRaw_(ta, done) {
+      var txt = (ta && ta.value) || '';
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { done(true); },
+            function () { done(eduExecCopy_(ta)); });
+          return;
+        }
+      } catch (e) {}
+      done(eduExecCopy_(ta));
+    }
+    function eduExecCopy_(ta) {
+      try { ta.focus(); ta.select(); return document.execCommand('copy'); } catch (e) { return false; }
     }
     function eduCopy_() {
       var ta = document.getElementById('eduMsg');
       if (!ta) return;
-      var txt = ta.value || '';
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { toast('복사했어요'); },
-            function () { eduCopyFallback_(ta); });
-          return;
-        }
-      } catch (e) {}
-      eduCopyFallback_(ta);
-    }
-    function eduCopyFallback_(ta) {
-      try {
+      eduCopyRaw_(ta, function (ok) {
+        if (ok) { toast('안내 문자를 복사했어요'); return; }
         ta.focus(); ta.select();
-        var ok = document.execCommand('copy');
-        toast(ok ? '복사했어요' : '길게 눌러 복사해 주세요');
-      } catch (e) { toast('길게 눌러 복사해 주세요'); }
+        toast('길게 눌러 복사해 주세요');
+      });
+    }
+    /* 문자·카톡 앱 열기 — 폰에서는 <a> 로 열어야 앱이 뜨고, 앱이 없으면 그냥 실패합니다.
+       [카톡 보내기]는 본문을 먼저 클립보드에 넣은 뒤 카톡을 열어 붙여넣기만 하면 됩니다. */
+    function eduOpenApp_(href) {
+      try {
+        var a = document.createElement('a');
+        a.href = href;
+        a.target = '_top';
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a['cl' + 'ick']();
+        setTimeout(function () { a.remove(); }, 600);
+      } catch (e) { toast('앱을 열지 못했어요'); }
+    }
+    function eduSmsHref_(phone, body) {
+      var num = String(phone || '').replace(/[^0-9+]/g, '');
+      if (!num) return '';
+      var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      return 'sm' + 's:' + num + (iOS ? '&body=' : '?body=') + encodeURIComponent(body || '');
     }
     function eduSms_() {
       var ta = document.getElementById('eduMsg');
-      var tr = (DATA.trainees || [])[EDU.idx];
+      var tr = eduTarget_();
       if (!ta || !tr) return;
-      var phone = String(tr.phone || '').replace(/[^0-9+]/g, '');
-      if (!phone) { toast('전화번호가 없어요. 서류·전화에서 확인해 주세요.'); return; }
-      location.href = 'sms:' + phone + '?body=' + encodeURIComponent(ta.value || '');
+      var href = eduSmsHref_(tr.phone, ta.value || '');
+      if (!href) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
+      eduOpenApp_(href);
+    }
+    function eduKakao_() {
+      var ta = document.getElementById('eduMsg');
+      if (!ta) return;
+      eduCopyRaw_(ta, function (ok) {
+        toast(ok ? '문자가 복사됐습니다. 카톡에 붙여넣기 하세요' : '길게 눌러 복사한 뒤 카톡에 붙여넣어 주세요');
+        setTimeout(function () { eduOpenApp_('kakaotalk://'); }, 260);
+      });
     }
     document.addEventListener('change', function (ev) {
       if (!ev.target || ev.target.id !== 'eduDate') return;
       var d = eduParse_(ev.target.value);
       if (!d) return;
       EDU.date = ev.target.value;
-      eduFill_((DATA.trainees || [])[EDU.idx], d, true);
+      eduFill_(eduTarget_(), d, true);
     });
 
     /* v14: 산모 이름 → 근무표 기준 카드체크 일수·날짜별 내역 모달 */
