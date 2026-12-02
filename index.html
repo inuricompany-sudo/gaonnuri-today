@@ -262,7 +262,7 @@
       text-overflow:ellipsis}
     .edupanel{margin:0 10px 8px;background:#f8fafe;border:1px solid #dfe6f3;border-radius:11px;padding:9px 10px}
     .edupanel .pttl{font-size:11.5px;font-weight:800;color:#2f4f8f;margin-bottom:2px}
-    .edupanel .pttl span{font-weight:600;color:#8a8f8a;font-size:10.5px}
+    .edupanel .pttl span{font-weight:600;color:#8a8f8a;font-size:10.5px;word-break:keep-all;line-height:1.45}
     .edumrow{display:flex;align-items:center;gap:6px;padding:6px 0 0}
     .edumrow .mlb{flex:0 0 74px;font-size:12px;font-weight:800;color:#2b3247;white-space:nowrap;
       font-variant-numeric:tabular-nums}
@@ -1339,9 +1339,11 @@
       for (i = 0; i < keys.length; i++) {
         var k = keys[i], p = k.split('-'), y = Number(p[0]), m = Number(p[1]);
         var auto = !(EDU_DATES && EDU_DATES[k]);
+        var mFirst = k + '-01', mLast = eduYmd_(new Date(y, m, 0));   // 그 달 안에서만 고르게
         h += '<div class="edumrow">' +
           '<span class="mlb">' + esc(eduMonthLabel_(y, m)) + '</span>' +
-          '<input type="date" data-emon="' + esc(k) + '" value="' + esc(eduYmd_(eduMonthDate_(y, m))) + '">' +
+          '<input type="date" data-emon="' + esc(k) + '" min="' + esc(mFirst) + '" max="' + esc(mLast) +
+            '" value="' + esc(eduYmd_(eduMonthDate_(y, m))) + '">' +
           '<button type="button" class="mreset" data-ereset="' + esc(k) + '"' + (auto ? ' disabled' : '') + '>자동</button>' +
         '</div>';
       }
