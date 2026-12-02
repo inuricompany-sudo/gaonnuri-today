@@ -230,14 +230,6 @@
     .edurow .edoc.bad{color:#D93025}
     .edusub{display:flex;align-items:baseline;gap:6px;font-size:11.5px;font-weight:800;color:#5f6368;
       margin:12px 0 3px}
-    .edusub .ehint{font-size:10.5px;font-weight:400;color:#9aa09a}
-    .eduguide{background:#f6f8fc;border:1px solid #dfe6f3;border-radius:11px;padding:9px 11px;margin:8px 0 2px}
-    .eduguide .egtop{font-size:11.5px;font-weight:800;color:#2f4f8f;margin-bottom:3px}
-    .eduguide .egrow{display:flex;gap:7px;align-items:flex-start;padding:3px 0;font-size:12px;color:#3c4043}
-    .eduguide .egt{flex:0 0 78px;font-weight:800;color:#2b3247;line-height:1.45;white-space:nowrap}
-    .eduguide .egv{flex:1 1 auto;min-width:0;line-height:1.45}
-    .eduguide .egnote{margin-top:4px;padding-top:4px;border-top:1px dashed #dfe6f3;
-      font-size:10.5px;color:#70757a;line-height:1.45;word-break:keep-all}
     .efolder{display:block;margin:5px 0 0;font-size:11.5px;font-weight:700;color:#2f4f8f;text-decoration:none}
     .edubtns2{display:flex;gap:6px;margin-top:6px}
     .edubtns2 .btn{flex:1 1 0;text-align:center}
@@ -256,6 +248,34 @@
       font-size:14px;line-height:1;color:#202124}
     .qbtn:active{background:#eef2ec}
     .qbtn.off{opacity:.35;filter:grayscale(1)}
+    /* ── v49.5: 🎓 교육·문의 목록 위 바깥 컨트롤 — [교육일 설정] · [보낼 문자 수정] ──
+       교육 안내·교육일·보낼 문자는 모달에서 빼고(서류만 남김) 여기서 한 번만 정해 둡니다.
+       평소에는 접혀 있어 목록이 깔끔하고, 각 줄의 📩 로 바로 보냅니다. */
+    .edubar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:1px 10px 7px}
+    .edubar .ebtn{font-family:inherit;font-size:11.5px;font-weight:800;color:#2f4f8f;background:#eef2fa;
+      border:1px solid #d7e0f1;border-radius:999px;padding:5px 10px;line-height:1.4;white-space:nowrap}
+    .edubar .ebtn:active{background:#e2e9f7}
+    .edubar .ebtn.on{background:#2f4f8f;border-color:#2f4f8f;color:#fff}
+    .edubar .esum{margin-left:auto;font-size:10.5px;font-weight:800;color:#B3261E;background:#fdecea;
+      border-radius:999px;padding:2px 8px;white-space:nowrap}
+    .edunote{margin:-2px 10px 6px;font-size:10.5px;color:#9aa09a;white-space:nowrap;overflow:hidden;
+      text-overflow:ellipsis}
+    .edupanel{margin:0 10px 8px;background:#f8fafe;border:1px solid #dfe6f3;border-radius:11px;padding:9px 10px}
+    .edupanel .pttl{font-size:11.5px;font-weight:800;color:#2f4f8f;margin-bottom:2px}
+    .edupanel .pttl span{font-weight:600;color:#8a8f8a;font-size:10.5px}
+    .edumrow{display:flex;align-items:center;gap:6px;padding:6px 0 0}
+    .edumrow .mlb{flex:0 0 74px;font-size:12px;font-weight:800;color:#2b3247;white-space:nowrap;
+      font-variant-numeric:tabular-nums}
+    .edumrow input[type=date]{flex:1 1 auto;min-width:0;font-family:inherit;font-size:12px;color:#202124;
+      border:1px solid #dfe3de;border-radius:8px;padding:5px 7px;background:#fff}
+    .edumrow .mreset{flex:0 0 auto;font-family:inherit;font-size:10.5px;font-weight:800;color:#5f6368;
+      background:#fff;border:1px solid #e0e4df;border-radius:8px;padding:5px 7px;line-height:1.3}
+    .edumrow .mreset:active{background:#eef2ec}
+    .edumrow .mreset[disabled]{opacity:.4}
+    .edupanel .phint{font-size:10.5px;color:#9aa09a;margin-top:6px;line-height:1.45;word-break:keep-all}
+    .edupanel textarea.edumsg{min-height:168px;margin-top:4px}
+    .edupanel .edubtns2{margin-top:7px}
+
     /* ── v23: 종료 서류 발송 여부 (v24: 어제 화면에서만 사용) ── */
     .cdrow{background:#fff;border:1px solid #e8eae6;border-radius:12px;padding:9px 11px;margin:0 10px 7px}
     /* v26: 오늘 종료·오늘 발송분은 살짝 다른 배경으로 구분 */
@@ -373,13 +393,8 @@
     .vbadge.none{background:#f1f3f4;color:#5f6368;border-color:#e3e5e2}
 
     /* ── v34: 교육 안내 문자 모달 ── */
-    .edudate{display:flex;align-items:center;gap:8px;margin:4px 0 10px;font-size:12.5px;color:#3c4043}
-    .edudate span{flex:0 0 auto;font-weight:700;color:#1f3d18}
-    .edudate input{flex:1 1 auto;min-width:0;border:1px solid #dfe3de;border-radius:9px;padding:7px 9px;font-size:13px;background:#fff;font-family:inherit}
     .edumsg{width:100%;box-sizing:border-box;border:1px solid #dfe3de;border-radius:10px;padding:10px;font-size:12.5px;
       line-height:1.55;min-height:196px;resize:vertical;background:#fff;font-family:inherit;color:#202124}
-    .edubtns{display:flex;gap:6px;margin-top:10px}
-    .edubtns .btn{flex:1 1 0;text-align:center}
   </style>
 </head>
 <body>
@@ -1195,7 +1210,7 @@
     }
     function eduRowHtml(tr, idx) {
       return '<div class="edurow">' +
-        '<button class="ename" data-edu="' + idx + '" title="눌러서 서류·교육 안내 확인">' + esc(tr.name) + '</button>' +
+        '<button class="ename" data-edu="' + idx + '" title="눌러서 서류 확인">' + esc(tr.name) + '</button>' +
         '<span class="nextbadge edu">' + esc(whenText_(tr.when)) + '</span>' +
         (tr.jisa ? '<span class="ejisa">' + esc(tr.jisa) + '</span>' : '') +
         quickBtns_('tr', idx, tr.name, tr.phone) +
@@ -1219,16 +1234,159 @@
       '</span>';
     }
     /* v49: 교육대기(🎓)와 교육문의(📞)를 한 섹션으로 — 교육대기를 위에, 문의를 아래에.
-       두 목록 모두 이름을 누르면 같은 모달(서류·교육비 안내·안내문자)이 열립니다. */
+       v49.5: 이름을 누르면 서류만 보이는 모달이 열리고,
+       교육일·보낼 문자는 목록 위 바깥 컨트롤(eduBarHtml_)에서 정합니다. */
     function eduAllSection(data) {
       var tr = data.trainees || [], ask = data.eduAsks || [];
       if (!tr.length && !ask.length) return '';
-      var html = '<section class="tsec" style="border-top:0;margin-top:2px;padding-top:0">' +
+      var html = '<section class="tsec" id="eduAllSec" style="border-top:0;margin-top:2px;padding-top:0">' +
         '<div class="thead"><span class="ttl edu">🎓 교육·문의 (' + (tr.length + ask.length) + '명)</span>' +
-        '<span class="tsub">교육대기 ' + tr.length + ' · 문의 ' + ask.length + '</span></div>';
+        '<span class="tsub">교육대기 ' + tr.length + ' · 문의 ' + ask.length + '</span></div>' +
+        eduBarHtml_(tr, ask);
       for (var i = 0; i < tr.length; i++) html += eduRowHtml(tr[i], i);
       for (var k = 0; k < ask.length; k++) html += eduAskRowHtml(ask[k], k);
       return html + '</section>';
+    }
+
+    /* ══ v49.5: 목록 위 바깥 컨트롤 (예찬님 지시 12-02) ══════════════════
+       "교육안내 밑으로는 다 빼 / 날짜는 자동수정 되게 하고 보낼문자 수정도 밖으로 빼"
+       · [교육일 설정] = 달마다 교육일을 정해 두면 그 달 대상자에게 자동으로 맞춰 보냅니다.
+     · [보낼 문자 수정] = 안내 문자 원문을 여기서 고쳐 저장하고, 각 줄 📩 로 보냅니다.
+     · 둘 다 접혀 있을 때는 단추 두 개만 보입니다. */
+    var EDU_TPL_KEY = 'gn_edu_tpl_v1';
+    var EDU_DATES_KEY = 'gn_edu_dates_v1';
+    var EDU_TPL = null;                  // 저장된 안내 문자 (원문 기준일 그대로 보관)
+    var EDU_DATES = null;                // { '2026-12': '2026-12-07', … } 달별 교육일
+    var EDU_DRAFT = null;                // 편집 중인 글 (저장 전)
+    var EDU_UI = { date: false, tpl: false };
+
+    function eduLoadSettings_() {
+      var l = store_('loc');
+      if (EDU_TPL === null) {
+        EDU_TPL = EDU_LETTER;
+        try { var v = l && l.getItem(EDU_TPL_KEY); if (v) EDU_TPL = String(v); } catch (e) {}
+      }
+      if (EDU_DATES === null) {
+        EDU_DATES = {};
+        try { var j = l && l.getItem(EDU_DATES_KEY); if (j) EDU_DATES = JSON.parse(j) || {}; } catch (e) { EDU_DATES = {}; }
+      }
+    }
+    function eduTplChanged_() { eduLoadSettings_(); return !!EDU_TPL && EDU_TPL !== EDU_LETTER; }
+    /* 저장 — 편집본의 날짜 글자는 원문 기준일(12월 01일 …)로 되돌려 두었다가,
+       보낼 때마다 그 사람의 교육일로 다시 바꿉니다. */
+    function eduSaveTpl_(txt) {
+      eduLoadSettings_();
+      EDU_TPL = eduBaseTokens_(txt);
+      EDU_DRAFT = null;
+      var l = store_('loc');
+      try {
+        if (EDU_TPL === EDU_LETTER) { if (l) l.removeItem(EDU_TPL_KEY); }
+        else if (l) l.setItem(EDU_TPL_KEY, EDU_TPL);
+      } catch (e) {}
+    }
+    function eduSaveDates_() {
+      var l = store_('loc');
+      try { if (l) l.setItem(EDU_DATES_KEY, JSON.stringify(EDU_DATES || {})); } catch (e) {}
+    }
+    function eduBaseTokens_(txt) {
+      var b = eduTokens_(EDU_LETTER_BASE_DATE), t = String(txt == null ? '' : txt);
+      var P1 = '\u0001D\u0001', P2 = '\u0001M\u0001', P3 = '\u0002M\u0002';
+      t = t.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*\([일월화수목금토]요일\)/g, P1);
+      t = t.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일/g, P2);
+      t = t.replace(/\d{1,2}\s*월/g, P3);
+      return t.split(P1).join(b.D).split(P2).join(b.MD).split(P3).join(b.M);
+    }
+    /* 목록에 있는 사람들의 '교육예정' 달 — 교육일 설정 줄로 보여 줄 달 목록 */
+    function eduMonthKeys_(tr, ask) {
+      var keys = [], seen = {};
+      function add(d) {
+        if (!d) return;
+        var k = d.getFullYear() + '-' + eduPad_(d.getMonth() + 1);
+        if (!seen[k]) { seen[k] = 1; keys.push(k); }
+      }
+      for (var i = 0; i < (tr || []).length; i++) add(eduBaseDate_(tr[i]));
+      if ((ask || []).length) add(eduBaseDate_({}));
+      keys.sort();
+      return keys;
+    }
+    function eduMonthLabel_(y, m) {
+      var tp = todayParts(), ty = tp ? tp.y : new Date().getFullYear();
+      return (y === ty ? '' : String(y).slice(2) + '년 ') + m + '월';
+    }
+    function eduBarHtml_(tr, ask) {
+      eduLoadSettings_();
+      var months = eduMonthKeys_(tr, ask), parts = [], i;
+      for (i = 0; i < months.length && i < 4; i++) {
+        var p = months[i].split('-'), y = Number(p[0]), m = Number(p[1]);
+        var dd = eduMonthDate_(y, m);
+        parts.push(eduMonthLabel_(y, m) + ' ' + eduPad_(dd.getDate()) + '일(' + WD_KO[dd.getDay()] + ')');
+      }
+      var h = '<div class="edubar">' +
+        '<button type="button" class="ebtn' + (EDU_UI.date ? ' on' : '') + '" data-etog="date">🗓 교육일 설정</button>' +
+        '<button type="button" class="ebtn' + (EDU_UI.tpl ? ' on' : '') + '" data-etog="tpl">✏️ 보낼 문자 수정</button>' +
+        (eduTplChanged_() ? '<span class="esum">수정본 사용 중</span>' : '') +
+      '</div>';
+      if (parts.length) {
+        h += '<div class="edunote">📅 자동 발송일: ' + esc(parts.join(' · ')) +
+          (months.length > 4 ? ' …' : '') + '</div>';
+      }
+      if (EDU_UI.date) h += eduDatePanelHtml_(tr, ask);
+      if (EDU_UI.tpl) h += eduTplPanelHtml_();
+      return h;
+    }
+    function eduDatePanelHtml_(tr, ask) {
+      var keys = eduMonthKeys_(tr, ask), h = '', i;
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i], p = k.split('-'), y = Number(p[0]), m = Number(p[1]);
+        var auto = !(EDU_DATES && EDU_DATES[k]);
+        h += '<div class="edumrow">' +
+          '<span class="mlb">' + esc(eduMonthLabel_(y, m)) + '</span>' +
+          '<input type="date" data-emon="' + esc(k) + '" value="' + esc(eduYmd_(eduMonthDate_(y, m))) + '">' +
+          '<button type="button" class="mreset" data-ereset="' + esc(k) + '"' + (auto ? ' disabled' : '') + '>자동</button>' +
+        '</div>';
+      }
+      return '<div class="edupanel">' +
+        '<div class="pttl">교육일 <span>달마다 정해 두면 그 달 대상자에게 자동으로 맞춰 보냅니다</span></div>' +
+        (h || '<div class="phint">대상자가 없습니다.</div>') +
+        '<div class="phint">‘자동’ = 그 달 확정 교육일(있으면) 또는 그 달 첫 월요일. 바꾼 날짜는 이 폰에만 저장됩니다.</div>' +
+      '</div>';
+    }
+    function eduTplPanelHtml_() {
+      var txt = (EDU_DRAFT !== null) ? EDU_DRAFT : (EDU_TPL || EDU_LETTER);
+      return '<div class="edupanel">' +
+        '<div class="pttl">보낼 문자 <span>날짜(12월 01일·요일)는 보낼 때 그 사람 교육일로 자동으로 바뀝니다</span></div>' +
+        '<textarea class="edumsg" id="eduTplMsg" spellcheck="false">' + esc(txt) + '</textarea>' +
+        '<div class="edubtns2">' +
+          '<button type="button" class="btn primary" id="eduTplSave">저장</button>' +
+          '<button type="button" class="btn" id="eduTplReset">원래대로</button>' +
+        '</div>' +
+      '</div>';
+    }
+    /* 컨트롤만 다시 그립니다 — 서버 호출·목록 깜빡임 없이, 보던 위치 그대로 */
+    function repaintEdu_() {
+      var el = document.getElementById('eduAllSec');
+      if (!el) return;
+      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
+      el.outerHTML = eduAllSection(DATA);
+      try { window.scrollTo(0, y); } catch (e) {}
+    }
+    function eduTplSave_() {
+      var ta = document.getElementById('eduTplMsg');
+      if (!ta) return;
+      eduSaveTpl_(ta.value);
+      repaintEdu_();
+      toast('보낼 문자를 저장했어요');
+    }
+    function eduTplReset_() {
+      EDU_DRAFT = null;
+      eduSaveTpl_(EDU_LETTER);
+      repaintEdu_();
+      toast('원래 안내 문자로 되돌렸어요');
+    }
+    function eduResetMonth_(k) {
+      eduLoadSettings_();
+      if (EDU_DATES && EDU_DATES[k]) { delete EDU_DATES[k]; eduSaveDates_(); }
+      repaintEdu_();
     }
     /* ── v47: 📞 교육문의 — 전화로만 문의한 분 ───────────────────────────
        교육생(🎓 교육대기)과 같은 기타 탭을 쓰지만 아직 교육 신청 전이라
@@ -1238,7 +1396,7 @@
       if (a.jisa) sub.push(a.jisa);
       if (a.note) sub.push(a.note);
       return '<div class="askrow">' +
-        '<button class="aname" data-ask="' + idx + '" title="눌러서 교육 안내·문자 보기">' + esc(a.name) + '</button>' +
+        '<button class="aname" data-ask="' + idx + '" title="눌러서 문의 내용·서류 확인">' + esc(a.name) + '</button>' +
         '<span class="nextbadge ask">문의</span>' +
         (sub.length ? '<span class="anote">' + esc(sub.join(' · ')) + '</span>' : '') +
         quickBtns_('ask', idx, a.name, a.phone) +
@@ -1620,13 +1778,23 @@
         eduQuick_(qp[0], qp[1], Number(qp[2]));
         return;
       }
-      // v34: 교육대기 이름 → 교육 안내 문자 모달 / 자동화 토글 / 모달 안 단추
+      // v34: 교육대기 이름 → 서류 모달 / 자동화 토글 / 모달 단추
       var edbtn = ev.target.closest ? ev.target.closest('[data-edu]') : null;
       if (edbtn) { openEdu('tr', Number(edbtn.getAttribute('data-edu'))); return; }
       var tog = ev.target.closest ? ev.target.closest('.autog[data-auto]') : null;
       if (tog) { toggleAuto(tog.getAttribute('data-auto'), tog.getAttribute('data-on') !== '1', tog); return; }
-      if (ev.target.id === 'eduCopy') { eduCopy_(); return; }
-      if (ev.target.id === 'eduSms') { eduSms_(); return; }
+      // v49.5: 목록 위 [교육일 설정] · [보낼 문자 수정] 접이식 패널 + 저장/초기화
+      var etog = ev.target.closest ? ev.target.closest('[data-etog]') : null;
+      if (etog) {
+        if (etog.getAttribute('data-etog') === 'date') EDU_UI.date = !EDU_UI.date;
+        else EDU_UI.tpl = !EDU_UI.tpl;
+        repaintEdu_();
+        return;
+      }
+      if (ev.target.id === 'eduTplSave') { eduTplSave_(); return; }
+      if (ev.target.id === 'eduTplReset') { eduTplReset_(); return; }
+      var erst = ev.target.closest ? ev.target.closest('[data-ereset]') : null;
+      if (erst) { eduResetMonth_(erst.getAttribute('data-ereset')); return; }
       // v29: 교육대기 카드 오른쪽(서류·전화) — 이름과 같은 통합 모달 (v49)
       var trbtn = ev.target.closest ? ev.target.closest('[data-tr]') : null;
       if (trbtn) { openEdu('tr', Number(trbtn.getAttribute('data-tr'))); return; }
@@ -1664,30 +1832,19 @@
         '<div class="actions">' + drive + '<button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
     }
-    /* ══ v49: 🎓 교육·문의 통합 모달 ═════════════════════════════════
+    /* ══ v49: 🎓 교육·문의 모달 (교육대기 + 교육문의 공용) ══════════════
        교육대기·교육문의 목록에서 이름을 누르면 같이 열립니다.
-       · 대상자 정보(이름·구분·지사·전화·서류 상태)
+       · 대상자 정보(이름·구분·지사·서류 상태·전화)
        · 서류 8종(교육대기) / 교육문의 단계 안내
-       · 교육비·시간 안내 (자격증 보유자 / 신규)
-       · 교육 시작일(교육 예정월에 맞춰 자동) + 지정 안내 문자
-       · [문자 보내기] = 문자 앱에 본문까지, [안내문 복사] = 본문 복사 */
-    var EDU_GUIDE_HTML =
-      '<div class="eduguide">' +
-        '<div class="egtop">교육 안내</div>' +
-        '<div class="egrow"><span class="egt">자격증 보유자</span><span class="egv">6일 40시간<br>교육비 200,000원 + 교재비 15,000원</span></div>' +
-        '<div class="egrow"><span class="egt">신규 교육생</span><span class="egv">8일 60시간<br>교육비 250,000원 + 교재비 15,000원</span></div>' +
-        '<div class="egnote">사회복지사·요양보호사·간호조무사는 26년 갱신 확인 · 800시간 근무 시 교육비 전액 환급</div>' +
-      '</div>';
+       · 드라이브 서류 폴더 링크
+       · [📞 전화] · [닫기]
+       v49.5: 교육 안내·교육 시작일·보낼 문자·문자 보내기·안내문 복사는 모달에서 빼고
+       목록 위 [교육일 설정]·[보낼 문자 수정]으로 옮겼습니다. (오늘 탭 서류 모달처럼 가볍게) */
     function openEdu(kind, idx) {
       var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
       var tr = list[idx];
       if (!tr) return;
       MODAL = { kind: 'edu', key: tr.name };
-      // v49: 목록이 새로고침되어 순서가 바뀌어도 다른 사람 번호로 가지 않도록
-      //      모달을 열 때 번호를 기억해 둡니다.
-      EDU.kind = kind; EDU.idx = idx; EDU.last = null; EDU.phone = tr.phone || '';
-      var base = eduBaseDate_(tr);
-      EDU.date = eduYmd_(base);
       var bad = 0, rows = '', i;
       if (kind !== 'ask') {
         for (i = 0; i < (tr.docs || []).length; i++) {
@@ -1725,19 +1882,8 @@
         '<div class="edusub">서류</div>' +
         '<div class="docs">' + rows + '</div>' +
         drive +
-        EDU_GUIDE_HTML +
-        '<div class="edudate"><span>교육 시작일</span><input type="date" id="eduDate" value="' + esc(EDU.date) + '"></div>' +
-        '<div class="edusub">보낼 문자 <span class="ehint">교육일을 바꾸면 날짜도 함께 바뀝니다</span></div>' +
-        '<textarea class="edumsg" id="eduMsg" spellcheck="false"></textarea>' +
-        '<div class="edubtns">' +
-          '<button class="btn primary" id="eduSms">문자 보내기</button>' +
-        '</div>' +
-        '<div class="edubtns2">' +
-          '<button class="btn" id="eduCopy">안내문 복사</button>' + tel +
-          '<button class="btn" id="closeModal">닫기</button>' +
-        '</div>';
+        '<div class="actions">' + tel + '<button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
-      eduFill_(tr, base, false);
     }
     /* ══ v34: [종료] 탭 하단 자동화 ON/OFF ══════════════════════════
        · 관리자 PIN 일 때만 그립니다. (보기 전용에는 목록 자체를 내려보내지 않습니다)
@@ -1829,13 +1975,9 @@
       });
     }
 
-    /* ══ v49: 교육 안내 문자 모달 (교육대기 + 교육문의 공용) ═══════════
-       [예정] 탭의 통합 '교육·문의' 목록에서 이름을 누르면 열립니다.
-       · 위의 '교육 시작일'을 바꾸면 본문의 월·일·요일이 그 자리에서 함께 바뀝니다.
-       · 본문은 예찬님이 주신 안내 문자 그대로이고, 직접 고칠 수 있습니다.
-       · [문자 보내기] = 문자 앱에 본문까지 채워 열기
-       · [안내문 복사] = 본문을 클립보드에 복사 */
-    var EDU = { kind: 'tr', idx: -1, date: '', last: null, phone: '' };
+    /* ══ v49: 교육 안내 문자 — 본문·날짜 치환 ══════════════════════════
+       v49.5: 모달의 [문자 보내기]·[안내문 복사] 대신, 목록 위 [보낼 문자 수정]에서
+       본문을 저장해 두고 각 줄의 📩 로 보냅니다. (모달은 서류만) */
     var WD_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
     /* 예찬님이 준 안내 문자 원문 — 한 글자도 바꾸지 않고 그대로 둡니다. (줄바꿈·뒤 공백 포함)
@@ -1929,8 +2071,12 @@
        · 확정일이 등록되지 않은 달은 그 달 첫 월요일
        · 월이 없으면(교육문의) 가장 가까운 다음 교육일 */
     var EDU_MONTH_DAY = { '2026-12': 7 };    // 12월 교육일: 12/1 → 12/7 로 변경됨
+    /* 달별 교육일 — 목록 위 [교육일 설정]에서 바꾼 값(EDU_DATES)이 먼저입니다. */
     function eduMonthDate_(y, m) {
       var k = y + '-' + eduPad_(m);
+      eduLoadSettings_();
+      var ov = EDU_DATES && EDU_DATES[k];
+      if (ov) { var od = eduParse_(ov); if (od) return od; }
       if (EDU_MONTH_DAY[k]) return new Date(y, m - 1, EDU_MONTH_DAY[k]);
       var d = new Date(y, m - 1, 1);
       while (d.getDay() !== 1) d.setDate(d.getDate() + 1);   // 그 달 첫 월요일
@@ -1965,67 +2111,6 @@
       }
       return d;
     }
-    function eduFill_(tr, d, keepEdits) {
-      var ta = document.getElementById('eduMsg');
-      if (!ta || !d) return;
-      var cur = eduTokens_(d);
-      if (keepEdits && EDU.last && ta.value) {
-        // 본문을 고쳤어도 날짜 글자만 새 값으로 바꿔 줍니다.
-        ta.value = eduSwapDates_(ta.value, EDU.last, cur);
-      } else {
-        ta.value = eduSwapDates_(EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), cur);
-      }
-      EDU.last = cur;
-    }
-    function eduCopyRaw_(ta, done) {
-      var txt = (ta && ta.value) || '';
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { done(true); },
-            function () { done(eduExecCopy_(ta)); });
-          return;
-        }
-      } catch (e) {}
-      done(eduExecCopy_(ta));
-    }
-    /* v49.3: 목록 단추용 — 글자만 복사 (모달의 textarea 없이) */
-    function eduCopyText_(txt, done) {
-      txt = String(txt == null ? '' : txt);
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { done(true); },
-            function () { done(eduExecCopyText_(txt)); });
-          return;
-        }
-      } catch (e) {}
-      done(eduExecCopyText_(txt));
-    }
-    function eduExecCopyText_(txt) {
-      var t = null;
-      try {
-        t = document.createElement('textarea');
-        t.value = txt;
-        t.setAttribute('readonly', '');
-        t.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0';
-        document.body.appendChild(t);
-        t.select();
-        try { t.setSelectionRange(0, txt.length); } catch (e) {}
-        return document.execCommand('copy');
-      } catch (e) { return false; }
-      finally { if (t && t.parentNode) t.parentNode.removeChild(t); }
-    }
-    function eduExecCopy_(ta) {
-      try { ta.focus(); ta.select(); return document.execCommand('copy'); } catch (e) { return false; }
-    }
-    function eduCopy_() {
-      var ta = document.getElementById('eduMsg');
-      if (!ta) return;
-      eduCopyRaw_(ta, function (ok) {
-        if (ok) { toast('안내 문자를 복사했어요'); return; }
-        ta.focus(); ta.select();
-        toast('길게 눌러 복사해 주세요');
-      });
-    }
     /* 문자·전화 앱 열기 — 폰에서는 <a> 로 열어야 앱이 뜨고, 앱이 없으면 그냥 실패합니다. */
     function eduOpenApp_(href) {
       try {
@@ -2044,18 +2129,13 @@
       var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
       return 'sm' + 's:' + num + (iOS ? '&body=' : '?body=') + encodeURIComponent(body || '');
     }
-    function eduSms_() {
-      var ta = document.getElementById('eduMsg');
-      if (!ta) return;
-      var href = eduSmsHref_(EDU.phone, ta.value || '');
-      if (!href) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
-      eduOpenApp_(href);
-    }
     /* v49.3: 목록에서 바로 — 모달을 거치지 않고 그 사람의 교육 예정일 기준 안내 문자를 보냅니다.
-       모달과 같은 본문·같은 동작을 씁니다. (날짜는 그 사람 '교육예정' 달의 확정 교육일) */
+       v49.5: 본문은 목록 위 [보낼 문자 수정]에서 저장한 것을 쓰고(없으면 원문),
+       날짜는 그 사람 '교육예정' 달의 교육일(달별 설정 → 확정일 → 첫 월요일)로 바꿔 넣습니다. */
     function eduQuickBody_(tr) {
+      eduLoadSettings_();
       var d = eduBaseDate_(tr);
-      return eduSwapDates_(EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), eduTokens_(d));
+      return eduSwapDates_(EDU_TPL || EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), eduTokens_(d));
     }
     function eduQuick_(type, kind, idx) {
       var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
@@ -2072,12 +2152,23 @@
       if (!href) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
       eduOpenApp_(href);
     }
+    /* v49.5: [교육일 설정] 달별 날짜 저장 · [보낼 문자 수정] 입력 기록 */
     document.addEventListener('change', function (ev) {
-      if (!ev.target || ev.target.id !== 'eduDate') return;
-      var d = eduParse_(ev.target.value);
-      if (!d) return;
-      EDU.date = ev.target.value;
-      eduFill_(null, d, true);
+      var el = ev.target;
+      if (!el || !el.getAttribute) return;
+      var mk = el.getAttribute('data-emon');
+      if (!mk) return;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(el.value || '')) { repaintEdu_(); return; }
+      eduLoadSettings_();
+      var pk = el.value.slice(0, 7);          // 고른 날짜의 달에 저장합니다
+      EDU_DATES[pk] = el.value;
+      eduSaveDates_();
+      repaintEdu_();
+      toast(eduMonthLabel_(Number(pk.slice(0, 4)), Number(pk.slice(5, 7))) + ' 교육일을 ' +
+        (Number(el.value.slice(5, 7)) + '월 ' + Number(el.value.slice(8, 10)) + '일') + '로 저장했어요');
+    });
+    document.addEventListener('input', function (ev) {
+      if (ev.target && ev.target.id === 'eduTplMsg') EDU_DRAFT = ev.target.value;
     });
 
     /* v14: 산모 이름 → 근무표 기준 카드체크 일수·날짜별 내역 모달 */
