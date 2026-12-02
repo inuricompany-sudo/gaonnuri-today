@@ -3,7 +3,7 @@
   "versionName": "2.0",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
   "notes": "v2.0 — 앱을 열면 오늘현황 화면이 앱 안에서 전체 화면으로 열립니다(바탕화면 위젯은 그대로). 앱은 위젯이 받아 둔 최신 자료로 바로 그리고 뒤에서 새로 받습니다. 위에서 당기면 새로고침, 뒤로가기로 이전 화면, 카톡·전화·문자·드라이브 링크는 해당 앱으로 넘깁니다. 아이콘을 길게 누르면 [업데이트 확인]·[자료 새로고침] 바로가기가 있습니다.",
-  "size": 62236,
-  "sha256": "2dfa2dd6df05f08cbf401ce5962ecb63033f16c44b434117f6b0c7051f5ead03",
+  "size": 62260,
+  "sha256": "d82d415a38a0ad721fbdd03a1d374cc2cac23f09db3e9484efd688da16862ea9",
   "updatedAt": "2026-12-02"
 }
