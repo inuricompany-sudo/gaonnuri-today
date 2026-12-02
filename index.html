@@ -1649,7 +1649,9 @@
       var tr = list[idx];
       if (!tr) return;
       MODAL = { kind: 'edu', key: tr.name };
-      EDU.kind = kind; EDU.idx = idx; EDU.last = null;
+      // v49: 목록이 새로고침되어 순서가 바뀌어도 다른 사람 번호로 가지 않도록
+      //      모달을 열 때 번호를 기억해 둡니다.
+      EDU.kind = kind; EDU.idx = idx; EDU.last = null; EDU.phone = tr.phone || '';
       var base = eduBaseDate_(tr);
       EDU.date = eduYmd_(base);
       var bad = 0, rows = '', i;
@@ -1800,7 +1802,7 @@
        · 본문은 예찬님이 주신 안내 문자 그대로이고, 직접 고칠 수 있습니다.
        · [문자 보내기] = 문자 앱에 본문까지 채워 열기
        · [카톡 보내기] = 본문을 클립보드에 복사한 뒤 카톡을 열어 붙여넣기 */
-    var EDU = { kind: 'tr', idx: -1, date: '', last: null };
+    var EDU = { kind: 'tr', idx: -1, date: '', last: null, phone: '' };
     var WD_KO = ['일', '월', '화', '수', '목', '금', '토'];
 
     /* 예찬님이 준 안내 문자 원문 — 한 글자도 바꾸지 않고 그대로 둡니다. (줄바꿈·뒤 공백 포함)
@@ -1942,10 +1944,6 @@
       }
       EDU.last = cur;
     }
-    function eduTarget_() {
-      var list = (EDU.kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
-      return list[EDU.idx] || null;
-    }
     function eduCopyRaw_(ta, done) {
       var txt = (ta && ta.value) || '';
       try {
@@ -1990,9 +1988,8 @@
     }
     function eduSms_() {
       var ta = document.getElementById('eduMsg');
-      var tr = eduTarget_();
-      if (!ta || !tr) return;
-      var href = eduSmsHref_(tr.phone, ta.value || '');
+      if (!ta) return;
+      var href = eduSmsHref_(EDU.phone, ta.value || '');
       if (!href) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }
       eduOpenApp_(href);
     }
@@ -2009,7 +2006,7 @@
       var d = eduParse_(ev.target.value);
       if (!d) return;
       EDU.date = ev.target.value;
-      eduFill_(eduTarget_(), d, true);
+      eduFill_(null, d, true);
     });
 
     /* v14: 산모 이름 → 근무표 기준 카드체크 일수·날짜별 내역 모달 */
