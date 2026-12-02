@@ -1676,15 +1676,17 @@
       MODAL = { kind: 'ask', key: a.name };
       var meta = [];
       if (a.jisa) meta.push(a.jisa);
-      if (a.note) meta.push(a.note);
-      meta.push('교육문의');
+      if (a.row) meta.push('기타 ' + a.row + '행');
+      var note = a.note
+        ? '<div class="docs"><div class="doc"><span class="nm">' + esc(a.note) + '</span></div></div>'
+        : '';
       var tel = a.phone
         ? '<a class="btn primary" href="tel:' + esc(String(a.phone).replace(/[^0-9+]/g, '')) + '">📞 ' + esc(a.phone) + '</a>'
         : '<span class="btn" style="color:#8a8f8a">번호 없음</span>';
       document.getElementById('sheetbox').innerHTML =
         '<h2>' + esc(a.name) + ' <span class="nbadge">교육문의</span></h2>' +
-        '<div class="meta">' + esc(meta.join(' · ')) + '</div>' +
-        '<div class="docs"><div class="doc"><span class="nm">' + esc(a.note || '메모 없음') + '</span></div></div>' +
+        '<div class="meta">' + esc(meta.join(' · ') || '교육문의') + '</div>' +
+        note +
         '<div class="actions">' + tel + '<button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
     }
