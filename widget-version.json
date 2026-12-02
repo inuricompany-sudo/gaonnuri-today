@@ -1,9 +1,9 @@
 {
-  "versionCode": 13,
-  "versionName": "1.7",
+  "versionCode": 14,
+  "versionName": "1.8",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v1.7 — ① 오늘 열에서 산모 이름과 관리사 이름의 색을 따로 칠합니다(산모=바우처·계약서·예약금·자부담, 관리사=서류 미비). ② 서류를 보냈지만 답신하지 않은 상태(발송·서명대기)는 검붉은 색으로 표시해 미발송(빨강)과 구별합니다.",
-  "size": 54012,
-  "sha256": "7c9b4453a5a696799de312ef778269a9fe4dc15dc7a444231b7b4c95e5ea6b38",
+  "notes": "v1.8 — 통신 안정화. ① 연결 15초·읽기 45초로 늘려 LTE에서 갱신이 끊기던 문제를 줄였습니다. ② 응답을 gzip으로 받아 전송량을 약 8배 줄였습니다(139KB → 16KB). ③ 네트워크가 끊겨도 ⏳에 멈추지 않고 저장된 화면으로 바로 돌아옵니다.",
+  "size": 54796,
+  "sha256": "78133ce41c319d55d12edfb30628be8a145721cda8fa4af7274abaf7d8a61b91",
   "updatedAt": "2026-12-02"
 }
