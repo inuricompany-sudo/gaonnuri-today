@@ -248,6 +248,11 @@
       font-size:14px;line-height:1;color:#202124}
     .qbtn:active{background:#eef2ec}
     .qbtn.off{opacity:.35;filter:grayscale(1)}
+    /* ── v52: 💬 카톡 — 안드로이드 하이브리드 앱에서만 보입니다.
+       누르면 카카오톡이 열리고 그 사람 이름으로 채팅방까지 찾아 들어갑니다(접근성).
+       안내 문구는 복사만 되고 전송은 사용자가 직접 합니다. */
+    .qbtn.kakao{background:#FEE500;border-color:#F2D600}
+    .qbtn.kakao:active{background:#F5DA00}
     /* ── v49.5: 🎓 교육·문의 목록 위 바깥 컨트롤 — [교육일 설정] · [보낼 문자 수정] ──
        교육 안내·교육일·보낼 문자는 모달에서 빼고(서류만 남김) 여기서 한 번만 정해 둡니다.
        평소에는 접혀 있어 목록이 깔끔하고, 각 줄의 📩 로 바로 보냅니다. */
@@ -1258,15 +1263,25 @@
         quickBtns_('tr', idx, tr.name, tr.phone) +
       '</div>';
     }
-    /* v49.4: 목록 행 오른쪽 — 글자('서류 6'·전화번호) 대신 아이콘 두 개만.
+    /* v49.4: 목록 행 오른쪽 — 글자('서류 6'·전화번호) 대신 아이콘만.
        · 📩 [문자] = 그 사람 교육 예정일에 맞춘 안내 문자를 문자 앱에 채워 열기
        · 📞 [전화] = 바로 전화 걸기 (번호 없으면 흐리게 + 누르면 안내)
-       카톡은 목록·모달 모두에서 뺐습니다. (본문은 [안내문 복사]로 복사 가능) */
+       · 💬 [카톡] = v52: 하이브리드 앱에서만. 카카오톡을 열어 그 이름 채팅방까지 들어가고
+         안내 문구는 클립보드에 복사만 합니다(자동 전송 없음). */
+    function hasKakaoBridge_() {
+      try {
+        return !!(window.GaonnuriNative && typeof window.GaonnuriNative.openKakaoChat === 'function');
+      } catch (e) { return false; }
+    }
     function quickBtns_(kind, idx, name, phone) {
       var has = !!String(phone == null ? '' : phone).replace(/[^0-9+]/g, '');
       var off = has ? '' : ' off';
       var who = name ? (' — ' + name) : '';
-      return '<span class="qacts">' +
+      var kakao = hasKakaoBridge_() ?
+        '<button type="button" class="qbtn kakao" data-q="kakao:' + kind + ':' + idx + '"' +
+          ' title="' + esc('카카오톡에서 ' + (name || '') + ' 채팅방 열기 — 안내 문구는 복사만 합니다') + '"' +
+          ' aria-label="' + esc((name || '') + ' 카카오톡 채팅방 열기') + '">💬</button>' : '';
+      return '<span class="qacts">' + kakao +
         '<button type="button" class="qbtn' + off + '" data-q="sms:' + kind + ':' + idx + '"' +
           ' title="' + esc('문자 앱에 교육 안내 문자를 채워 열기' + who + (has ? '' : ' (번호 없음)')) + '"' +
           ' aria-label="' + esc((name || '') + ' 교육 안내 문자 보내기') + '">📩</button>' +
@@ -2185,6 +2200,20 @@
       var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
       var tr = list[idx];
       if (!tr) { toast('대상자를 찾지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
+      // v52: 💬 — 하이브리드 앱에서만. 카카오톡을 열어 이름으로 채팅방까지 들어갑니다.
+      if (type === 'kakao') {
+        var K = null;
+        try { K = window.GaonnuriNative; } catch (e) { K = null; }
+        if (!K || typeof K.openKakaoChat !== 'function') {
+          toast('카카오톡 채팅방 열기는 가온누리 앱에서만 됩니다.');
+          return;
+        }
+        var nm = String(tr.name == null ? '' : tr.name).replace(/\s+/g, ' ').trim();
+        if (!nm) { toast('이름이 없어 카카오톡 채팅방을 찾을 수 없어요.'); return; }
+        try { K.openKakaoChat(nm, eduQuickBody_(tr)); }
+        catch (e) { toast('카카오톡을 열지 못했어요.'); }
+        return;
+      }
       var num = String(tr.phone == null ? '' : tr.phone).replace(/[^0-9+]/g, '');
       if (type === 'tel') {
         if (!num) { toast('전화번호가 없어요. 시트에서 번호를 확인해 주세요.'); return; }

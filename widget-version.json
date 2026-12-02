@@ -1,9 +1,9 @@
 {
-  "versionCode": 16,
-  "versionName": "2.0",
+  "versionCode": 17,
+  "versionName": "2.1",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.0 — 앱을 열면 오늘현황 화면이 앱 안에서 전체 화면으로 열립니다(바탕화면 위젯은 그대로). 앱은 위젯이 받아 둔 최신 자료로 바로 그리고 뒤에서 새로 받습니다. 위에서 당기면 새로고침, 뒤로가기로 이전 화면, 카톡·전화·문자·드라이브 링크는 해당 앱으로 넘깁니다. 아이콘을 길게 누르면 [업데이트 확인]·[자료 새로고침] 바로가기가 있습니다.",
-  "size": 62260,
-  "sha256": "d82d415a38a0ad721fbdd03a1d374cc2cac23f09db3e9484efd688da16862ea9",
+  "notes": "v2.1 — 교육·문의 목록에 💬 카톡 버튼이 생겼습니다(앱에서만). 누르면 그 사람 이름으로 카카오톡 채팅방까지 찾아 들어가고, 교육 안내 문구는 복사만 해 둡니다(전송은 직접). 처음 한 번 설정 > 접근성에서 '가온누리 오늘현황'을 켜 주세요.",
+  "size": 70784,
+  "sha256": "a4c86f0268e3690c2847ebf67b2fa9ddd83e00d528135176bf59ac5683eeb24c",
   "updatedAt": "2026-12-02"
 }
