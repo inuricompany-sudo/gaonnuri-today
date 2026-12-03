@@ -45,11 +45,10 @@ var SIDKEY = 'esign_sid_v3';
    (localStorage / 가역 인코딩. [나가기]를 누르면 즉시 지웁니다.) */
 var TOKKEY = 'esign_tok_v1';   // v42: 비밀번호 대신 30일 토큰을 저장합니다
 var ROLEKEY = 'esign_role_v1';
-/* v38/v43: 최대 12자 비밀번호 + 권한 분리(관리자/일반).
-   · 관리자 비밀번호: 모든 기능(작성·발송·수정·삭제·미리보기·회신 미리보기·PDF 다운로드)
-   · 일반 비밀번호: 작성(새 문서 링크 만들기)·목록·미리보기·회신 미리보기
-     — 발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용
-     (서버도 같은 범위: general 은 create·list·detail 허용, setstatus·del·pdf 는 forbidden)
+/* v38/v44: 최대 12자 비밀번호 + 권한 분리(관리자/일반).
+   · 관리자 비밀번호: 삭제까지 모든 기능(작성·발송·수정·삭제·미리보기·회신 미리보기·PDF 다운로드)
+   · 일반 비밀번호: 삭제만 빼고 모든 기능 — 작성·발송 표시·문자/카톡·안내문 복사·PDF 보기·다운로드
+     (서버도 같은 범위: general 은 del 만 forbidden, create·setstatus·pdf 등 나머지 전부 허용)
    비밀번호는 화면 코드에 넣지 않고 서버(Apps Script)가 검증해 권한(role)을 돌려줍니다. */
 var ROLE = '';                       // '' | 'admin' | 'general'
 function isAdmin() { return ROLE === 'admin'; }
@@ -1583,8 +1582,8 @@ function showPass(msg0, opening) {
     '<div class="muted small" id="pinmsg" style="text-align:center;margin-top:12px;min-height:18px"></div>' +
     '<div class="muted small" id="pinremember" style="text-align:center;margin-top:2px;color:#8b939b;line-height:1.5">' +
     '이 기기에서는 다음부터 비밀번호 입력 없이 열립니다 · [나가기]로 해제<br>' +
-    '· 관리자 비밀번호: 작성·발송·수정·삭제·PDF 다운로드까지<br>' +
-    '· 일반 비밀번호: 작성·미리보기·회신 미리보기 (발송 표시·삭제·PDF는 관리자)</div>' +
+    '· 관리자 비밀번호: 삭제까지 모든 기능<br>' +
+    '· 일반 비밀번호: 삭제 외 모든 기능 사용 가능 (작성·발송 표시·문자/카톡·PDF 보기·다운로드)</div>' +
     '</div></div>');
   app.appendChild(wrap);
   var inp = wrap.querySelector('#pw'), busy = false;
@@ -1730,7 +1729,7 @@ function renderDash(list) {
   pairDuoRows(list);
   app.innerHTML = '';
   var head = el('<div class="adminbar"><div class="t1">전자계약 관리' +
-    (isAdmin() ? '' : ' <span class="chip done" style="vertical-align:middle">작성 가능</span>') + '</div>' +
+    (isAdmin() ? '' : ' <span class="chip done" style="vertical-align:middle">삭제만 관리자 · 나머지 전체</span>') + '</div>' +
     '<button class="linkbtn" id="newBtn">+ 새 계약</button>' +
     '<button class="linkbtn" id="logout">나가기</button></div>');
   app.appendChild(head);
@@ -1773,13 +1772,11 @@ function renderDash(list) {
         '<div class="li-acts">' +
         '<button class="btn gray sm" data-prev="' + esc(c.token) + '">미리보기</button>' +
         (st === '완료' ? '<button class="btn sm" data-reply="' + esc(c.token) + '" style="background:#1d6f5a;color:#fff">회신 확인</button>' : '') +
-        (isAdmin()
-          ? (st === '완료' ? '' : '<button class="btn tog' + (st === '발송' ? ' back' : '') + '" data-tog="' + esc(c.token) + '">' + toggleLabel(c) + '</button>') +
-            '<a class="btn sms sm" data-sms="' + esc(c.token) + '" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자</a>' +
-            '<button class="btn kakao sm" data-share="' + esc(c.token) + '">카톡</button>' +
-            '<button class="btn gray sm" data-copy="' + esc(c.token) + '">안내문 복사</button>' +
-            '<button class="btn del sm" data-del="' + esc(c.token) + '">삭제</button>'
-          : '') +
+        (st === '완료' ? '' : '<button class="btn tog' + (st === '발송' ? ' back' : '') + '" data-tog="' + esc(c.token) + '">' + toggleLabel(c) + '</button>') +
+        '<a class="btn sms sm" data-sms="' + esc(c.token) + '" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자</a>' +
+        '<button class="btn kakao sm" data-share="' + esc(c.token) + '">카톡</button>' +
+        '<button class="btn gray sm" data-copy="' + esc(c.token) + '">안내문 복사</button>' +
+        (isAdmin() ? '<button class="btn del sm" data-del="' + esc(c.token) + '">삭제</button>' : '') +
         '</div></div>';
     });
     html += '</div>';
@@ -2096,15 +2093,13 @@ function showCreated(it, warn) {
     (it.mail ? '<br>서명이 끝나면 완성된 PDF를 <b>' + esc(it.mail) + '</b>으로도 발송합니다(드라이브 보관은 그대로).'
       : '<br>회신 이메일을 비워 두어 드라이브 보관 폴더에만 저장합니다.') + '</div>' +
     '<div class="copyrow"><input id="c_link" readonly value="' + esc(link) + '"></div>' +
-    '<div class="copybtns wrapbtns">' + (isAdmin()
-      ? '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
-        '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
-        '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
-        '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button>'
-      : '<button class="btn" id="c_copy">링크 복사</button>') + '</div>' +
-    (isAdmin()
-      ? '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>'
-      : '<div class="muted small" style="margin-top:8px;line-height:1.5">[링크 복사]로 링크를 복사해 보내 주세요. 문자·카톡 발송과 PDF는 관리자 비밀번호로 들어오면 쓸 수 있습니다.</div>');
+    '<div class="copybtns wrapbtns">' +
+      '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
+      '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
+      '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
+      '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button>' +
+      '<button class="btn gray" id="c_copy">링크만 복사</button>' + '</div>' +
+    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>');
   var smsEl = box.querySelector('#c_sms');
   if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
@@ -2192,23 +2187,19 @@ function openDetail(token, row) {
       '<div class="kv"><span class="k">생성</span><span class="v">' + esc(c.created || '-') + '</span></div>' +
       '<div class="kv"><span class="k">완료</span><span class="v">' + esc(c.done || '-') + '</span></div>' +
       '</div>' +
-      '<div class="copybtns wrapbtns">' + (isAdmin()
-        ? '<button class="btn kakao" id="d_kakao">카톡 배너 보내기</button>' +
-          '<a class="btn sms" id="d_sms" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자로 보내기</a>' +
-          (stOf(c) === '완료' ? '' : '<button class="btn gray" id="d_text">안내문 복사 (링크 제외)</button>')
-        : '') + '</div>' +
+      '<div class="copybtns wrapbtns">' +
+        '<button class="btn kakao" id="d_kakao">카톡 배너 보내기</button>' +
+        '<a class="btn sms" id="d_sms" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자로 보내기</a>' +
+        (stOf(c) === '완료' ? '' : '<button class="btn gray" id="d_text">안내문 복사 (링크 제외)</button>') + '</div>' +
       '<div class="copybtns wrapbtns" style="margin-top:8px">' +
       '<button class="btn gray" id="d_prev">' + (stOf(c) === '완료' ? '문서 미리보기' : '미리보기') + '</button>' +
       (stOf(c) === '완료' ? '<button class="btn" id="d_reply" style="background:#1d6f5a;color:#fff">회신 확인</button>' : '') +
-      (isAdmin()
-        ? (stOf(c) === '완료' ? '' : '<button class="btn tog' + (stOf(c) === '발송' ? ' back' : '') + '" id="d_tog">' + toggleLabel(c) + '</button>') +
-          '<button class="btn del" id="d_del">삭제</button>'
-        : '') + '</div>' +
+      (stOf(c) === '완료' ? '' : '<button class="btn tog' + (stOf(c) === '발송' ? ' back' : '') + '" id="d_tog">' + toggleLabel(c) + '</button>') +
+      (isAdmin() ? '<button class="btn del" id="d_del">삭제</button>' : '') + '</div>' +
       '<div id="d_sigs" style="margin-top:12px"></div>' +
-      (isAdmin() ? '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
+      '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn" id="d_pdf" style="flex:1;min-width:130px">최종 PDF 보기</button>' +
-        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button></div>' :
-        '<div class="muted small" style="margin-top:10px">PDF 보기·다운로드는 관리자 비밀번호로 들어오면 사용할 수 있습니다.</div>') +
+        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button></div>' +
       '<div id="d_view" style="margin-top:12px"></div>' +
       '<div style="margin-top:14px"><button class="btn gray" id="d_close">닫기</button></div>' +
       '</div></div>');
