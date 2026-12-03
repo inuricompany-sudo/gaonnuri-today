@@ -14,10 +14,11 @@
           보내기 전 미리보기(수신자 화면 그대로), 목록에서 삭제(확인창),
           작성 화면에 '회신받을 이메일'(선택) — 서명 완료 PDF를 그 메일로도 자동 발송.
    · v38~v41(2026-11-30): 4자리 PIN → 최대 12자 비밀번호 + 권한 분리(관리자/일반).
-          일반 권한은 목록·미리보기·회신 확인만(작성·발송·삭제·PDF 다운로드는 서버에서도 차단).
           완료 건 [회신 확인] — 수신자가 체크·입력·서명한 내용을 읽기 전용으로 표시,
           [PDF 다운로드]로 완료 서류 내려받기. 양식 '산모계약서' 추가(이폼사인 논산지사 계약서 7쪽,
           동의 4항목 + 서명 3곳). 카톡 배너를 열기 전 링크 없는 안내문을 자동 복사.
+   · v43(2026-12-03): 일반 로그인에도 작성 권한 허용 — 일반 = 목록·미리보기·회신 확인 + 새 문서 작성.
+          발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용(서버도 같은 범위로 검사).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -44,9 +45,11 @@ var SIDKEY = 'esign_sid_v3';
    (localStorage / 가역 인코딩. [나가기]를 누르면 즉시 지웁니다.) */
 var TOKKEY = 'esign_tok_v1';   // v42: 비밀번호 대신 30일 토큰을 저장합니다
 var ROLEKEY = 'esign_role_v1';
-/* v38: 4자리 PIN → 최대 12자 비밀번호 + 권한 분리(관리자/일반).
+/* v38/v43: 최대 12자 비밀번호 + 권한 분리(관리자/일반).
    · 관리자 비밀번호: 모든 기능(작성·발송·수정·삭제·미리보기·회신 미리보기·PDF 다운로드)
-   · 일반 비밀번호: 미리보기·회신 미리보기만(서버에서도 쓰기·발송·삭제·PDF 내려주기를 차단)
+   · 일반 비밀번호: 작성(새 문서 링크 만들기)·목록·미리보기·회신 미리보기
+     — 발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용
+     (서버도 같은 범위: general 은 create·list·detail 허용, setstatus·del·pdf 는 forbidden)
    비밀번호는 화면 코드에 넣지 않고 서버(Apps Script)가 검증해 권한(role)을 돌려줍니다. */
 var ROLE = '';                       // '' | 'admin' | 'general'
 function isAdmin() { return ROLE === 'admin'; }
@@ -1581,7 +1584,7 @@ function showPass(msg0, opening) {
     '<div class="muted small" id="pinremember" style="text-align:center;margin-top:2px;color:#8b939b;line-height:1.5">' +
     '이 기기에서는 다음부터 비밀번호 입력 없이 열립니다 · [나가기]로 해제<br>' +
     '· 관리자 비밀번호: 작성·발송·수정·삭제·PDF 다운로드까지<br>' +
-    '· 일반 비밀번호: 미리보기·회신 미리보기만</div>' +
+    '· 일반 비밀번호: 작성·미리보기·회신 미리보기 (발송 표시·삭제·PDF는 관리자)</div>' +
     '</div></div>');
   app.appendChild(wrap);
   var inp = wrap.querySelector('#pw'), busy = false;
@@ -1727,8 +1730,8 @@ function renderDash(list) {
   pairDuoRows(list);
   app.innerHTML = '';
   var head = el('<div class="adminbar"><div class="t1">전자계약 관리' +
-    (isAdmin() ? '' : ' <span class="chip wait" style="vertical-align:middle">보기 전용</span>') + '</div>' +
-    (isAdmin() ? '<button class="linkbtn" id="newBtn">+ 새 계약</button>' : '') +
+    (isAdmin() ? '' : ' <span class="chip done" style="vertical-align:middle">작성 가능</span>') + '</div>' +
+    '<button class="linkbtn" id="newBtn">+ 새 계약</button>' +
     '<button class="linkbtn" id="logout">나가기</button></div>');
   app.appendChild(head);
   var wrap = el('<div id="adminbody"></div>');
@@ -2093,17 +2096,36 @@ function showCreated(it, warn) {
     (it.mail ? '<br>서명이 끝나면 완성된 PDF를 <b>' + esc(it.mail) + '</b>으로도 발송합니다(드라이브 보관은 그대로).'
       : '<br>회신 이메일을 비워 두어 드라이브 보관 폴더에만 저장합니다.') + '</div>' +
     '<div class="copyrow"><input id="c_link" readonly value="' + esc(link) + '"></div>' +
-    '<div class="copybtns wrapbtns"><button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
-    '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
-    '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
-    '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button></div>' +
-    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>';
-  box.querySelector('#c_sms').addEventListener('click', function () {
+    '<div class="copybtns wrapbtns">' + (isAdmin()
+      ? '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
+        '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
+        '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
+        '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button>'
+      : '<button class="btn" id="c_copy">링크 복사</button>') + '</div>' +
+    (isAdmin()
+      ? '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>'
+      : '<div class="muted small" style="margin-top:8px;line-height:1.5">[링크 복사]로 링크를 복사해 보내 주세요. 문자·카톡 발송과 PDF는 관리자 비밀번호로 들어오면 쓸 수 있습니다.</div>');
+  var smsEl = box.querySelector('#c_sms');
+  if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
   });
-  box.querySelector('#c_text').addEventListener('click', function () { copyGuideNoLink(it); });
-  box.querySelector('#c_textlink').addEventListener('click', function () { copyGuide(it); });
-  box.querySelector('#c_kakao').addEventListener('click', function () { sendKakaoWithGuide(it); });
+  var textEl = box.querySelector('#c_text');
+  if (textEl) textEl.addEventListener('click', function () { copyGuideNoLink(it); });
+  var textLinkEl = box.querySelector('#c_textlink');
+  if (textLinkEl) textLinkEl.addEventListener('click', function () { copyGuide(it); });
+  var kakaoEl = box.querySelector('#c_kakao');
+  if (kakaoEl) kakaoEl.addEventListener('click', function () { sendKakaoWithGuide(it); });
+  var copyEl = box.querySelector('#c_copy');
+  if (copyEl) copyEl.addEventListener('click', function () {
+    var inp = box.querySelector('#c_link');
+    if (inp) { try { inp.focus(); inp.select(); } catch (e) { } }
+    var done = function () { toast('링크를 복사했습니다'); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(link).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) { } });
+    } else {
+      try { document.execCommand('copy'); done(); } catch (e) { }
+    }
+  });
 }
 function refreshList() {
   api({ action: 'list', sid: SID }).then(function (r) { if (r.ok) renderDash(r.list); });
