@@ -341,7 +341,15 @@
     .pbadge.none{background:#f1f3f0;color:#8a8f8a}
     /* v31.2: 예정 산모 정렬 방향 토글 — 헤더 오른쪽 작은 단추 */
     .psort{margin-left:auto;flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5b4a8f;background:#f4f1fb;
-      border:1px solid #ded7f2;border-radius:999px;padding:2px 8px;line-height:1.6;white-space:nowrap}
+      border:1px solid #ded7f2;border-radius:999px;padding:2px 8px;line-height:1.6;white-space:nowrap;cursor:pointer}
+    /* ── v53: 목록 5명 접기 — 예정 산모·교육·문의는 기본 5명만, 누르면 전체 ──
+       목록이 길어 화면을 한참 내려야 하던 것을 줄입니다. 접힌 상태에서도 전체 인원은 단추에 적습니다. */
+    .morebtn{display:block;width:calc(100% - 20px);margin:3px 10px 7px;padding:9px 10px;
+      border:1px dashed #d3dbd0;background:#f8fbf7;border-radius:11px;font-family:inherit;
+      font-size:12px;font-weight:800;color:#2e6b2e;line-height:1.35;cursor:pointer}
+    .morebtn:active{background:#e9f2e6}
+    .morebtn .mn{font-weight:600;color:#8a8f8a}
+    .morebtn .mup{font-weight:700;color:#6b716b}
     /* v30: 탭 단추는 이름만 (날짜 없음) — 한 줄로 조금 더 크게 */
     .daynav .dbtn{padding:9px 2px}
     .daynav .dbtn .dt{font-size:13px;font-weight:800;color:#2f3532}
@@ -654,6 +662,21 @@
       if (p) render(p);
       return p;
     }
+    /* ── v53: 하이브리드 앱이 위젯에서 열 때 탭을 바꿉니다. ─────────────
+       위젯의 열(종료·오늘·예정)을 누르면 앱(MainActivity)이 window.__gnGoTab(키)을 부릅니다.
+       이미 받아 둔 자료로 바로 그리므로 서버를 다시 부르지 않고 새로 읽지도 않습니다.
+       잠금 화면일 때는 START_TAB 에 넣어 두었다가 비밀번호를 풀 때 그 탭부터 보여 줍니다.
+       돌려주는 값: 'ok'(옮김) · 'locked'(잠금 화면 — START_TAB 에 기억) · 'no'(모르는 탭/자료 없음) */
+    window.__gnGoTab = function (key) {
+      if (key !== 'today' && key !== 'ended' && key !== 'upcoming') return 'no';
+      if (!PIN) { START_TAB = key; return 'locked'; }
+      if (!payloadOf(key)) return 'no';
+      if (viewKey_() === key) return 'ok';
+      renderPayload(key);
+      loadStats(false);
+      refreshModal();
+      return 'ok';
+    };
 
     function esc(s) {
       return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -1166,6 +1189,18 @@
       '</div>';
     }
     var POLARIS_ASC = true;                   // v31.2: 기본값은 항상 오름차순 (앱을 다시 열면 초기화)
+    /* v53: 목록 접기 — 예정 산모·교육·문의는 기본 5명만 보이고, 누르면 전체가 펼쳐집니다.
+       화면을 다시 그려도 접힘 상태가 유지되도록 화면(DOM)이 아니라 여기에 둡니다. */
+    var MORE_N = 5;
+    var POLARIS_MORE = false;
+    var EDU_MORE = false;
+    function moreBtnHtml_(id, open, hidden, total) {
+      return '<button type="button" class="morebtn" id="' + id + '" aria-expanded="' + (open ? 'true' : 'false') + '">' +
+        (open
+          ? ('접기 <span class="mup">▲</span> <span class="mn">— ' + MORE_N + '명만 보기</span>')
+          : ('+ ' + hidden + '명 더보기 <span class="mn">▼ (전체 ' + total + '명)</span>')) +
+        '</button>';
+    }
     function polarisSection(data) {
       var list = (data.polarisUpcoming || []).slice(0);
       if (!list.length) return '';            // 예정 산모가 없으면 그리지 않습니다
@@ -1175,13 +1210,25 @@
         var c = x < y ? -1 : 1;
         return POLARIS_ASC ? c : -c;
       });
+      var total = list.length;
+      var show = (POLARIS_MORE || total <= MORE_N) ? total : MORE_N;
       var h = '<section class="tsec" id="polarisSec"><div class="thead">' +
-        '<span class="ttl polaris">📋 예정 산모 (' + list.length + '명)</span>' +
+        '<span class="ttl polaris">📋 예정 산모 (' + total + '명)</span>' +
         '<span class="tsub">통합시트</span>' +
         '<button class="psort" id="polarisSort" title="눌러서 정렬 방향 바꾸기">' +
           (POLARIS_ASC ? '가까운 순 ⇅' : '먼 순 ⇅') + '</button></div>';
-      for (var i = 0; i < list.length; i++) h += polarisRowHtml(list[i]);
+      for (var i = 0; i < show; i++) h += polarisRowHtml(list[i]);
+      if (total > MORE_N) h += moreBtnHtml_('polarisMore', POLARIS_MORE, total - show, total);
       return h + '</section>';
+    }
+    /* v53: 5명 더보기 ↔ 접기 — 목록만 다시 그려 화면 위치(스크롤)를 유지합니다. */
+    function togglePolarisMore() {
+      POLARIS_MORE = !POLARIS_MORE;
+      var el = document.getElementById('polarisSec');
+      if (!el || !DATA) return;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = polarisSection(DATA);
+      if (tmp.firstChild) el.parentNode.replaceChild(tmp.firstChild, el);
     }
     /* v31.2: 정렬 단추 — 목록만 다시 그려 화면 위치(스크롤)를 유지합니다. */
     function togglePolarisSort() {
@@ -1235,6 +1282,76 @@
         load();
       });
     }
+
+
+    /* ══ v53: 종료 ↔ 오늘 ↔ 예정 좌우 스와이프 ══════════════════════════
+       예찬님 지시: "종료 · 오늘 · 예정 좌우 스와이프로 탭 넘기기"
+       · 옆으로 확실히 끌었을 때만 넘깁니다: |dx| > 55px 이고 |dx| > |dy| × 1.6
+       · 세로 스크롤·입력창(textarea)·모달·잠금 화면·가로 스크롤 영역에서는 동작하지 않습니다.
+       · 탭은 이미 받아 둔 자료(goDay)로 바꾸므로 서버를 부르지 않습니다. */
+    var SW = { on: false, x: 0, y: 0, t: 0 };
+    var SW_MIN_PX = 55, SW_RATIO = 1.6, SW_MAX_MS = 900;
+
+    function swipeBlocked_(el) {
+      try {
+        if (MODAL) return true;
+        var m = document.getElementById('modal');
+        if (m && m.classList.contains('open')) return true;
+        var lk = document.getElementById('lock');
+        if (lk && !lk.classList.contains('hide')) return true;
+      } catch (e) {}
+      var n = el;
+      while (n && n.nodeType === 1) {
+        var tag = n.tagName;
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+        if (n.isContentEditable) return true;
+        try {
+          var st = window.getComputedStyle ? getComputedStyle(n) : null;
+          if (st && (st.overflowX === 'auto' || st.overflowX === 'scroll')
+              && n.scrollWidth > n.clientWidth + 4) return true;   // 가로로 넘기는 목록
+        } catch (e2) {}
+        n = n.parentNode;
+      }
+      return false;
+    }
+
+    function swipeTab_(dir) {
+      if (!PIN) return;
+      var nv = (DATA && DATA.nav) || [];
+      if (nv.length < 2) return;
+      var cur = -1, i;
+      for (i = 0; i < nv.length; i++) if (nv[i].active) { cur = i; break; }
+      if (cur < 0 && VIEW) for (i = 0; i < nv.length; i++) if (nv[i].date === VIEW.date) { cur = i; break; }
+      if (cur < 0) return;
+      var nxt = cur + dir;
+      if (nxt < 0 || nxt >= nv.length) return;      // 맨 끝에서는 그대로
+      goDay(nv[nxt].date);
+    }
+
+    document.addEventListener('touchstart', function (ev) {
+      SW.on = false;
+      if (!ev.touches || ev.touches.length !== 1) return;
+      if (!PIN || DAY_BUSY) return;
+      if (swipeBlocked_(ev.target)) return;
+      SW.on = true;
+      SW.x = ev.touches[0].clientX;
+      SW.y = ev.touches[0].clientY;
+      SW.t = Date.now();
+    }, { passive: true });
+
+    document.addEventListener('touchend', function (ev) {
+      if (!SW.on) return;
+      SW.on = false;
+      var t = ev.changedTouches && ev.changedTouches[0];
+      if (!t) return;
+      var dx = t.clientX - SW.x, dy = t.clientY - SW.y;
+      if (Date.now() - SW.t > SW_MAX_MS) return;            // 천천히 끌었으면 넘기지 않음
+      if (Math.abs(dx) < SW_MIN_PX) return;                 // 살짝 누른 것·작은 흔들림
+      if (Math.abs(dx) <= Math.abs(dy) * SW_RATIO) return;  // 세로 스크롤
+      swipeTab_(dx < 0 ? 1 : -1);                           // 왼쪽으로 = 다음 탭(예정)
+    }, { passive: true });
+
+    document.addEventListener('touchcancel', function () { SW.on = false; }, { passive: true });
 
 
     /* ── v29: 교육대기 — [관리사목록] '교육예정' 열에 적힌 사람 ───────────
@@ -1296,13 +1413,27 @@
     function eduAllSection(data) {
       var tr = data.trainees || [], ask = data.eduAsks || [];
       if (!tr.length && !ask.length) return '';
+      var total = tr.length + ask.length;
+      /* v53: 기본 5명만 — 교육대기를 먼저 번호 순서대로 채우고, 남는 칸에 문의를 넣습니다. */
+      var show = (EDU_MORE || total <= MORE_N) ? total : MORE_N;
       var html = '<section class="tsec" id="eduAllSec" style="border-top:0;margin-top:2px;padding-top:0">' +
-        '<div class="thead"><span class="ttl edu">🎓 교육·문의 (' + (tr.length + ask.length) + '명)</span>' +
+        '<div class="thead"><span class="ttl edu">🎓 교육·문의 (' + total + '명)</span>' +
         '<span class="tsub">교육대기 ' + tr.length + ' · 문의 ' + ask.length + '</span></div>' +
         eduBarHtml_(tr, ask);
-      for (var i = 0; i < tr.length; i++) html += eduRowHtml(tr[i], i);
-      for (var k = 0; k < ask.length; k++) html += eduAskRowHtml(ask[k], k);
+      var shown = 0;
+      for (var i = 0; i < tr.length && shown < show; i++, shown++) html += eduRowHtml(tr[i], i);
+      for (var k = 0; k < ask.length && shown < show; k++, shown++) html += eduAskRowHtml(ask[k], k);
+      if (total > MORE_N) html += moreBtnHtml_('eduMore', EDU_MORE, total - show, total);
       return html + '</section>';
+    }
+    /* v53: 🎓 교육·문의도 5명 더보기 ↔ 접기 — 이 구역만 다시 그립니다. */
+    function toggleEduMore() {
+      EDU_MORE = !EDU_MORE;
+      var el = document.getElementById('eduAllSec');
+      if (!el || !DATA) return;
+      var tmp = document.createElement('div');
+      tmp.innerHTML = eduAllSection(DATA);
+      if (tmp.firstChild) el.parentNode.replaceChild(tmp.firstChild, el);
     }
 
     /* ══ v49.5: 목록 위 바깥 컨트롤 (예찬님 지시 12-02) ══════════════════
@@ -1817,6 +1948,9 @@
       // v31.2: 예정 산모 정렬 방향 전환
       var sbtn = ev.target.closest ? ev.target.closest('#polarisSort') : null;
       if (sbtn) { togglePolarisSort(); return; }
+      // v53: 목록 5명 더보기 ↔ 접기
+      if (ev.target.closest && ev.target.closest('#polarisMore')) { togglePolarisMore(); return; }
+      if (ev.target.closest && ev.target.closest('#eduMore')) { toggleEduMore(); return; }
       // v20: 보기 전용에서는 체크박스를 눌러도 상태가 바뀌지 않고 안내만 합니다.
       var rochk = ev.target.closest ? ev.target.closest('.chk.ro') : null;
       if (rochk && !isAdmin_()) { ev.preventDefault(); toast(VIEWER_MSG); return; }

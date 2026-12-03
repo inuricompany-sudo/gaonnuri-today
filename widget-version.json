@@ -1,9 +1,9 @@
 {
-  "versionCode": 17,
-  "versionName": "2.1",
+  "versionCode": 18,
+  "versionName": "2.2",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.1 — 교육·문의 목록에 💬 카톡 버튼이 생겼습니다(앱에서만). 누르면 그 사람 이름으로 카카오톡 채팅방까지 찾아 들어가고, 교육 안내 문구는 복사만 해 둡니다(전송은 직접). 처음 한 번 설정 > 접근성에서 '가온누리 오늘현황'을 켜 주세요.",
-  "size": 70784,
-  "sha256": "a4c86f0268e3690c2847ebf67b2fa9ddd83e00d528135176bf59ac5683eeb24c",
-  "updatedAt": "2026-12-02"
+  "notes": "v2.2 — 위젯을 누르면 크롬이 아니라 '가온누리 오늘현황' 앱이 열리고, 누른 열(종료/오늘/예정)의 탭부터 보입니다. 앱에서 보내는 교육 안내 문자는 여러 줄이 그대로 들어갑니다(한 줄만 들어가던 문제 수정). 오늘현황 화면은 종료↔오늘↔예정을 좌우로 넘겨 볼 수 있고, 예정 산모·교육·문의 목록은 5명씩 보이다가 '더보기'로 펼칩니다.",
+  "size": 72624,
+  "sha256": "ccd706c19d250103987f0961cfb479eba81e1c887095232d60c962dbf754de0d",
+  "updatedAt": "2026-12-03"
 }
