@@ -2099,7 +2099,7 @@ function showCreated(it, warn) {
       '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
       '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button>' +
       '<button class="btn gray" id="c_copy">링크만 복사</button>' + '</div>' +
-    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>');
+    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>';
   var smsEl = box.querySelector('#c_sms');
   if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
