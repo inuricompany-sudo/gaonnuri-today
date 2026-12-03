@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "colors": {
     "ok": "#212121",
     "warn": "#D32F2F",
@@ -9,9 +9,30 @@
     "muted": "#9E9E9E",
     "prefix": "#111827"
   },
-  "unassignedKeywords": ["미정", "대기", "확인", "요청", "상담", "지정", "희망", "미배정", "미확정"],
-  "cardKeywords": ["카드"],
+  "unassignedKeywords": [
+    "미정",
+    "대기",
+    "확인",
+    "요청",
+    "상담",
+    "지정",
+    "희망",
+    "미배정",
+    "미확정"
+  ],
+  "cardKeywords": [
+    "카드"
+  ],
   "unassignedLabel": "미배정",
-  "headers": { "ended": "종료", "today": "오늘", "next": "예정" },
-  "maxLines": { "ended": 24, "today": 24, "next": 24 }
+  "headers": {
+    "ended": "종료",
+    "today": "오늘",
+    "next": "예정"
+  },
+  "maxLines": {
+    "ended": 24,
+    "today": 24,
+    "next": 24
+  },
+  "colorsNote": "v2.3(2026-12-03)부터 위젯 색은 앱 안의 테마(다크/일반)가 정합니다. 이 파일의 colors 는 v2.2 이하 앱에서만 쓰이고, v2.3 은 미확정 키워드·카드 키워드·미배정 라벨·열 머리·줄 수만 읽습니다."
 }
