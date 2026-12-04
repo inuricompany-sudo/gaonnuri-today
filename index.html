@@ -70,9 +70,12 @@
     .chk.fixed{cursor:default}
     .chk.fixed .mark{background:#2e7d32;border-color:#2e7d32;color:#fff}
     /* ── v54 (REQ-040): [오늘] 줄 이름 옆 바우처 배지 — [예정] 탭 pBadge_ 와 같은 색 규칙
-       (논산·계룡 포함=초록 / 대기=주황 / 없음·빈칸=회색)이되, [오늘] 에 섞여 있는 '일반'
-       (일반 신청 산모)은 정상이라 회색으로 그립니다. 값만 짧게 쓰고 전체 표기는 툴팁에.
-       [종료] 카드는 기존 .bg 모양 그대로 '바우처 논산' 으로 넣습니다(.bg.none = 회색). */
+       (v55: 계룡·논산·세종·OO예정·일반·대기 모두 초록 / 없음·빈칸만 주황)
+       값만 짧게 쓰고 전체 표기는 툴팁에.
+       [종료] 카드는 기존 .bg 모양 그대로 '바우처 논산' 으로 넣습니다(.bg.none = 회색).
+       ── v55 (REQ-041): 예찬님 2026-12-04 지시로 색 규칙을 바꿨습니다 — 계룡·논산·세종과
+       'OO예정', '일반', '대기' 는 모두 근무 준비가 끝난 상태라 초록(ok). '없음'·빈칸만 주황(wait).
+       표기는 끝의 '예정'만 떼고 지역명만 씁니다(세종예정→세종). */
     .mwrap{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
     .mwrap .mother{flex:0 1 auto}
     .mcell .mline{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
@@ -416,6 +419,8 @@
     /* ── v34: 산모 모달 이름 아래 — 등록된 바우처 지역 ── */
     .vbadge{display:inline-block;margin:2px 0 2px;font-size:11px;font-weight:700;border-radius:7px;padding:2px 8px;
       background:#eef4ec;color:#2e6b2e;border:1px solid #d7e5d3}
+    .vbadge.ok{background:#eef4ec;color:#2e6b2e;border-color:#d7e5d3}          /* v55: 준비 완료 */
+    .vbadge.wait{background:#fdf3e0;color:#8a5300;border-color:#f0e0bf}        /* v55: 없음·빈칸 */
     .vbadge.none{background:#f1f3f4;color:#5f6368;border-color:#e3e5e2}
 
     /* ── v34: 교육 안내 문자 모달 ── */
@@ -1166,36 +1171,51 @@
       if (!m) return '';
       return /^\d+$/.test(m) ? (m + '일') : m;
     }
-    function pBadge_(label, v) {
+    /* v55 (REQ-041): 바우처등록여부(관리현황 I열) 판정 — 예찬님 2026-12-04 지시
+       "일반이랑 대기도 문제없는 상태이니 초록색 / 근무를 잡는데 필요한 준비는 끝난거니까"
+       → 계룡·논산·세종·논산/계룡·세종예정·논산예정·계룡예정·일반·대기 = 초록(ok, 준비 완료)
+         '없음'·빈칸만 미등록(주황 wait).
+       표기는 끝의 '예정'만 떼고 지역명만 씁니다(세종예정 → 세종). '일반'·'대기'는 그대로. */
+    var VOUCHER_NONE_RE = /^(없음|미등록|미신청|미정|-)$/;
+    function voucherText_(v) {                 // 화면 표시용 — '예정' 꼬리만 제거
+      return String(v == null ? '' : v).trim().replace(/예정$/, '');
+    }
+    function voucherKey_(v) {                  // 색 판정 — 없음·빈칸만 미등록
       var t = String(v == null ? '' : v).trim();
-      /* v31.3: '완료' 외에 바우처 등록 지역이 적힌 값('논산'·'계룡' 등)도 등록 완료(초록)로 봅니다.
-         대기=주황, '없음'·빈칸=회색(빈칸은 '-' 로 표시) */
+      if (!t || VOUCHER_NONE_RE.test(t)) return 'wait';
+      return 'ok';
+    }
+    function pBadge_(label, v, isVoucher) {
+      var t = String(v == null ? '' : v).trim();
+      /* v31.3: '완료' 외에 등록 지역이 적힌 값('논산'·'계룡' 등)도 완료(초록)로 봅니다.
+         v55: 바우처(isVoucher)는 voucherKey_/voucherText_ 규칙을 씁니다.
+         계약서·예약금·자부담 배지는 예전 규칙 그대로입니다. */
+      if (isVoucher) {
+        return '<span class="pbadge ' + voucherKey_(t) + '">' + esc(label + ' ' + (voucherText_(t) || '-')) + '</span>';
+      }
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
       return '<span class="pbadge ' + k + '">' + esc(label + ' ' + (t || '-')) + '</span>';
     }
-    /* ── v54 (REQ-040): 바우처 배지 — [오늘]·[종료] 탭 ──────────────────────
+    /* ── v54 (REQ-040) · v55 (REQ-041): 바우처 배지 — [오늘]·[종료] 탭 ──────────
        값은 서버가 관리현황 I열(바우처등록여부)에서 그대로 실어 보낸 items[].voucher ·
-       closeDocs[].voucher 입니다. 색 규칙은 [예정] 탭 pBadge_ 와 같습니다:
-         논산·계룡·논산/계룡 = 초록(ok) / 대기 등 = 주황(wait) / 없음·빈칸 = 회색(none)
-       다만 [오늘]·[종료] 에는 일반 신청 산모('일반')가 섞여 있어 '일반'은 대기가 아니라
-       정상이므로 회색(none)으로 그립니다. [예정] 탭(pBadge_) 의 표기는 그대로 둡니다. */
+       closeDocs[].voucher 입니다. 색 규칙(v55)은 [예정] 탭 바우처 배지와 같습니다:
+         계룡·논산·세종·논산/계룡·세종예정·논산예정·계룡예정·일반·대기 = 초록(ok, 준비 완료)
+         '없음'·빈칸 = 주황(wait)
+       표기는 '예정'을 뗀 지역명만 씁니다(세종예정 → 세종). */
     function vKey_(v) {
-      var t = String(v == null ? '' : v).trim();
-      if (/논산|계룡/.test(t)) return 'ok';            // 논산 · 계룡 · 논산/계룡 = 등록 완료
-      if (!t || t === '없음' || t === '일반') return 'none';   // 없음·빈칸·일반 = 정상(회색)
-      return 'wait';                                   // 대기 등
+      return voucherKey_(v);                           // v55: 규칙은 voucherKey_ 한 곳에
     }
     /* [오늘] 줄 — 이름 옆 작은 pill. 폭을 아끼려고 값만 쓰고 전체 표기는 툴팁에 담습니다. */
     function vTag_(v) {
       if (v === undefined || v === null) return '';     // 서버가 아직 안 보낸 옛 캐시면 그리지 않음
-      var t = String(v).trim();
-      return '<span class="vtag ' + vKey_(t) + '" title="바우처 ' + esc(t || '없음') + '">' + esc(t || '-') + '</span>';
+      var t = voucherText_(v);
+      return '<span class="vtag ' + vKey_(v) + '" title="바우처 ' + esc(t || '없음') + '">' + esc(t || '-') + '</span>';
     }
     /* [종료] 카드 — 기존 badgeHtml(보건소메일·종료안내문) 과 같은 모양(.bg)에 값까지 */
     function vBadge_(v) {
       if (v === undefined || v === null) return '';
-      var t = String(v).trim();
-      return '<span class="bg ' + vKey_(t) + '">' + esc('바우처 ' + (t || '-')) + '</span>';
+      var t = voucherText_(v);
+      return '<span class="bg ' + vKey_(v) + '">' + esc('바우처 ' + (t || '-')) + '</span>';
     }
     /* v50: 관리사 매칭칸에 '카드'가 있으면 배정 완료로 봅니다 — '관리사 미정'으로 쓰지 않고,
        연한 회색으로 그려 실근무자와 구분합니다. (예찬님 지시 2026-12-02) */
@@ -1221,7 +1241,7 @@
         '<div class="psub">' +
           '<span class="pcare' + (cardOnly_(p.name, care) ? ' cardonly' : '') + '"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>' +
           '<span class="pbadges">' +
-            pBadge_('바우처', p.voucher) + pBadge_('계약서', p.contract) + pBadge_('예약금', p.deposit) +
+            pBadge_('바우처', p.voucher, true) + pBadge_('계약서', p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
         '</div>' +
@@ -2425,7 +2445,8 @@
       // v34: [배정정보] K열에 등록된 바우처 지역 (논산/계룡/부여/… · 일반)
       var asv = (DATA.motherAssign || {})[it.mother] || null;
       var vc = (asv && asv.voucher) || it.voucher || '';
-      var vHtml = '<div class="vbadge' + (vc === '일반' ? ' none' : '') + '">바우처 ' + esc(vc || '미등록') + '</div>';
+      // v55: 색은 voucherKey_, 표기는 '예정'을 뗀 지역명 (일반·대기도 준비 완료 = 초록)
+      var vHtml = '<div class="vbadge ' + voucherKey_(vc) + '">바우처 ' + esc(voucherText_(vc) || '미등록') + '</div>';
       var st = (DATA.motherStats || {})[it.mother] || null;
       // v19: 일수 집계가 아직 안 왔으면 잠깐 로딩을 보여 주고 바로 채웁니다.
       if (!st && !it.isNormal) {
