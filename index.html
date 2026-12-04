@@ -69,6 +69,19 @@
     /* v16: '일반' 신청 산모 — 처음부터 완료(☑) 상태로 고정 */
     .chk.fixed{cursor:default}
     .chk.fixed .mark{background:#2e7d32;border-color:#2e7d32;color:#fff}
+    /* ── v54 (REQ-040): [오늘] 줄 이름 옆 바우처 배지 — [예정] 탭 pBadge_ 와 같은 색 규칙
+       (논산·계룡 포함=초록 / 대기=주황 / 없음·빈칸=회색)이되, [오늘] 에 섞여 있는 '일반'
+       (일반 신청 산모)은 정상이라 회색으로 그립니다. 값만 짧게 쓰고 전체 표기는 툴팁에.
+       [종료] 카드는 기존 .bg 모양 그대로 '바우처 논산' 으로 넣습니다(.bg.none = 회색). */
+    .mwrap{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
+    .mwrap .mother{flex:0 1 auto}
+    .mcell .mline{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
+    .vtag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:1px 4px;line-height:1.4;
+      white-space:nowrap;letter-spacing:-.02em}
+    .vtag.ok{background:#e8f3e6;color:#2e6b2e}
+    .vtag.wait{background:#fdf3e0;color:#8a5300}
+    .vtag.none{background:#f1f3f0;color:#8a8f8a}
+    .bg.none{background:#f1f3f0;color:#8a8f8a}
     /* v16: 모달의 '일반' 배지 (쌍둥이 배지와 같은 모양) */
     .nbadge{font-size:10px;font-weight:700;color:#2f4f6f;background:#e8eef6;border-radius:6px;
       padding:1px 5px;line-height:1.4}
@@ -909,7 +922,8 @@
         : (it.endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
       return '<div class="row">' +
         '<div class="names">' +
-          '<span class="' + motherClass + '" data-mom="' + idx + '"' + motherTitle + '>' + esc(it.mother) + '</span>' +
+          '<span class="mwrap"><span class="' + motherClass + '" data-mom="' + idx + '"' + motherTitle + '>' + esc(it.mother) + '</span>' +
+          vTag_(it.voucher) + '</span>' +
           '<span class="line"></span>' +
           '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) + badge + '</button>' +
         '</div>' +
@@ -941,7 +955,8 @@
         : (group[0].endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
       return '<div class="row twin">' +
         '<div class="mcell">' +
-          '<span class="' + motherClass + '" data-mom="' + startIdx + '"' + motherTitle + '>' + esc(group[0].mother) + '</span>' +
+          '<span class="mline"><span class="' + motherClass + '" data-mom="' + startIdx + '"' + motherTitle + '>' + esc(group[0].mother) + '</span>' +
+          vTag_(group[0].voucher) + '</span>' +
           '<span class="twinmark">쌍둥이</span>' +
         '</div>' +
         '<span class="line"></span>' +
@@ -1157,6 +1172,30 @@
          대기=주황, '없음'·빈칸=회색(빈칸은 '-' 로 표시) */
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
       return '<span class="pbadge ' + k + '">' + esc(label + ' ' + (t || '-')) + '</span>';
+    }
+    /* ── v54 (REQ-040): 바우처 배지 — [오늘]·[종료] 탭 ──────────────────────
+       값은 서버가 관리현황 I열(바우처등록여부)에서 그대로 실어 보낸 items[].voucher ·
+       closeDocs[].voucher 입니다. 색 규칙은 [예정] 탭 pBadge_ 와 같습니다:
+         논산·계룡·논산/계룡 = 초록(ok) / 대기 등 = 주황(wait) / 없음·빈칸 = 회색(none)
+       다만 [오늘]·[종료] 에는 일반 신청 산모('일반')가 섞여 있어 '일반'은 대기가 아니라
+       정상이므로 회색(none)으로 그립니다. [예정] 탭(pBadge_) 의 표기는 그대로 둡니다. */
+    function vKey_(v) {
+      var t = String(v == null ? '' : v).trim();
+      if (/논산|계룡/.test(t)) return 'ok';            // 논산 · 계룡 · 논산/계룡 = 등록 완료
+      if (!t || t === '없음' || t === '일반') return 'none';   // 없음·빈칸·일반 = 정상(회색)
+      return 'wait';                                   // 대기 등
+    }
+    /* [오늘] 줄 — 이름 옆 작은 pill. 폭을 아끼려고 값만 쓰고 전체 표기는 툴팁에 담습니다. */
+    function vTag_(v) {
+      if (v === undefined || v === null) return '';     // 서버가 아직 안 보낸 옛 캐시면 그리지 않음
+      var t = String(v).trim();
+      return '<span class="vtag ' + vKey_(t) + '" title="바우처 ' + esc(t || '없음') + '">' + esc(t || '-') + '</span>';
+    }
+    /* [종료] 카드 — 기존 badgeHtml(보건소메일·종료안내문) 과 같은 모양(.bg)에 값까지 */
+    function vBadge_(v) {
+      if (v === undefined || v === null) return '';
+      var t = String(v).trim();
+      return '<span class="bg ' + vKey_(t) + '">' + esc('바우처 ' + (t || '-')) + '</span>';
     }
     /* v50: 관리사 매칭칸에 '카드'가 있으면 배정 완료로 봅니다 — '관리사 미정'으로 쓰지 않고,
        연한 회색으로 그려 실근무자와 구분합니다. (예찬님 지시 2026-12-02) */
@@ -1638,7 +1677,7 @@
             '<span class="cm">' + esc(c.mother) + '</span>' +
             '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
           '</div>' +
-          '<div class="cdbs">' + badgeHtml('보건소메일', c.mail) + badgeHtml('종료안내문', c.letter) + '</div>' +
+          '<div class="cdbs">' + badgeHtml('보건소메일', c.mail) + badgeHtml('종료안내문', c.letter) + vBadge_(c.voucher) + '</div>' +
           (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
