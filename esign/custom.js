@@ -276,10 +276,21 @@ var CustomDoc = (function () {
     c.querySelectorAll('.cw-in').forEach(function (inp) {
       var sp = document.createElement('span');
       sp.className = 'cw-static';
+      var host = inp.parentNode;
+      var w = parseFloat(String((host && host.style.width) || '').replace('px', '')) || 150;
+      var cs = getComputedStyle(inp);
+      var multi = inp.tagName === 'TEXTAREA';
+      sp.style.cssText = 'display:inline-block;vertical-align:bottom;box-sizing:border-box;width:' + Math.max(20, w - 14) + 'px;' +
+        'overflow:hidden;white-space:' + (multi ? 'pre-wrap' : 'nowrap') + ';text-overflow:ellipsis;' +
+        'font-size:' + cs.fontSize + ';line-height:' + cs.lineHeight + ';color:#111;text-align:left;';
       sp.textContent = inp.value || '';
-      sp.style.whiteSpace = 'pre-wrap';
-      sp.style.fontSize = getComputedStyle(inp).fontSize;
-      sp.style.lineHeight = getComputedStyle(inp).lineHeight;
+      if (!multi && sp.textContent) {
+        var size = parseFloat(cs.fontSize) || 15;
+        var cvx = document.createElement('canvas').getContext('2d');
+        cvx.font = '500 ' + size + 'px ' + (cs.fontFamily || 'sans-serif');
+        var tw = cvx.measureText(sp.textContent).width;
+        if (tw > w - 14) sp.style.fontSize = Math.max(8, Math.floor(size * (w - 14) / tw)) + 'px';
+      }
       inp.replaceWith(sp);
     });
     c.querySelectorAll('.sel,.flash').forEach(function (n) { n.classList.remove('sel', 'flash'); });
