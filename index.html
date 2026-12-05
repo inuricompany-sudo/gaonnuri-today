@@ -400,6 +400,7 @@
 
     /* ── v34: [종료] 탭 하단 — 자동화 ON/OFF (관리자 PIN 에서만 보입니다) ── */
     .autosec{margin:12px 10px 16px;background:#fff;border:1px solid #e8eae6;border-radius:12px;padding:10px 12px 8px}
+    .autosec.linksec{margin-top:0;border-color:#d9e6d3;background:#fbfdfa}
     .autosec .ahead{font-size:12.5px;font-weight:700;color:#1f3d18;letter-spacing:-.01em}
     .autosec .asub{font-size:10.5px;color:#70757a;margin:2px 0 6px}
     .aurow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid #f1f3f0}
@@ -2140,26 +2141,41 @@
     /* ══ v34: [종료] 탭 하단 자동화 ON/OFF ══════════════════════════
        · 관리자 PIN 일 때만 그립니다. (보기 전용에는 목록 자체를 내려보내지 않습니다)
        · 첫 화면(loadAll)에는 넣지 않고, [종료] 탭을 열 때 action:'getAutomations' 로 따로 받습니다.
-       · 토글은 action:'toggleAutomation' — 서버가 관리자 PIN 인지 다시 확인합니다. */
+       · 토글은 action:'toggleAutomation' — 서버가 관리자 PIN 인지 다시 확인합니다.
+       v56 (2026-12-05 예찬님 "토글은 오늘앱에 종료탭 하단에 넣어놔"):
+       캘린더 연동(calendar_sync)·시트간 연동(sheet_sync) 은 자동화 목록에서 빼서
+       맨 아래 '🔗 연동 ON/OFF' 칸으로 따로 그립니다. 끄면 REQ-017·REQ-018 이 다음
+       실행부터 아무 것도 쓰지 않고 끝납니다(각 스크립트가 같은 시트 칸을 읽습니다). */
     var AUTOS = null, AUTOS_AT = 0, AUTOS_BUSY = false, AUTOS_GAP = 60000;
+
+    /* v56: 캘린더·시트 '연동' 스위치는 자동화 목록과 따로, [종료] 탭 맨 아래 '🔗 연동 ON/OFF' 로 뺍니다.
+       (예찬님 2026-12-05 "토글은 오늘앱에 종료탭 하단에 넣어놔") */
+    var LINK_KEYS = { calendar_sync: 1, sheet_sync: 1 };
+    function isLinkKey_(k) { return !!(LINK_KEYS && LINK_KEYS[k]); }
 
     function autoSectionHtml() {
       if (!isAdmin_()) return '';
       return '<section class="autosec" id="autoSec">' +
         '<div class="ahead">⚙️ 자동화 ON/OFF</div>' +
         '<div class="asub">꺼 두면 그 자동화는 다음 실행부터 건너뜁니다.</div>' +
-        '<div id="autoList">' + autoListHtml() + '</div>' +
+        '<div id="autoList">' + autoListHtml(false) + '</div>' +
         '<div class="astamp" id="autoStamp"></div>' +
+      '</section>' +
+      '<section class="autosec linksec" id="linkSec">' +
+        '<div class="ahead">🔗 연동 ON/OFF</div>' +
+        '<div class="asub">캘린더·시트 사이의 자동 반영을 여기서 끄고 켭니다.</div>' +
+        '<div id="linkList">' + autoListHtml(true) + '</div>' +
+        '<div class="astamp" id="linkStamp"></div>' +
       '</section>';
     }
 
-    function autoListHtml() {
+    function autoListHtml(links) {
       if (!AUTOS) return '<div class="aurow"><div class="an"><b>불러오는 중…</b></div></div>';
-      if (!AUTOS.length) return '<div class="aurow"><div class="an"><b>자동화 목록이 비어 있습니다</b>' +
-        '<span>탄야깐 요청관리 > 자동화 ON/OFF 탭을 확인해 주세요.</span></div></div>';
-      var h = '';
+      var h = '', n = 0;
       for (var i = 0; i < AUTOS.length; i++) {
         var a = AUTOS[i] || {};
+        if (!!links !== isLinkKey_(a.key)) continue;
+        n++;
         h += '<div class="aurow">' +
           '<div class="an"><b>' + esc(a.name || a.key) + '</b><span>' + esc(a.desc || '') + '</span></div>' +
           '<button type="button" class="autog' + (a.on ? ' on' : '') + '" data-auto="' + esc(a.key) + '"' +
@@ -2168,6 +2184,8 @@
             ' title="' + (a.on ? '켜짐 · 눌러서 끄기' : '꺼짐 · 눌러서 켜기') + '"><i></i></button>' +
         '</div>';
       }
+      if (!n) return '<div class="aurow"><div class="an"><b>' + (links ? '연동 항목이 없습니다' : '자동화 목록이 비어 있습니다') + '</b>' +
+        '<span>탄야깐 요청관리 > 자동화 ON/OFF 탭을 확인해 주세요.</span></div></div>';
       return h;
     }
 
@@ -2180,9 +2198,7 @@
         AUTOS_BUSY = false;
         if (!r) return;
         if (r.ok === false) {
-          var box = document.getElementById('autoList');
-          if (box) box.innerHTML = '<div class="aurow"><div class="an"><b>자동화 목록을 받지 못했어요</b>' +
-            '<span>' + esc(r.message || '') + '</span></div></div>';
+          autoError_('목록을 받지 못했어요', r.message);
           return;
         }
         AUTOS = r.automations || [];
@@ -2190,20 +2206,35 @@
         paintAutos();
       }, function () {
         AUTOS_BUSY = false;
-        var box = document.getElementById('autoList');
-        if (box) box.innerHTML = '<div class="aurow"><div class="an"><b>연결하지 못했어요</b>' +
-          '<span>잠시 후 [종료] 탭을 다시 열어 주세요.</span></div></div>';
+        autoError_('연결하지 못했어요', '잠시 후 [종료] 탭을 다시 열어 주세요.');
       });
+    }
+
+    function autoError_(head, msg) {
+      var html = '<div class="aurow"><div class="an"><b>' + esc(head) + '</b>' +
+        '<span>' + esc(msg || '') + '</span></div></div>';
+      var a = document.getElementById('autoList'); if (a) a.innerHTML = html;
+      var l = document.getElementById('linkList'); if (l) l.innerHTML = html;
     }
 
     function paintAutos() {
       var box = document.getElementById('autoList');
-      if (box) box.innerHTML = autoListHtml();
-      var st = document.getElementById('autoStamp');
+      if (box) box.innerHTML = autoListHtml(false);
+      var lb = document.getElementById('linkList');
+      if (lb) lb.innerHTML = autoListHtml(true);
+      autoStamp_('autoStamp', false);
+      autoStamp_('linkStamp', true);
+    }
+
+    function autoStamp_(id, links) {
+      var st = document.getElementById(id);
       if (!st) return;
       if (!AUTOS || !AUTOS.length) { st.textContent = ''; return; }
       var last = '';
-      for (var i = 0; i < AUTOS.length; i++) if (AUTOS[i].changed && AUTOS[i].changed > last) last = AUTOS[i].changed;
+      for (var i = 0; i < AUTOS.length; i++) {
+        if (!!links !== isLinkKey_(AUTOS[i].key)) continue;
+        if (AUTOS[i].changed && AUTOS[i].changed > last) last = AUTOS[i].changed;
+      }
       st.textContent = last ? ('마지막 변경 ' + last) : '';
     }
 
