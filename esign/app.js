@@ -1825,7 +1825,7 @@ function renderDash(list) {
     clearLogin(); showPass('');          // 저장된 자동로그인도 함께 해제
   });
   var tb = head.querySelector('#tplBtn');
-  if (tb) tb.addEventListener('click', function () { EsignEditor.openList(); });
+  if (tb) tb.addEventListener('click', function () { if (window.EsignEditor) EsignEditor.openList(); });
   var nb = head.querySelector('#newBtn');
   if (nb) nb.addEventListener('click', function () { renderCreate(); });
   var nWait = 0, nSent = 0, nDone = 0;

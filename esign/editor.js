@@ -38,7 +38,7 @@ var EsignEditor = (function () {
       if (!list.length) { box.innerHTML = '<div class="muted">아직 저장한 양식이 없습니다. [+ 새 양식]으로 첫 양식을 만들어 보세요.</div>'; return; }
       var h = '<div class="edrows">';
       list.forEach(function (t) {
-        h += '<div class="edrow" data-id="' + esc_(t.id) + '">' +
+        h += '<div class="edrow" data-id="' + esc_(t.id) + '" data-name="' + esc_(t.name) + '">' +
           '<div class="r1"><b>' + esc_(t.name) + '</b>' +
           (t.status && t.status !== '사용' ? ' <span class="chip wait">' + esc_(t.status) + '</span>' : '') +
           '<span class="muted small">' + esc_(t.updated || '') + '</span></div>' +
@@ -56,7 +56,7 @@ var EsignEditor = (function () {
         row.querySelectorAll('[data-act]').forEach(function (btn) {
           btn.addEventListener('click', function () {
             var act = btn.getAttribute('data-act');
-            if (act === 'del') { delTemplate(id, row.getAttribute('data-id')); return; }
+            if (act === 'del') { delTemplate(id, row.getAttribute('data-name')); return; }
             loadTemplate(id, act);
           });
         });
