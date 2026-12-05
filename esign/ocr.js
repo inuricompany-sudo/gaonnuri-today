@@ -75,8 +75,10 @@ var EsignOcr = (function () {
     host.querySelector('#ocrBtnPdf').addEventListener('click', function () { q('ocrFPdf').click(); });
     ['ocrFCam', 'ocrFImg', 'ocrFPdf'].forEach(function (id) {
       q(id).addEventListener('change', function (e) {
-        var f = e.target.files; e.target.value = '';
-        if (f && f.length) addFiles(f);
+        /* 주의: input.value = '' 를 먼저 하면 같은 FileList 가 비어 버립니다 — 배열로 복사한 뒤 비웁니다 */
+        var f = Array.prototype.slice.call(e.target.files || []);
+        e.target.value = '';
+        if (f.length) addFiles(f);
       });
     });
     /* 끌어다 놓기 (PC) */
