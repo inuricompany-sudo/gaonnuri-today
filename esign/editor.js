@@ -161,6 +161,7 @@ var EsignEditor = (function () {
       fr.className = 'ed-frame';
       fr.innerHTML = '<div class="cw-page"><div class="cw-body" contenteditable="true" data-pi="' + i + '">' + html + '</div>' +
         '<div class="cw-brand">가온누리산후도우미</div><div class="cw-pnum">' + (i + 1) + ' / ' + ST.pages.length + '</div></div>';
+      fr.querySelectorAll('.fm').forEach(function (n) { n.setAttribute('contenteditable', 'false'); });
       if (ST.pages.length > 1) {
         var del = document.createElement('button');
         del.className = 'ed-pgdel';
