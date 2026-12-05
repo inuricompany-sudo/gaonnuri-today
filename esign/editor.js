@@ -317,6 +317,8 @@ var EsignEditor = (function () {
 
   function insertHTML(html) {
     if (!restoreRange()) { toast_('문서를 먼저 눌러 주세요'); return; }
+    var bd = currentBody();
+    if (bd && bd.focus) { try { bd.focus(); } catch (e) { } }
     try { document.execCommand('insertHTML', false, html); } catch (e) { }
     markDirty();
   }
