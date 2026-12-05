@@ -228,8 +228,11 @@ var EsignOcr = (function () {
     lines.forEach(function (l) {
       l.parts.sort(function (a, b) { return a.x - b.x; });
       var s = '', end = null;
+      /* PDF 는 낱자·낱말 단위로 쪼개져 와서 띄어쓰기가 빠집니다 — 글자 사이 간격이
+         글자 높이의 12%를 넘으면 띄어쓰기로 봅니다(실측: 11pt 글꼴에서 공백 2.1pt). */
+      var spaceGap = Math.max(0.7, l.h * 0.12);
       l.parts.forEach(function (p) {
-        if (end != null && p.x - end > l.h * 0.85 && !/\s$/.test(s) && !/^\s/.test(p.s)) s += ' ';
+        if (end != null && p.x - end > spaceGap && !/\s$/.test(s) && !/^\s/.test(p.s)) s += ' ';
         s += p.s; end = p.x + (p.w || 0);
       });
       l.text = s.replace(/[ \t]+/g, ' ').trim();
