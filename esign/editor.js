@@ -110,6 +110,9 @@ var EsignEditor = (function () {
       '<button class="btn sm" id="edSave">저장</button>' +
       '</div>' +
       '<div class="edtools">' +
+      '<div class="grp ocrgrp">' +
+      '<button class="tb add" id="edOcr" title="사진·PDF를 글자로">📷 문서 가져오기</button>' +
+      '</div>' +
       '<div class="grp">' +
       '<select id="edSize" title="글꼴 크기"><option value="">크기</option><option value="11">11</option><option value="13">13</option><option value="15" selected>15</option><option value="18">18</option><option value="21">21</option><option value="26">26</option><option value="32">32</option></select>' +
       '<button class="tb" data-cmd="bold" title="굵게"><b>B</b></button>' +
@@ -267,6 +270,7 @@ var EsignEditor = (function () {
       blockStyle({ lineHeight: v });
       this.value = '';
     });
+    b.querySelector('#edOcr').addEventListener('click', function () { if (window.EsignOcr) EsignOcr.open(); });
     b.querySelector('#edHr').addEventListener('click', function () { insertHTML('<hr>'); });
     b.querySelector('#edTable').addEventListener('click', insertTable);
     b.querySelector('#edImg').addEventListener('click', function () { document.getElementById('edFile').click(); });
@@ -520,5 +524,30 @@ var EsignEditor = (function () {
     setTimeout(function () { CustomDoc.layout(); }, 80);
   }
 
-  return { openList: openList };
+  /* ── 문서 가져오기(사진·PDF OCR) 결과 넣기 ──────────────── */
+  function ocrInsertPages(pages) {
+    if (!pages || !pages.length) return false;
+    collect();
+    var hasText = false;
+    document.querySelectorAll('.cw-body').forEach(function (bd) {
+      if (String(bd.textContent || '').replace(/\s+/g, '').length) hasText = true;
+    });
+    if (hasText && !confirm('지금 쓰던 내용을 지우고 읽은 문서 ' + pages.length + '쪽으로 채울까요?')) return false;
+    ST.pages = pages.map(function (h) { return CustomDoc.sanitize(h); });
+    renderPages();
+    markDirty();
+    setTimeout(function () {
+      layoutEditorPages();
+      var first = document.querySelector('.cw-body');
+      if (first && first.scrollIntoView) first.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+    return true;
+  }
+  function ocrInsertHtml(html) {
+    if (!document.querySelector('.cw-body')) return false;
+    insertHTML(CustomDoc.sanitize(html) + '<p><br></p>');
+    return true;
+  }
+
+  return { openList: openList, ocrInsertPages: ocrInsertPages, ocrInsertHtml: ocrInsertHtml };
 })();
