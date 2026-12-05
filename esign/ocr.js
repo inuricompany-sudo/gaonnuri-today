@@ -485,63 +485,67 @@ var EsignOcr = (function () {
     document.body.appendChild(host);
     var body = host.querySelector('.cw-body');
     body.style.minHeight = '0';
-    var pages = [], cur = document.createElement('div');
-    function height() {
-      body.innerHTML = '';
-      body.appendChild(cur.cloneNode(true));
-      return body.scrollHeight || body.offsetHeight || 0;
-    }
-    function flush() { pages.push(cur.innerHTML); cur = document.createElement('div'); }
 
     var src = document.createElement('div');
     src.innerHTML = html || '';
-    var nodes = Array.prototype.slice.call(src.childNodes);
-
-    function tableParts(tbl) {
-      var head = tbl.querySelector('thead');
-      var rows = Array.prototype.slice.call(tbl.querySelectorAll('tr')).filter(function (tr) {
-        return !(head && head.contains(tr));
-      });
-      if (!rows.length) return;
-      var i = 0;
-      while (i < rows.length) {
-        var part = tbl.cloneNode(false);
-        if (head) part.appendChild(head.cloneNode(true));
-        var tb = document.createElement('tbody');
-        part.appendChild(tb);
-        var added = 0;
-        while (i + added < rows.length) {
-          tb.appendChild(rows[i + added].cloneNode(true));
-          cur.appendChild(part);
-          var h = height();
-          cur.removeChild(part);
-          if (h > A4_LIMIT && added > 0) { tb.removeChild(tb.lastChild); break; }
-          added++;
-          if (h > A4_LIMIT) break;
-        }
-        if (!added) added = 1;
-        cur.appendChild(part);
-        i += added;
-        if (height() > A4_LIMIT) flush();
-      }
-    }
-
-    nodes.forEach(function (nd) {
-      if (nd.nodeType === 3 && !String(nd.nodeValue || '').trim()) return;
+    Array.prototype.slice.call(src.childNodes).forEach(function (nd) {
       if (nd.nodeType === 8) return;
-      cur.appendChild(nd);
-      var h = height();
-      if (h <= A4_LIMIT) return;
-      if (cur.childNodes.length > 1) {
-        cur.removeChild(nd); flush(); cur.appendChild(nd);
-        if (height() <= A4_LIMIT) return;
-      }
-      if (nd.tagName === 'TABLE') { cur.removeChild(nd); tableParts(nd); return; }
-      flush();
+      if (nd.nodeType === 3 && !String(nd.nodeValue || '').trim()) return;
+      body.appendChild(nd);
     });
-    if (cur.innerHTML.trim()) flush();
+
+    /* 한 덩어리(표)가 한 쪽보다 크면 행을 여러 덩어리로 나눠 두고 다시 잰다 */
+    var hostTop = host.getBoundingClientRect().top;
+    Array.prototype.slice.call(body.children).forEach(function (el) {
+      if (el.tagName !== 'TABLE') return;
+      var h = el.getBoundingClientRect().height;
+      if (h <= A4_LIMIT) return;
+      var parts = splitTable(el, Math.ceil(h / A4_LIMIT));
+      var frag = document.createDocumentFragment();
+      parts.forEach(function (p) { frag.appendChild(p); });
+      body.replaceChild(frag, el);
+    });
+
+    var items = Array.prototype.slice.call(body.childNodes);
+    var rects = items.map(function (k) { return k.getBoundingClientRect ? k.getBoundingClientRect() : null; });
+    var base = rects.length && rects[0] ? rects[0].top - hostTop : 0;
+
+    var pages = [], cur = document.createElement('div'), pageStart = 0;
+    items.forEach(function (k, i) {
+      var r = rects[i];
+      if (!r) { cur.appendChild(k); return; }
+      var top = r.top - hostTop - base, bottom = r.bottom - hostTop - base;
+      if (bottom - pageStart > A4_LIMIT && cur.childNodes.length) {
+        pages.push(cur.innerHTML);
+        cur = document.createElement('div');
+        pageStart = top;
+      }
+      cur.appendChild(k);
+    });
+    if (cur.innerHTML.trim()) pages.push(cur.innerHTML);
     host.remove();
     return pages.filter(function (p) { return String(p || '').trim(); });
+  }
+
+  /* 표를 행 단위로 n덩어리로 나눕니다(머리글 줄은 덩어리마다 반복) */
+  function splitTable(tbl, n) {
+    var head = tbl.querySelector('thead');
+    var rows = Array.prototype.slice.call(tbl.querySelectorAll('tr')).filter(function (tr) {
+      return !(head && head.contains(tr));
+    });
+    if (rows.length < 2) return [tbl];
+    n = Math.max(2, Math.min(n, rows.length));
+    var per = Math.ceil(rows.length / n);
+    var out = [];
+    for (var i = 0; i < rows.length; i += per) {
+      var part = tbl.cloneNode(false);
+      if (head) part.appendChild(head.cloneNode(true));
+      var tb = document.createElement('tbody');
+      rows.slice(i, i + per).forEach(function (tr) { tb.appendChild(tr.cloneNode(true)); });
+      part.appendChild(tb);
+      out.push(part);
+    }
+    return out;
   }
 
   return { open: open, close: close, paginate: paginate };
