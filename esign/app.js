@@ -19,6 +19,10 @@
           동의 4항목 + 서명 3곳). 카톡 배너를 열기 전 링크 없는 안내문을 자동 복사.
    · v43(2026-12-03): 일반 로그인에도 작성 권한 허용 — 일반 = 목록·미리보기·회신 확인 + 새 문서 작성.
           발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용(서버도 같은 범위로 검사).
+   · v46(2026-12-05): 워드형 양식 편집기(📝 양식 만들기 / 편집) + 커스텀 양식 문서 발송.
+          A4 페이지 편집·서식 툴바·표·이미지, 자동입력·체크박스·글쓰기·서명란 필드,
+          양식은 시트 '양식목록'에 저장하고 그 양식으로 서명 링크 발급 → 수신자 작성 → A4 PDF 보관.
+          양식 만들기/편집은 관리자 화면에만 보이고, 저장·삭제 API도 서버에서 관리자만 허용.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -29,6 +33,7 @@ var FORM = 'contract';
 var FORM_SEEN = 'contract';
 function isClose() { return FORM === 'close'; }
 function isSanmo() { return FORM === 'sanmo'; }
+function isCustom() { return FORM === 'custom'; }   // v46: 워드형(커스텀) 양식 문서
 function docPdf() { return isClose() ? CLOSE_PDF : (isSanmo() ? SANMO_PDF : CONTRACT_PDF); }
 function formOfType(t) {
   var s = String(t == null ? '' : t);
@@ -36,7 +41,7 @@ function formOfType(t) {
   if (/산모/.test(s)) return 'sanmo';
   return 'contract';
 }
-function isSanmoType(c) { return formOfType((c && c.type) || '') === 'sanmo'; }
+function isSanmoType(c) { return !(c && c.templateId) && formOfType((c && c.type) || '') === 'sanmo'; }
 var PW = 595, PH = 841;          // A4 (pt)
 var OV = 4;                      // 입력 글자 오버레이 해상도(1pt=4px ≈ 288dpi)
 var FONT = '"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif';
@@ -263,6 +268,7 @@ function isDone(f) {
   if (f.t === 'check') return !!S.checks[f.id];
   if (f.t === 'radio') return S.opts[f.id] != null;
   if (f.t === 'sign') return !!S.signs[f.id];
+  if (f.t === 'text' || f.t === 'area') return String(S.texts[f.id] || '').trim().length > 0;
   return false;
 }
 function doneCount() {
@@ -308,6 +314,7 @@ function fitFont(text, wPt, hPt) {
 var app = null, CT = null, CO = null;
 var DUO = null, SIG_ONE = '', STEP = 1, STEPN = 1, _stepA = null;
 function fieldsOfDoc(ct) {
+  if (ct && ct.template) return CustomDoc.fields(ct.template);
   var form = formOfType((ct && ct.type) || '');
   var fl = form === 'close' ? CLOSE_FIELDS : (form === 'sanmo' ? SANMO_FIELDS : CONTRACT_FIELDS);
   var pages = form === 'close' ? CLOSE_PAGES.slice(0)
@@ -328,11 +335,16 @@ function resetDocCache() {           // 문서 종류가 바뀌면 원본 PDF·�
 }
 function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에 물림
   CT = d.ct; CO = d.co || {};
-  FORM = formOfType(CT.type || '');
+  FORM = CT.template ? 'custom' : formOfType(CT.type || '');
   if (FORM_SEEN !== FORM) resetDocCache();
   FORM_SEEN = FORM;
-  FIELDS = isClose() ? CLOSE_FIELDS : (isSanmo() ? SANMO_FIELDS : CONTRACT_FIELDS);
-  PAGES = isClose() ? CLOSE_PAGES.slice(0) : (isSanmo() ? SANMO_PAGES.slice(0) : branchPages(CT.branch));
+  if (isCustom()) {
+    FIELDS = CustomDoc.fields(CT.template);
+    PAGES = (CT.template.pages || []).map(function (x, i) { return i + 1; });
+  } else {
+    FIELDS = isClose() ? CLOSE_FIELDS : (isSanmo() ? SANMO_FIELDS : CONTRACT_FIELDS);
+    PAGES = isClose() ? CLOSE_PAGES.slice(0) : (isSanmo() ? SANMO_PAGES.slice(0) : branchPages(CT.branch));
+  }
   _outDoc = null; _outJob = null;
 }
 function showRecipient(token) {
@@ -364,6 +376,10 @@ function showRecipient(token) {
       applyDoc(both[0]); showIntro(); return;
     }
     applyDoc(a);
+    if (CT.templateId && !CT.template) {
+      app.innerHTML = '<div class="notice err">문서 양식을 찾을 수 없습니다. 담당자에게 문의해 주세요.</div>';
+      return;
+    }
     if (CT.status === '완료') { showAlreadyDone(); return; }
     showIntro();
   }).catch(function () {
@@ -528,6 +544,10 @@ function showConsentDetails() {
 }
 
 function buildRecipientUi() {
+  if (isCustom()) {                 // 워드형 양식 — A4 페이지 문서
+    CustomDoc.buildRecipient();
+    return;
+  }
   PAGES = isClose() ? CLOSE_PAGES.slice(0) : (isSanmo() ? SANMO_PAGES.slice(0) : branchPages(CT.branch));
   fieldEls = {}; pageEls = {};
   app.innerHTML = '';
@@ -676,6 +696,7 @@ function paintArea(f) {
 }
 
 function layoutDoc() {
+  if (isCustom()) { CustomDoc.layout(); return; }   // 워드형 양식은 페이지 축소 배율만 맞춥니다
   var wrap = $('#docwrap'); if (!wrap) return;
   var avail = Math.min(wrap.clientWidth - 20, 660);
   var zb = document.querySelector('.zoom button.on');
@@ -815,7 +836,7 @@ function goStep2() {
 
 /* ---------------- 서명: 한 번 서명하면 서명란 전체에 적용 ---------------- */
 function signFieldIds() {
-  return reqFields().filter(function (f) { return f.t === 'sign'; }).map(function (f) { return f.id; });
+  return reqFields().filter(function (f) { return f.t === 'sign' && f.all !== false; }).map(function (f) { return f.id; });
 }
 function paintSignNode(id, data) {
   var n = fieldEls[id]; if (!n) return;
@@ -828,6 +849,10 @@ function applySignAll(data, fromId) {
   var ids = signFieldIds();
   if (!ids.length && fromId) ids = [fromId];
   ids.forEach(function (id) { S.signs[id] = data; paintSignNode(id, data); });
+  if (fromId && ids.indexOf(fromId) < 0 && fieldEls[fromId]) {   // 일괄 적용을 끈 서명란은 그 칸에만
+    S.signs[fromId] = data; paintSignNode(fromId, data);
+    ids = ids.concat([fromId]);
+  }
   return ids.length;
 }
 function afterSignApply() {
@@ -856,9 +881,10 @@ function afterSignApply() {
 
 /* ---------------- 서명 패드 ---------------- */
 function openSignPad(f) {
-  var title = isClose() ? '산모 확인 서명'
-    : (isSanmo() ? '이용자(산모) 서명'
-      : (f.p === 1 ? '개인정보 동의 서명' : ((f.p === 2 || f.p === 3) ? '보안각서 서명' : '계약서 서명')));
+  var title = isCustom() ? ((f && f.label) || '서명')
+    : isClose() ? '산모 확인 서명'
+      : (isSanmo() ? '이용자(산모) 서명'
+        : (f.p === 1 ? '개인정보 동의 서명' : ((f.p === 2 || f.p === 3) ? '보안각서 서명' : '계약서 서명')));
   var signN = signFieldIds().length || 1;
   var sheet = el('<div class="sheet"><div class="panel">' +
     '<h3>' + title + '</h3>' +
@@ -1295,6 +1321,7 @@ function drawOverlays(out, skipText, skipPageNo) {      // 한 문서(page 순�
   });
 }
 function buildFinalPdf() {
+  if (isCustom()) return CustomDoc.buildPdf();   // 워드형 양식 — 화면 그대로 A4 PDF
   return prepareOut().then(function (out) {
     return drawOverlays(out, true, 0).then(function () { return out.saveAsBase64(); });
   }).catch(function (e) {
@@ -1340,7 +1367,14 @@ function buildFirstDuoPdf() {          // 1단계: 문서 객체를 남겨 두 �
 var SID = '';
 var _lastList = [];        // 현재 목록(상태 토글·삭제 후 다시 그릴 때 사용)
 try { SID = sessionStorage.getItem(SIDKEY) || ''; } catch (e) {}
-function isCloseType(c) { return /종료/.test((c && c.type) || ''); }
+function isCloseType(c) { return !(c && c.templateId) && /종료/.test((c && c.type) || ''); }
+/* 문서 이름 — 커스텀 양식은 템플릿 이름을 그대로 */
+function docTypeLabel(c) {
+  if (c && c.templateName) return c.templateName;
+  if (isCloseType(c)) return '서비스 종료안내문';
+  if (isSanmoType(c)) return '산모계약서';
+  return (c && c.type) || '관리사님 계약서식';
+}
 /* v34: 상태 3단계 — 대기 / 발송 / 완료 (예전 자료에 빈 값이면 대기로 봅니다) */
 var FILTER = '대기';        // 관리자 목록 필터 탭: 대기 · 발송 · 완료 · 전체
 var PREVIEW = false;        // 미리보기 모드 — 수신자 화면을 읽기 전용으로 그림
@@ -1431,7 +1465,7 @@ function smsBodyOf(c) {
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
   }
   return '[가온누리산후도우미]\n' + who + ', 안녕하세요.\n' +
-    '관리사님 계약서식 검토와 전자서명을 부탁드립니다.' +
+    docTypeLabel(c) + ' 검토와 전자서명을 부탁드립니다.' +
     (period ? '\n계약기간: ' + period : '') + '\n\n' +
     '▶ 문서 확인·서명하기\n' + link + '\n\n' +
     '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
@@ -1459,8 +1493,7 @@ function kakaoInit() {
 }
 function kakaoBannerPayload(c) {
   var link = certLink(c);
-  var typeLabel = isCloseType(c) ? '서비스 종료안내문'
-    : (isSanmoType(c) ? '산모계약서' : (c.type || '관리사님 계약서식'));
+  var typeLabel = docTypeLabel(c);
   var who = c.name ? c.name + '님' : '수신자';      // 배너에는 지사명(계룡지사·논산지사)을 넣지 않는다
   return {
     objectType: 'feed',
@@ -1509,7 +1542,7 @@ function guideNoLinkOf(c) {
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
   }
   return '[가온누리산후도우미]\n' + who + ', 안녕하세요.\n' +
-    '관리사님 계약서식 검토와 전자서명을 부탁드립니다.' +
+    docTypeLabel(c) + ' 검토와 전자서명을 부탁드립니다.' +
     (period ? '\n계약기간: ' + period : '') + '\n\n' +
     '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n' +
     '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
@@ -1581,9 +1614,7 @@ function showPass(msg0, opening) {
     '<button class="btn" id="pwok" style="width:100%;margin-top:10px">확인</button>' +
     '<div class="muted small" id="pinmsg" style="text-align:center;margin-top:12px;min-height:18px"></div>' +
     '<div class="muted small" id="pinremember" style="text-align:center;margin-top:2px;color:#8b939b;line-height:1.5">' +
-    '이 기기에서는 다음부터 비밀번호 입력 없이 열립니다 · [나가기]로 해제<br>' +
-    '· 관리자 비밀번호: 삭제까지 모든 기능<br>' +
-    '· 일반 비밀번호: 삭제 외 모든 기능 사용 가능 (작성·발송 표시·문자/카톡·PDF 보기·다운로드)</div>' +
+    '이 기기에서는 다음부터 비밀번호 입력 없이 열립니다 · [나가기]로 해제</div>' +
     '</div></div>');
   app.appendChild(wrap);
   var inp = wrap.querySelector('#pw'), busy = false;
@@ -1728,8 +1759,8 @@ function renderDash(list) {
   kakaoInit();
   pairDuoRows(list);
   app.innerHTML = '';
-  var head = el('<div class="adminbar"><div class="t1">전자계약 관리' +
-    (isAdmin() ? '' : ' <span class="chip done" style="vertical-align:middle">삭제만 관리자 · 나머지 전체</span>') + '</div>' +
+  var head = el('<div class="adminbar"><div class="t1">전자계약 관리</div>' +
+    (isAdmin() ? '<button class="linkbtn" id="tplBtn">📝 양식</button>' : '') +
     '<button class="linkbtn" id="newBtn">+ 새 계약</button>' +
     '<button class="linkbtn" id="logout">나가기</button></div>');
   app.appendChild(head);
@@ -1738,6 +1769,8 @@ function renderDash(list) {
   head.querySelector('#logout').addEventListener('click', function () {
     clearLogin(); showPass('');          // 저장된 자동로그인도 함께 해제
   });
+  var tb = head.querySelector('#tplBtn');
+  if (tb) tb.addEventListener('click', function () { EsignEditor.openList(); });
   var nb = head.querySelector('#newBtn');
   if (nb) nb.addEventListener('click', function () { renderCreate(); });
   var nWait = 0, nSent = 0, nDone = 0;
@@ -1764,7 +1797,8 @@ function renderDash(list) {
       html += '<div class="list-row">' +
         '<div class="list-item" data-token="' + esc(c.token) + '">' +
         '<div style="flex:1;min-width:0"><div class="n">' + esc(c.name || '(이름 없음)') +
-        (isCloseType(c) ? ' <span class="chip close">종료안내문</span>'
+        (c.templateId ? ' <span class="chip br">' + esc(docTypeLabel(c)) + '</span>'
+          : isCloseType(c) ? ' <span class="chip close">종료안내문</span>'
           : ' <span class="chip br">' + esc(c.branch) + '</span>' + (c._t2 ? ' <span class="chip duo">계룡+논산</span>' : '')) + '</div>' +
         '<div class="s">' + esc(c.start || '') + ' ~ ' + esc(c.end || '') + '</div></div>' +
         '<div class="r"><span class="chip ' + chipClsOf(c) + '">' + st + '</span>' +
@@ -1860,7 +1894,15 @@ function renderCreate() {
       '<option value="관리사님 계약서식">관리사님 계약서식</option>' +
       '<option value="서비스 종료안내문">서비스 종료안내문 (모니터링)</option>' +
       '<option value="산모계약서">산모계약서 (이용계약서·영수증)</option>' +
+      '<optgroup label="내가 만든 양식" id="c_type_custom"></optgroup>' +
     '</select></div>' +
+    '<div id="form_custom" class="hidden">' +
+      '<div class="g2"><div class="formrow"><label>받는 분 성명</label><input id="q_name" placeholder="예: 홍길동"></div>' +
+      '<div class="formrow"><label>연락처</label><input id="q_phone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
+      '<div class="g2"><div class="formrow"><label>시작일</label><input id="q_start" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div>' +
+      '<div class="formrow"><label>종료일</label><input id="q_end" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div></div>' +
+      '<div id="q_vars"></div>' +
+    '</div>' +
     '<div id="form_contract">' +
       '<div class="formrow"><label>지사</label><select id="c_branch"><option>계룡+논산</option><option>계룡</option><option>논산</option></select></div>' +
       '<div class="g2"><div class="formrow"><label>관리사 성명</label><input id="c_name" placeholder="예: 홍길동"></div>' +
@@ -1915,6 +1957,7 @@ function renderCreate() {
   /* 숫자만 입력해도 전화번호·날짜·주민번호에 하이픈 자동 (다른 input 처리보다 먼저 연결) */
   [['c_phone', fmtPhone], ['c_jumin', fmtJumin], ['c_start', fmtDate], ['c_end', fmtDate],
    ['x_phone', fmtPhone], ['x_start', fmtDate], ['x_end', fmtDate], ['x_apply', fmtDate],
+   ['q_phone', fmtPhone], ['q_start', fmtDate], ['q_end', fmtDate],
    ['s_phone', fmtPhone], ['s_birth', fmtDate], ['s_start', fmtDate], ['s_end', fmtDate], ['s_workerPhone', fmtPhone]
   ].forEach(function (p) { attachAutoFormat(b.querySelector('#' + p[0]), p[1]); });
 
@@ -1938,13 +1981,44 @@ function renderCreate() {
 
   /* 양식 전환 */
   var sel = b.querySelector('#c_type');
-  sel.addEventListener('change', function () {
+  var TPL = {};
+  function showForm() {
+    var custom = sel.value.indexOf('tpl:') === 0;
     var close = sel.value === '서비스 종료안내문';
     var sanmo = sel.value === '산모계약서';
-    b.querySelector('#form_contract').classList.toggle('hidden', close || sanmo);
-    b.querySelector('#form_close').classList.toggle('hidden', !close);
-    b.querySelector('#form_sanmo').classList.toggle('hidden', !sanmo);
-  });
+    b.querySelector('#form_contract').classList.toggle('hidden', custom || close || sanmo);
+    b.querySelector('#form_close').classList.toggle('hidden', custom || !close);
+    b.querySelector('#form_sanmo').classList.toggle('hidden', custom || !sanmo);
+    b.querySelector('#form_custom').classList.toggle('hidden', !custom);
+    if (custom) buildCustomForm(sel.value.slice(4));
+  }
+  function buildCustomForm(id) {
+    var t = TPL[id];
+    var box = b.querySelector('#q_vars');
+    if (!box || !t) return;
+    var skip = ['이름', '성명', '연락처', '전화', '휴대폰', '시작일', '계약시작', '종료일', '계약종료', '기간', '작성일'];
+    var vars = (t.vars || []).filter(function (v) { return skip.indexOf(v) < 0; });
+    if (!vars.length) { box.innerHTML = ''; return; }
+    var h = '<div class="muted small" style="margin:6px 0 2px 2px">이 양식의 자동입력 항목</div>';
+    vars.forEach(function (v) {
+      h += '<div class="formrow"><label>' + esc(v) + '</label><input class="q_var" data-var="' + esc(v) + '" placeholder="' + esc(v) + '"></div>';
+    });
+    box.innerHTML = h;
+  }
+  sel.addEventListener('change', showForm);
+  CustomDoc.listTemplates().then(function (r) {
+    if (!r || !r.ok) return;
+    var grp = b.querySelector('#c_type_custom');
+    if (!grp) return;
+    (r.list || []).forEach(function (t) {
+      TPL[t.id] = t;
+      var o = document.createElement('option');
+      o.value = 'tpl:' + t.id;
+      o.textContent = t.name;
+      grp.appendChild(o);
+    });
+    if (!(r.list || []).length && grp) grp.label = '내가 만든 양식 (없음)';
+  }).catch(function () { });
 
   /* 종료안내문 입력 자동 채우기 (직접 고친 칸은 그대로 둠) */
   function cv(id) { var e = $('#' + id); return e ? e.value.trim() : ''; }
@@ -1979,10 +2053,29 @@ function renderCreate() {
 
   b.querySelector('#c_ok').addEventListener('click', function () {
     var type = sel.value;
+    var tplId = type.indexOf('tpl:') === 0 ? type.slice(4) : '';
     var close = type === '서비스 종료안내문';
     var sanmo = type === '산모계약서';
     var p, item;
-    if (sanmo) {
+    if (tplId) {
+      var t = TPL[tplId];
+      if (!t) { toast('양식을 다시 골라 주세요'); return; }
+      var pf = {};
+      b.querySelectorAll('.q_var').forEach(function (inp) {
+        var v = String(inp.value || '').trim();
+        if (v) pf[inp.getAttribute('data-var')] = v;
+      });
+      p = {
+        action: 'create', sid: SID, templateId: tplId, type: t.name, branch: '공통',
+        mail: cv('c_mail'),
+        name: cv('q_name'), phone: cv('q_phone'),
+        start: cv('q_start'), end: cv('q_end'),
+        prefill: pf
+      };
+      if (!p.name) { toast('받는 분 성명을 입력해 주세요'); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start) || !/^\d{4}-\d{2}-\d{2}$/.test(p.end)) { toast('시작일·종료일을 YYYY-MM-DD로 입력해 주세요'); return; }
+      item = { token: '', type: t.name, templateId: tplId, templateName: t.name, branch: '', name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
+    } else if (sanmo) {
       p = {
         action: 'create', sid: SID, type: type, branch: '공통',
         mail: cv('c_mail'),
@@ -2086,7 +2179,8 @@ function showCreated(it, warn) {
   var link = certLink(it);
   box.innerHTML = '<div class="muted small" style="margin-bottom:6px">' +
     (warn ? '<b style="color:var(--danger)">' + esc(warn) + '</b><br>' : '') +
-    (cl ? '종료안내문 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
+    (it.templateId ? esc(docTypeLabel(it)) + ' 링크가 만들어졌습니다. 받는 분께 링크를 보내 주세요.'
+      : cl ? '종료안내문 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
       : (isSanmoType(it) ? '산모계약서(7쪽 원본) 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
       : (it._t2 ? '계룡·논산 계약서 2건이 만들어졌습니다. <b>링크 1개</b>로 두 문서를 함께 서명받습니다.'
         : '계약 링크가 만들어졌습니다. 관리사님께 링크를 보내 주세요.'))) +
@@ -2166,10 +2260,13 @@ function openDetail(token, row) {
     var c = r.item;
     if (row && row._t2) c._t2 = row._t2;
     var sheet = el('<div class="sheet"><div class="panel" style="max-height:92vh;overflow:auto">' +
-      '<h3>' + esc(c.name) + (isCloseType(c) ? '' : ' · ' + esc(branchLabelOf(c)) + '지사') + '</h3>' +
-      '<div class="muted small">' + esc(c.type || '') + ' · ' + esc(c.start) + ' ~ ' + esc(c.end) + ' · <span class="chip ' + chipClsOf(c) + '" id="d_chip">' + stOf(c) + '</span></div>' +
+      '<h3>' + esc(c.name) + ((isCloseType(c) || c.templateId) ? '' : ' · ' + esc(branchLabelOf(c)) + '지사') + '</h3>' +
+      '<div class="muted small">' + esc(docTypeLabel(c)) + ' · ' + esc(c.start || '') + (c.end ? ' ~ ' + esc(c.end) : '') + ' · <span class="chip ' + chipClsOf(c) + '" id="d_chip">' + stOf(c) + '</span></div>' +
       '<div class="card" style="margin:14px 0 0;padding:12px">' +
-      (isCloseType(c)
+      (c.templateId
+        ? '<div class="kv"><span class="k">양식</span><span class="v">' + esc(c.templateName || c.type || '') + '</span></div>' +
+          '<div class="kv"><span class="k">기간</span><span class="v">' + esc(c.start || '-') + ' ~ ' + esc(c.end || '-') + '</span></div>'
+        : isCloseType(c)
         ? '<div class="kv"><span class="k">이용유형</span><span class="v">' + esc((c.prefill || {}).voucher || '-') + ((c.prefill || {}).term ? ' · ' + esc(c.prefill.term) : '') + '</span></div>' +
           '<div class="kv"><span class="k">제공인력</span><span class="v">' + esc((c.prefill || {}).worker || '-') + '</span></div>' +
           '<div class="kv"><span class="k">변경내역</span><span class="v">' + esc((c.prefill || {}).afterPeriod || '-') + ' / ' + esc((c.prefill || {}).afterWorker || '-') + '</span></div>'
