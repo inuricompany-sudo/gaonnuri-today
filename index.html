@@ -2149,8 +2149,11 @@
     var AUTOS = null, AUTOS_AT = 0, AUTOS_BUSY = false, AUTOS_GAP = 60000;
 
     /* v56: 캘린더·시트 '연동' 스위치는 자동화 목록과 따로, [종료] 탭 맨 아래 '🔗 연동 ON/OFF' 로 뺍니다.
-       (예찬님 2026-12-05 "토글은 오늘앱에 종료탭 하단에 넣어놔") */
-    var LINK_KEYS = { calendar_sync: 1, sheet_sync: 1 };
+       (예찬님 2026-12-05 "토글은 오늘앱에 종료탭 하단에 넣어놔")
+       v57 (2026-12-05 "공유받은 시트와 캘린더 둘 다 수정없이 나의 메인시트만 양쪽에서 데이터를 받아 최신화"):
+       단방향(받기만) 스위치 calendar_pull_only·sheet_pull_only 도 같은 칸에 넣습니다.
+       켜면 그 원본(캘린더/공유 시트)은 절대 고치지 않고, 상대가 실제로 더 최신일 때만 메인시트를 갱신합니다. */
+    var LINK_KEYS = { calendar_sync: 1, sheet_sync: 1, calendar_pull_only: 1, sheet_pull_only: 1 };
     function isLinkKey_(k) { return !!(LINK_KEYS && LINK_KEYS[k]); }
 
     function autoSectionHtml() {
@@ -2163,7 +2166,7 @@
       '</section>' +
       '<section class="autosec linksec" id="linkSec">' +
         '<div class="ahead">🔗 연동 ON/OFF</div>' +
-        '<div class="asub">캘린더·시트 사이의 자동 반영을 여기서 끄고 켭니다.</div>' +
+        '<div class="asub">캘린더·시트 사이의 자동 반영을 여기서 끄고 켭니다. 받기만 = 상대는 건드리지 않고 메인시트만 최신화.</div>' +
         '<div id="linkList">' + autoListHtml(true) + '</div>' +
         '<div class="astamp" id="linkStamp"></div>' +
       '</section>';
