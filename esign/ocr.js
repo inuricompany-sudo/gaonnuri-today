@@ -510,9 +510,16 @@ var EsignOcr = (function () {
       if (!r) { cur.appendChild(k); return; }
       var top = r.top - hostTop - base, bottom = r.bottom - hostTop - base;
       if (bottom - pageStart > A4_LIMIT && cur.childNodes.length) {
+        /* 제목만 남은 쪽이 되지 않게, 쪽 마지막의 제목은 다음 쪽으로 넘깁니다 */
+        var carry = null, last = cur.lastElementChild;
+        if (last && /^(H1|H2|H3)$/.test(last.tagName) && cur.children.length > 1) {
+          carry = last;
+          cur.removeChild(last);
+        }
         pages.push(cur.innerHTML);
         cur = document.createElement('div');
-        pageStart = top;
+        pageStart = top - (carry ? 46 : 0);
+        if (carry) cur.appendChild(carry);
       }
       cur.appendChild(k);
     });
