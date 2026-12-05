@@ -1197,6 +1197,22 @@
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
       return '<span class="pbadge ' + k + '">' + esc(label + ' ' + (t || '-')) + '</span>';
     }
+    /* ── v58 (2026-12-05, 예찬님 지시): 일반 산모의 계약서 ─────────────────────
+       "오늘앱에서 일반산모라면 계약서는 계약서 일반으로 표기하고 초록색으로 만들어
+        서류가 완비된걸로 해줘"
+       → 바우처가 '일반'인 산모는 계약서 작성·서명 대상이 아니므로, 계약서 값이
+         '대기'·'미완료'·빈칸이어도 배지를 '계약서 일반'으로 적고 완료(초록 ok)로 봅니다.
+         v55에서 바우처 '일반'을 초록(준비 완료)으로 본 것과 같은 뜻입니다.
+         계약서 값이 이미 '완료'여도 일반 산모면 '계약서 일반' 하나로 통일합니다.
+         (바우처 '일반예정'처럼 뒤에 '예정'이 붙은 값도 voucherText_ 로 떼어 내 같은 규칙) */
+    function isNormalVoucher_(v) { return /^일반$/.test(voucherText_(v)); }
+    function contractBadge_(voucher, contract) {
+      if (isNormalVoucher_(voucher)) {
+        return '<span class="pbadge ok" title="일반 산모 · 계약서 서명 대상 아님(서류 완비로 봄)">' +
+          esc('계약서 일반') + '</span>';
+      }
+      return pBadge_('계약서', contract);
+    }
     /* ── v54 (REQ-040) · v55 (REQ-041): 바우처 배지 — [오늘]·[종료] 탭 ──────────
        값은 서버가 관리현황 I열(바우처등록여부)에서 그대로 실어 보낸 items[].voucher ·
        closeDocs[].voucher 입니다. 색 규칙(v55)은 [예정] 탭 바우처 배지와 같습니다:
@@ -1242,7 +1258,7 @@
         '<div class="psub">' +
           '<span class="pcare' + (cardOnly_(p.name, care) ? ' cardonly' : '') + '"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>' +
           '<span class="pbadges">' +
-            pBadge_('바우처', p.voucher, true) + pBadge_('계약서', p.contract) + pBadge_('예약금', p.deposit) +
+            pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
         '</div>' +
