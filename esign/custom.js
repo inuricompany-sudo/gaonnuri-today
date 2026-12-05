@@ -196,7 +196,7 @@ var CustomDoc = (function () {
       var h = Number(n.getAttribute('data-h') || 0) || 72;
       n.style.width = w + 'px'; n.style.height = h + 'px';
       var data = S.signs[f.id] || '';
-      n.innerHTML = '<img alt="서명"' + (data ? ' src="' + data + '"' : ' style="display:none"') + '>' +
+      n.innerHTML = '<img alt="서명"' + (data ? ' src="' + data + '"' : '') + '>' +
         '<span class="sg-lb">' + esc_(n.getAttribute('data-label') || f.label || '서명') + '</span>';
       n.classList.toggle('on', !!data);
       n.setAttribute('role', 'button');

@@ -1173,7 +1173,7 @@ function showDone(results) {
     '<div class="kv"><span class="k">성명</span><span class="v">' + esc(CT.name) + '</span></div>' +
     '<div class="kv"><span class="k">' + periodLabel() + '</span><span class="v">' + esc(CT.start) + ' ~ ' + esc(CT.end) + '</span></div></div>' +
     '<div class="card"><h2>안내</h2><p class="muted small" style="margin:0">' +
-    '서명하신 ' + (isClose() ? '종료안내문은' : (isSanmo() ? '산모계약서는' : '계약서는')) + ' ' + brandOf() + '에 자동 보관되었습니다. 따로 보내실 서류는 없습니다.<br>' +
+    '서명하신 ' + (isCustom() ? (docTitle() + ' 문서는') : (isClose() ? '종료안내문은' : (isSanmo() ? '산모계약서는' : '계약서는'))) + ' ' + brandOf() + '에 자동 보관되었습니다. 따로 보내실 서류는 없습니다.<br>' +
     '문의: ' + brandOf() + ' 담당자</p></div></div></div>'));
 }
 

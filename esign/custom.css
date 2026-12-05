@@ -64,7 +64,8 @@
 .fm-sign .sg-lb{
   position:absolute; left:0; right:0; bottom:4px; font-size:10.5px; color:#98a0a8; letter-spacing:.04em;
 }
-.fm-sign img{ position:absolute; left:6%; top:6%; width:88%; height:78%; object-fit:contain; }
+.fm-sign img{ position:absolute; left:6%; top:6%; width:88%; height:78%; object-fit:contain; display:none; }
+.fm-sign.on img{ display:block; }
 .fm-sign.on{ border-style:solid; border-color:#0f5fa8; background:#f7fbff; }
 .fm-sign.on .sg-lb{ display:none; }
 
