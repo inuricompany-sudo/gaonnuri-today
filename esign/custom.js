@@ -207,14 +207,17 @@ var CustomDoc = (function () {
     });
     window.fieldEls = fe;
     box.classList.toggle('ro', ro);
-    layout();
+    layout(box);
   }
 
-  /* 화면 폭에 맞춰 A4 페이지를 축소 (모바일·PC) */
-  function layout() {
-    var box = document.querySelector('#pages.cw-pages');
-    var wrapEl = document.getElementById('docwrap');
+  /* 화면 폭에 맞춰 A4 페이지를 축소 (모바일·PC·미리보기 창) */
+  function layout(root) {
+    var scope = root || document;
+    var box = (scope.querySelector && scope.querySelector('.cw-pages')) ||
+      (scope === document ? document.querySelector('#pages.cw-pages') : scope);
     if (!box) return;
+    var wrapEl = (scope.querySelector && scope.querySelector('#docwrap')) ||
+      (scope === document ? document.getElementById('docwrap') : scope);
     var avail = Math.min((wrapEl ? wrapEl.clientWidth : window.innerWidth) - 20, 794);
     var zb = document.querySelector('.zoom button.on');
     var zoom = zb ? (parseFloat(zb.getAttribute('data-z')) || 1) : 1;
@@ -228,7 +231,7 @@ var CustomDoc = (function () {
       fr.style.height = Math.round(A4H * k) + 'px';
       fr.style.overflow = 'hidden';
     });
-    box.style.width = Math.round(A4W * k) + 'px';
+    if (box.classList && box.classList.contains('cw-pages')) box.style.width = Math.round(A4W * k) + 'px';
   }
 
   /* ── 수신자 작성 화면 ─────────────────────────────────── */
