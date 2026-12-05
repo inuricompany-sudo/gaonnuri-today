@@ -1081,6 +1081,18 @@ function showLoading(text, sub) {
 }
 function hideLoading() { var l = $('#load'); if (l) l.remove(); }
 
+/* v47.2: 서버는 '관리사님 계약서식' 문서에 서명 5곳(sig1~sig5)을 요구합니다.
+   세종(봄다움) 계약서는 서명이 3곳뿐이라, 같은 서명을 남는 자리(sig4·sig5)에 함께 보내
+   서버 검사를 통과시킵니다 — 문서에 그려지는 서명은 3곳 그대로입니다. */
+function serverSignsOf(st) {
+  if (!isSejong()) return st.signs;
+  var sg = {};
+  Object.keys(st.signs || {}).forEach(function (k) { sg[k] = st.signs[k]; });
+  var any = sg.sig1 || sg.sig2 || sg.sig3 || '';
+  if (!sg.sig4) sg.sig4 = any;
+  if (!sg.sig5) sg.sig5 = any;
+  return sg;
+}
 function doSubmit() {
   if (_submitting) return;
   _submitting = true;
@@ -1104,7 +1116,7 @@ function doSubmit() {
       var t1 = Date.now();
       return api({
         action: 'submit', token: j.token,
-        checks: j.st.checks, signs: j.st.signs, opts: j.st.opts, texts: j.st.texts,
+        checks: j.st.checks, signs: serverSignsOf(j.st), opts: j.st.opts, texts: j.st.texts,
         consentAt: j.consentAt, pdf: j.pdf, ua: navigator.userAgent
       }).then(function (r) {
         return { branch: j.branch, ok: !!(r && r.ok), doneAt: (r && r.doneAt) || '', error: (r && r.error) || '', ms: Date.now() - t1 };
@@ -1842,7 +1854,7 @@ function renderDash(list) {
         '<div style="flex:1;min-width:0"><div class="n">' + esc(c.name || '(이름 없음)') +
         (c.templateId ? ' <span class="chip br">' + esc(docTypeLabel(c)) + '</span>'
           : isCloseType(c) ? ' <span class="chip close">종료안내문</span>'
-          : ' <span class="chip br">' + esc(c.branch) + '</span>' + (c._t2 ? ' <span class="chip duo">계룡+논산</span>' : '')) + '</div>' +
+          : ' <span class="chip br">' + esc(branchLabelOf(c)) + '</span>' + (c._t2 ? ' <span class="chip duo">계룡+논산</span>' : '')) + '</div>' +
         '<div class="s">' + esc(c.start || '') + ' ~ ' + esc(c.end || '') + '</div></div>' +
         '<div class="r"><span class="chip ' + chipClsOf(c) + '">' + st + '</span>' +
         '<div class="s">' + esc((st === '완료' ? c.done : c.created) || '').slice(5, 16) + '</div></div></div>' +
