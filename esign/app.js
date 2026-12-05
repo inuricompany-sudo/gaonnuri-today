@@ -40,7 +40,8 @@ function isCustom() { return FORM === 'custom'; }   // v46: 워드형(커스텀)
 /* v47: 세종(봄다움) 문서인지 — 세종 관리사 계약서식이거나, 산모계약서에서 업체를 세종으로 고른 경우 */
 function isSejongDoc(c) {
   c = c || CT || {};
-  return formOfType(c.type || '') === 'sejong' || String(c.branch || '') === '세종';
+  var pf = c.prefill || {};
+  return formOfType(c.type || '') === 'sejong' || String(c.branch || '') === '세종' || pf.jisa === '세종';
 }
 function brandOf(c) { return isSejongDoc(c) ? '봄다움산후도우미' : '가온누리산후도우미'; }
 function docPdf() {
@@ -55,6 +56,12 @@ function formOfType(t) {
   if (/산모/.test(s)) return 'sanmo';
   if (/세종/.test(s)) return 'sejong';
   return 'contract';
+}
+/* 문서 1건의 양식 종류 — 저장된 자료의 type 이 정리되어도 prefill.jisa 로 세종을 구분합니다 */
+function formOfDoc(c) {
+  var f = formOfType((c && c.type) || '');
+  if (f === 'contract' && ((c && c.prefill) || {}).jisa === '세종') return 'sejong';
+  return f;
 }
 function isSanmoType(c) { return !(c && c.templateId) && formOfType((c && c.type) || '') === 'sanmo'; }
 var PW = 595, PH = 841;          // A4 (pt)
@@ -343,7 +350,7 @@ var app = null, CT = null, CO = null;
 var DUO = null, SIG_ONE = '', STEP = 1, STEPN = 1, _stepA = null;
 function fieldsOfDoc(ct) {
   if (ct && ct.template) return CustomDoc.fields(ct.template);
-  var form = formOfType((ct && ct.type) || '');
+  var form = formOfDoc(ct);
   var fl = formFieldsOf(form);
   var pages = formPagesOf(form, ct.branch);
   return fl.filter(function (f) { return pages.indexOf(f.p) >= 0; });
@@ -362,7 +369,7 @@ function resetDocCache() {           // 문서 종류가 바뀌면 원본 PDF·�
 }
 function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에 물림
   CT = d.ct; CO = d.co || {};
-  FORM = CT.template ? 'custom' : formOfType(CT.type || '');
+  FORM = CT.template ? 'custom' : formOfDoc(CT);
   var seenKey = FORM + '|' + String(CT.branch || '');   // v47: 같은 양식이라도 업체(지사)가 바뀌면 원본 PDF 캐시를 버립니다
   if (FORM_SEEN !== seenKey) resetDocCache();
   FORM_SEEN = seenKey;
@@ -1471,7 +1478,11 @@ function certLink(c) {                    // 두 지사 동시 발송이면 링�
   if (c && c._t2) return duoLinkOf(c.token, c._t2);
   return recipientBase() + '?t=' + encodeURIComponent((c && c.token) || '');
 }
-function branchLabelOf(c) { return c && c._t2 ? '계룡·논산' : ((c && c.branch) || '계룡'); }
+function branchLabelOf(c) {
+  if (c && c._t2) return '계룡·논산';
+  if (c && ((c.prefill || {}).jisa === '세종')) return '세종';   // v47: 세종(봄다움) 문서
+  return (c && c.branch) || '계룡';
+}
 
 /* ---------------- 문자로 보내기 (v29) ----------------
    · sms:{번호}?body={인코딩} 표준 형식 — 안드로이드·아이폰 기본 문자 앱이 바로 뜹니다.
@@ -2125,6 +2136,7 @@ function renderCreate() {
         end: cv('s_end'),
         memo: cv('s_memo'),
         prefill: {
+          jisa: sBranch === '세종' ? '세종' : '',   // v47: 세종(봄다움) 표시 — 계약목록에 함께 저장됩니다
           birth: cv('s_birth'),
           days: cv('s_days').replace(/[^0-9]/g, ''),
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
@@ -2134,7 +2146,7 @@ function renderCreate() {
       if (!p.name) { toast('이용자(산모) 성명을 입력해 주세요'); return; }
       if (p.birth && !/^\d{4}-\d{2}-\d{2}$/.test(p.birth)) { toast('생년월일을 YYYY-MM-DD로 입력해 주세요'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start) || !/^\d{4}-\d{2}-\d{2}$/.test(p.end)) { toast('계약기간을 YYYY-MM-DD로 입력해 주세요'); return; }
-      item = { token: '', type: type, branch: p.branch, name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
+      item = { token: '', type: type, branch: p.branch, prefill: p.prefill, name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
     } else if (close) {
       var st = cv('x_start'), en = cv('x_end'), ap = cv('x_apply') || st;
       var jm = function (ds) {
@@ -2174,12 +2186,13 @@ function renderCreate() {
         address: cv('c_addr'),
         start: cv('c_start'),
         end: cv('c_end'),
-        memo: cv('c_memo')
+        memo: cv('c_memo'),
+        prefill: /세종/.test(type) ? { jisa: '세종' } : {}
       };
       if (!p.name) { toast('성명을 입력해 주세요'); return; }
       if (!/^\d{6}-?\d{7}$/.test(p.jumin)) { toast('주민등록번호 형식을 확인해 주세요'); return; }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start) || !/^\d{4}-\d{2}-\d{2}$/.test(p.end)) { toast('계약기간을 YYYY-MM-DD로 입력해 주세요'); return; }
-      item = { token: '', type: type, branch: p.branch, name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
+      item = { token: '', type: type, branch: p.branch, prefill: p.prefill, name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
     }
     var mailChk = cv('c_mail');
     if (mailChk && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mailChk)) { toast('회신받을 이메일 주소를 확인해 주세요'); return; }
