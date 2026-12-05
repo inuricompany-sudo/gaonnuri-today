@@ -167,23 +167,19 @@ var EsignOcr = (function () {
     rd.readAsArrayBuffer(file);
   }
 
-  /* PDF 한 쪽: 글자층이 있으면 바로 뽑고, 없으면 그림으로 그려 OCR 대기 */
+  /* PDF 한 쪽: 글자층을 먼저 뽑아 둔 다음(대체용), 그림으로 그려 OCR 대기 */
   function preparePdfPage(it) {
     return it.pdf.getPage(it.pageNo).then(function (page) {
       it.page = page;
-      return page.getTextContent({ normalizeWhitespace: true });
-    }).then(function (tc) {
-      var raw = (tc.items || []).map(function (i) { return i.str || ''; }).join('');
-      if (raw.replace(/\s+/g, '').length >= 60) {
-        it.html = pdfTextToHtml(tc, it.page);
-        it.src = 'pdf';
-        it.status = it.html ? 'done' : 'pending';
-        if (!it.html) return renderPdfImage(it);
-        return;
-      }
-      return renderPdfImage(it);
+      return page.getTextContent({ normalizeWhitespace: true }).then(function (tc) {
+        var t = pdfTextToHtml(tc, page);
+        if (t) it.pdfHtml = t;          // OCR 이 실패하면 이 글자를 대신 씁니다
+      }, function () { });
+    }).then(function () {
+      return renderPdfImage(it);        // 제목·표 구조를 살리려고 그림으로도 읽습니다
     }).catch(function () {
-      return renderPdfImage(it);
+      if (it.pdfHtml) { it.html = it.pdfHtml; it.src = 'pdf'; it.status = 'done'; return; }
+      it.status = 'fail'; it.err = 'PDF 쪽을 읽지 못했어요';
     });
   }
 
@@ -324,7 +320,8 @@ var EsignOcr = (function () {
         ocrItem(it).then(function () {
           it.status = 'done';
         }).catch(function (e) {
-          it.status = 'fail'; it.err = errText_(e);
+          if (it.pdfHtml) { it.html = it.pdfHtml; it.src = 'pdf'; it.status = 'done'; }   // 글자층으로 대신
+          else { it.status = 'fail'; it.err = errText_(e); }
         }).then(function () {
           renderRow(it); updateStatus();
           var more = S.items.some(function (i) { return i.status === 'pending'; });
@@ -347,19 +344,16 @@ var EsignOcr = (function () {
       });
   }
   function retry(it) {
-    if (it.kind === 'pdf' && it.page && !it.data) {
-      /* 글자층에서 뽑았던 쪽 — AI로 다시 읽기: 이 쪽만 그림으로 그려 OCR */
-      it.html = ''; it.status = 'wait'; render();
-      renderPdfImage(it).then(function () { if (it.status === 'pending') run(); render(); updateStatus(); });
-      return;
-    }
-    if (it.kind === 'pdf' && it.page && it.src === 'pdf') {
-      it.html = ''; it.status = 'wait'; render();
+    it.err = ''; it.src = '';
+    it.retries = (it.retries || 0) + 1;
+    it.quality = it.retries >= 2;        // 두 번째부터는 정확도 우선 모델
+    if (!it.data && it.page) {
+      it.status = 'wait'; render();
       renderPdfImage(it).then(function () { if (it.status === 'pending') run(); render(); updateStatus(); });
       return;
     }
     if (!it.data) return;
-    it.quality = true; it.status = 'pending'; it.err = ''; render(); run();
+    it.status = 'pending'; render(); run();
   }
 
   /* ── 화면 ─────────────────────────────────────────────── */
