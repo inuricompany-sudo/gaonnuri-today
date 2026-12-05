@@ -52,3 +52,7 @@
 .edrow .r1 b{ font-size:14.5px; }
 .edrow .r2{ margin-top:2px; line-height:1.45; }
 .edrow .racts{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+
+/* 상단 저장 상태 — 좁은 화면에서 글자가 한 자씩 쪼개지지 않게 */
+.edtop #edDirty{ flex:0 0 auto; white-space:nowrap; }
+.edtop .btn{ flex:0 0 auto; }
