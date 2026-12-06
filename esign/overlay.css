@@ -126,7 +126,7 @@
 .ov-sheet .ov-bgimg{ position:absolute; left:0; top:0; width:794px; height:1123px; display:block; }
 .ov-sheet .ov-ro{ position:absolute; box-sizing:border-box; }
 .ov-sheet .ov-ro.auto{ font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif;
-  color:#111; white-space:nowrap; overflow:hidden; }
+  color:#111; white-space:nowrap; overflow:hidden; pointer-events:none; }
 .ov-sheet .ov-ro.text input,.ov-sheet .ov-ro.text textarea{
   width:100%; height:100%; box-sizing:border-box; border:1px solid rgba(15,95,168,.45); border-radius:2px;
   background:rgba(15,95,168,.045); padding:0 2px; font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif;

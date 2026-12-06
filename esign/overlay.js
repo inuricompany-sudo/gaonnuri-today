@@ -1183,7 +1183,7 @@ var OverlayDoc = (function () {
     if (!list.length) return;
     var added = 0;
     list.forEach(function (a) {
-      var t = /check|체크/.test(a.t) ? 'check' : /sign|서명|인/.test(a.t + a.label) ? 'sign' : /auto|자동/.test(a.t) ? 'auto' : 'text';
+      var t = (a.t === 'sign' || a.t === 'check' || a.t === 'auto') ? a.t : (/서명|날인|사인/.test(a.label) ? 'sign' : (/동의|체크/.test(a.label) ? 'check' : 'text'));
       var label = a.label || (t === 'sign' ? '서명' : t === 'text' ? '내용' : '');
       var f = {
         id: uid_(), t: t, p: p, x: a.x, y: a.y, w: Math.max(t === 'check' ? 8 : 30, a.w), h: Math.max(t === 'check' ? 8 : 12, a.h),
@@ -1201,7 +1201,7 @@ var OverlayDoc = (function () {
   }
   function guessVar(label) {
     var s = String(label || '');
-    if (/성명|이름/.test(s)) return '이름';
+    if (/성명|이름|신청인|이용자|산모/.test(s)) return '이름';
     if (/연락처|전화|휴대/.test(s)) return '연락처';
     if (/주소/.test(s)) return '주소';
     if (/생년|생일/.test(s)) return '생년월일';
@@ -1369,7 +1369,9 @@ var OverlayDoc = (function () {
 
   function renderFields(sheet, doc, ct, p, S, ro, frame) {
     var layer = sheet.querySelector('.ov-ro-layer');
-    (doc.fields || []).filter(function (f) { return f.p === p; }).forEach(function (f) {
+    var list = (doc.fields || []).filter(function (f) { return f.p === p; });
+    list = list.slice(0).sort(function (a, b) { return (a.t === 'auto' ? 0 : 1) - (b.t === 'auto' ? 0 : 1); });
+    list.forEach(function (f) {
       var node;
       if (f.t === 'auto') {
         var v = window.CustomDoc ? CustomDoc.autoValue(f.var, ct) : '';
