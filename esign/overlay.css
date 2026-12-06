@@ -33,7 +33,8 @@
 .ov-page{ position:relative; width:794px; height:1123px; background:#fff; transform-origin:top left;
   box-shadow:0 1px 10px rgba(16,24,32,.18); overflow:hidden; }
 .ov-bg{ position:absolute; left:0; top:0; width:794px; height:1123px; display:block; user-select:none; -webkit-user-drag:none; }
-.ov-fields{ position:absolute; inset:0; }
+.ov-fields{ position:absolute; inset:0; pointer-events:none; }
+.ovf{ pointer-events:auto; }
 .ov-pglabel{ position:absolute; right:8px; top:8px; z-index:6; background:rgba(255,255,255,.9);
   border:1px solid #dde3e8; border-radius:6px; padding:2px 7px; font-size:11px; color:#5b646c; }
 .ov-loading{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
