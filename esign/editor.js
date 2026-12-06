@@ -24,13 +24,22 @@ var EsignEditor = (function () {
     var b = body();
     b.innerHTML = '<div class="wrap"><div class="card">' +
       '<div class="edhead"><h2 style="margin:0">📝 양식 만들기 / 편집</h2>' +
+      '<button class="btn gray" id="edNewOv">+ 서식 위에 만들기</button>' +
       '<button class="btn" id="edNew">+ 새 양식</button></div>' +
-      '<div class="muted small" style="margin:6px 0 14px">워드처럼 문서를 쓰고, 자동입력·체크박스·글쓰기·서명란을 넣어 두면 그 양식으로 바로 서명 링크를 만들 수 있습니다.</div>' +
+      '<div class="muted small" style="margin:6px 0 14px">워드처럼 문서를 쓰고, 자동입력·체크박스·글쓰기·서명란을 넣어 두면 그 양식으로 바로 서명 링크를 만들 수 있습니다. 이미 만든 서식(PDF·사진)이 있으면 <b>서식 위에 만들기</b>로 올려 칸 위에 바로 얹을 수 있습니다.</div>' +
       '<div id="edList"><div class="muted small">불러오는 중…</div></div>' +
       '<div style="margin-top:14px"><button class="btn ghost" id="edToList">문서 목록으로</button></div>' +
+      '<input type="file" accept="application/pdf,image/*,.pdf" id="edOvFile" style="display:none">' +
       '</div></div>';
     b.querySelector('#edToList').addEventListener('click', function () { if (typeof refreshList === 'function') refreshList(); });
     b.querySelector('#edNew').addEventListener('click', function () { startNew(); });
+    b.querySelector('#edNewOv').addEventListener('click', function () { b.querySelector('#edOvFile').click(); });
+    b.querySelector('#edOvFile').addEventListener('change', function (e) {
+      var f = Array.prototype.slice.call(e.target.files || [])[0];
+      e.target.value = '';
+      if (!f) return;
+      if (window.OverlayDoc) OverlayDoc.openNew(f);
+    });
     CustomDoc.listTemplates().then(function (r) {
       var box = document.getElementById('edList');
       if (!box) return;
@@ -40,6 +49,7 @@ var EsignEditor = (function () {
       list.forEach(function (t) {
         h += '<div class="edrow" data-id="' + esc_(t.id) + '" data-name="' + esc_(t.name) + '">' +
           '<div class="r1"><b>' + esc_(t.name) + '</b>' +
+          (t.mode === 'overlay' ? ' <span class="chip">서식</span>' : '') +
           (t.status && t.status !== '사용' ? ' <span class="chip wait">' + esc_(t.status) + '</span>' : '') +
           '<span class="muted small">' + esc_(t.updated || '') + '</span></div>' +
           '<div class="muted small r2">' + esc_(t.desc || '') + (t.vars && t.vars.length ? ' · 자동입력 ' + esc_(t.vars.join(', ')) : '') + '</div>' +
@@ -72,6 +82,11 @@ var EsignEditor = (function () {
       if (!r || !r.ok || !r.item) { toast_('양식을 불러오지 못했습니다'); return; }
       var it = r.item;
       var pages = (it.doc && it.doc.pages) || [];
+      if (it.doc && it.doc.mode === 'overlay' && window.OverlayDoc) {
+        if (mode === 'copy') { toast_('서식 양식은 [복제] 대신 편집에서 서식을 다시 올려 주세요'); return; }
+        OverlayDoc.openItem(it);
+        return;
+      }
       if (mode === 'copy') {
         startEditor({ id: '', name: (it.name || '양식') + ' 사본', desc: it.desc || '', pages: pages.slice(0) });
         toast_('복제했습니다. 이름을 바꾸고 저장해 주세요');
@@ -112,6 +127,7 @@ var EsignEditor = (function () {
       '<div class="edtools">' +
       '<div class="grp ocrgrp">' +
       '<button class="tb add" id="edOcr" title="사진·PDF를 글자로">📷 문서 가져오기</button>' +
+      '<button class="tb" id="edOverlay" title="이미 만든 서식(PDF·사진) 위에 칸을 얹기">🖼 서식 위에 올리기</button>' +
       '</div>' +
       '<div class="grp">' +
       '<select id="edSize" title="글꼴 크기"><option value="">크기</option><option value="11">11</option><option value="13">13</option><option value="15" selected>15</option><option value="18">18</option><option value="21">21</option><option value="26">26</option><option value="32">32</option></select>' +
@@ -149,6 +165,7 @@ var EsignEditor = (function () {
       '<div class="edcanvas"><div class="edpages" id="edPages"></div></div>' +
       '<div class="edinspect hidden" id="edInspect"></div>' +
       '<input type="file" accept="image/*" id="edFile" style="display:none">' +
+      '<input type="file" accept="application/pdf,image/*,.pdf" id="edOvFile2" style="display:none">' +
       '</div>';
     document.getElementById('edName').value = ST.name || '';
     renderPages();
@@ -271,6 +288,18 @@ var EsignEditor = (function () {
       this.value = '';
     });
     b.querySelector('#edOcr').addEventListener('click', function () { if (window.EsignOcr) EsignOcr.open(); });
+    b.querySelector('#edOverlay').addEventListener('click', function () {
+      if (!(ST.dirty && !confirm('저장하지 않은 변경이 있습니다. 서식 위에 만들기로 바꿀까요?'))) {
+        document.getElementById('edOvFile2').click();
+      }
+    });
+    var ovf = document.getElementById('edOvFile2');
+    if (ovf) ovf.addEventListener('change', function (e) {
+      var f = Array.prototype.slice.call(e.target.files || [])[0];
+      e.target.value = '';
+      if (!f) return;
+      if (window.OverlayDoc) OverlayDoc.openNew(f, { name: ST.name || '' });
+    });
     b.querySelector('#edHr').addEventListener('click', function () { insertHTML('<hr>'); });
     b.querySelector('#edTable').addEventListener('click', insertTable);
     b.querySelector('#edImg').addEventListener('click', function () { document.getElementById('edFile').click(); });

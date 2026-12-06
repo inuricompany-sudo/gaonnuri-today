@@ -22,8 +22,11 @@ var CustomDoc = (function () {
   function today() { var d = new Date(); return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()); }
 
   function has(ct) {
-    return !!(ct && ct.template && ct.template.pages && ct.template.pages.length);
+    return !!(ct && ct.template && (
+      (window.OverlayDoc && OverlayDoc.isOverlay(ct.template)) ||
+      (ct.template.pages && ct.template.pages.length)));
   }
+  function isOv(doc) { return !!(window.OverlayDoc && OverlayDoc.isOverlay(doc)); }
   /* 저장 전 안전 정리 — 스크립트·이벤트 속성 제거 (관리자만 저장하지만 방어) */
   function sanitize(html) {
     var d = document.createElement('div');
@@ -48,6 +51,7 @@ var CustomDoc = (function () {
 
   /* 양식 안에서 쓰인 자동입력 변수 목록 */
   function varsOf(doc) {
+    if (isOv(doc)) return OverlayDoc.autoVars(doc);
     var out = [];
     ((doc && doc.pages) || []).forEach(function (h) {
       var d = document.createElement('div');
@@ -67,6 +71,7 @@ var CustomDoc = (function () {
 
   /* 문서에서 필드 정의 추출 — app.js 의 FIELDS 자리에 그대로 넣습니다 */
   function fields(doc) {
+    if (isOv(doc)) return OverlayDoc.fields(doc);
     if (doc && doc._fields) return doc._fields;
     var out = [], i = 0;
     ((doc && doc.pages) || []).forEach(function (h, pi) {
@@ -212,6 +217,7 @@ var CustomDoc = (function () {
 
   /* 화면 폭에 맞춰 A4 페이지를 축소 (모바일·PC·미리보기 창) */
   function layout(root) {
+    if (window.CT && isOv(window.CT.template)) { OverlayDoc.layout(root); return; }
     var scope = root || document;
     var box = (scope.querySelector && scope.querySelector('.cw-pages')) ||
       (scope === document ? document.querySelector('#pages.cw-pages') : scope);
@@ -238,6 +244,7 @@ var CustomDoc = (function () {
   function buildRecipient(opt) {
     opt = opt || {};
     var A = window.app, ct = window.CT, doc = ct && ct.template;
+    if (isOv(doc)) return OverlayDoc.buildRecipient(opt);   // 서식(PDF·이미지) 위 오버레이 문서
     var DUO = window.DUO;
     var PREVIEW = !!window.PREVIEW;
     A.innerHTML = '';
@@ -297,6 +304,7 @@ var CustomDoc = (function () {
     return c;
   }
   function buildPdf() {
+    if (window.CT && isOv(window.CT.template)) return OverlayDoc.buildPdf();
     var box = document.querySelector('#pages');
     if (!box) return Promise.reject(new Error('no_pages'));
     if (!window.html2canvas || !window.PDFLib) return Promise.reject(new Error('pdf_lib_missing'));
