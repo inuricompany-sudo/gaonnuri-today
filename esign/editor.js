@@ -44,7 +44,7 @@ var EsignEditor = (function () {
       var box = document.getElementById('edList');
       if (!box) return;
       var list = (r && r.ok && r.list) || [];
-      if (!list.length) { box.innerHTML = '<div class="muted">아직 저장한 양식이 없습니다. [+ 새 양식]으로 첫 양식을 만들어 보세요.</div>'; return; }
+      if (!list.length) { box.innerHTML = '<div class="muted">아직 저장한 양식이 없습니다. [+ 새 양식]으로 워드형 양식을, [+ 서식 위에 만들기]로 PDF·사진 서식을 만들어 보세요.</div>'; return; }
       var h = '<div class="edrows">';
       list.forEach(function (t) {
         h += '<div class="edrow" data-id="' + esc_(t.id) + '" data-name="' + esc_(t.name) + '">' +
