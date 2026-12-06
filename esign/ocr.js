@@ -335,7 +335,12 @@ var EsignOcr = (function () {
   }
   function ocrItem(it) {
     if (!it.data) return Promise.reject(new Error('no_data'));
-    return window.api({ action: 'ocr', sid: window.SID, mime: it.mime || 'image/jpeg', data: it.data, quality: !!it.quality })
+    /* v7: 읽은 원본·파일명을 서버에 함께 보내 학습 자료(홍대리 측 자체 OCR 비교)에 남깁니다 */
+    return window.api({
+      action: 'ocr', sid: window.SID, mime: it.mime || 'image/jpeg', data: it.data, quality: !!it.quality,
+      name: it.label || '', kind: it.kind || '',
+      page: it.pageNo || 1, pages: it.pdf ? (it.pdf.numPages || 1) : 1
+    })
       .then(function (r) {
         if (!r || !r.ok) { var e = new Error((r && r.error) || 'fail'); e.code = (r && r.error) || 'fail'; throw e; }
         var html = window.CustomDoc ? CustomDoc.sanitize(r.html || '') : String(r.html || '');
