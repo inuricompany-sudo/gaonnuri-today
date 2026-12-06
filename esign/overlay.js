@@ -563,9 +563,11 @@ var OverlayDoc = (function () {
       var bytes = new Uint8Array(rd.result);
       var mime = file.type || (isPdf ? 'application/pdf' : 'image/png');
       openSource(bytes, mime, file.name).then(function (src) {
+        if (src.pageCount > 30) { toast_('서식은 30쪽까지 올릴 수 있습니다 (이 파일은 ' + src.pageCount + '쪽)'); return; }
         var pages = [];
         for (var i = 0; i < src.pageCount; i++) pages.push({ w: A4W, h: A4H });
         initState({
+          id: opts.id || '',
           name: opts.name || (file.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 40),
           desc: opts.desc || '', fields: [], pages: pages,
           bg: { fileId: '', name: file.name, mime: mime, kind: src.kind, pages: src.pageCount },
@@ -685,7 +687,7 @@ var OverlayDoc = (function () {
       e.target.value = '';
       if (!f) return;
       if (ST.fields.length && !confirm('서식을 바꾸면 지금 배치한 필드 ' + ST.fields.length + '개가 모두 지워집니다. 계속할까요?')) return;
-      openNew(f, { name: ST.name });
+      openNew(f, { name: ST.name, id: ST.id, desc: ST.desc });
     });
     window.addEventListener('resize', function () { layoutEditor(); });
 
