@@ -19,6 +19,8 @@
           동의 4항목 + 서명 3곳). 카톡 배너를 열기 전 링크 없는 안내문을 자동 복사.
    · v43(2026-12-03): 일반 로그인에도 작성 권한 허용 — 일반 = 목록·미리보기·회신 확인 + 새 문서 작성.
           발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용(서버도 같은 범위로 검사).
+   · v53(2026-12-06): [계약서 카톡 복사] = 안내문 + 계약서 문구·링크를 한 번에 복사(예찬님 지시),
+          따로 있던 [안내문 복사] 버튼 제거, 복사가 끝나면 자동 '발송' 처리(서버가 관리현황 H열도 반영).
    · v46(2026-12-05): 워드형 양식 편집기(📝 양식 만들기 / 편집) + 커스텀 양식 문서 발송.
           A4 페이지 편집·서식 툴바·표·이미지, 자동입력·체크박스·글쓰기·서명란 필드,
           양식은 시트 '양식목록'에 저장하고 그 양식으로 서명 링크 발급 → 수신자 작성 → A4 PDF 보관.
@@ -1578,54 +1580,50 @@ function sendKakaoBanner(c) {
     return false;
   }
 }
-/* ── v38: 카톡 배너 앞에 붙일 '링크 주소를 뺀 안내문' ──
-   카톡은 배너(카드)만 보내면 본문이 비므로, 배너를 열기 전에 링크 없는 안내문을 자동 복사해
-   카톡방에 먼저 붙여넣고 배너를 보낼 수 있도록 합니다. (지사명은 넣지 않습니다) */
-function guideNoLinkOf(c) {
+/* ── v53(2026-12-06): '계약서 카톡 복사' = 안내문 + 계약서 문구·링크를 한 번에 복사 ──
+   카톡은 배너(카드)만 보내면 본문이 비므로, 배너를 열기 전에 붙여넣을 안내문을 복사합니다.
+   예찬님 지시로 안내문과 계약서 링크를 한 번에 복사하고, 따로 있던 [안내문 복사] 버튼은 없앴습니다.
+   (지사명은 넣지 않습니다) */
+function guideTextFor(c, withLink) {
   var who = (c && c.name) ? c.name + '님' : '안녕하세요';
   var period = (c && c.start && c.end) ? (c.start + ' ~ ' + c.end) : '';
   var tag = '[' + brandOf(c) + ']';
+  var tail = withLink
+    ? '▶ 문서 확인·서명하기\n' + certLink(c) + '\n\n'
+    : '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n';
   if (isCloseType(c)) {
     return tag + '\n' + who + ', 안녕하세요.\n' +
       '서비스 종료안내문을 보내 드립니다.' + (period ? '\n이용기간: ' + period : '') + '\n\n' +
-      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' +
-      '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n' +
+      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
   }
   if (isSanmoType(c)) {
     return tag + '\n' + who + ', 안녕하세요.\n' +
       '산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '') + '\n\n' +
-      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' +
-      '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n' +
+      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
   }
   return tag + '\n' + who + ', 안녕하세요.\n' +
     docTypeLabel(c) + ' 검토와 전자서명을 부탁드립니다.' +
     (period ? '\n계약기간: ' + period : '') + '\n\n' +
-    '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n' +
+    '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
     '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
 }
-function copyGuideNoLink(c, then) {
-  return copyText(guideNoLinkOf(c)).then(function (ok) {
-    toast(ok ? '링크 제외 안내문을 복사했습니다 · 카톡·문자에 붙여넣어 보내세요'
+/* 카톡 복사: 안내문 + 계약서 링크를 한 번에 클립보드로 */
+function copyKakaoText(c, then) {
+  return copyText(guideTextFor(c, true)).then(function (ok) {
+    toast(ok ? '안내문+계약서 링크를 복사했습니다 · 카톡·문자에 붙여넣어 보내세요'
       : '복사에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     if (ok && then) then();
     return ok;
   });
 }
-/* 카톡 보내기: (1) 링크 제외 안내문 클립보드 복사 → (2) 카톡 배너 열기 → (3) 발송으로 표시 */
+/* 카톡 보내기: (1) 안내문+계약서 링크 복사 → (2) 카톡 배너 열기 → (3) 복사가 끝나면 발송으로 표시 */
 function sendKakaoWithGuide(c, onDone) {
   if (!c || !c.token) { toast('보낼 문서를 찾지 못했습니다'); return false; }
-  copyText(guideNoLinkOf(c)).then(function (ok) {
-    if (!ok) toast('안내문 자동 복사에 실패했습니다 — [안내문 복사]를 눌러 주세요');
-  });
-  var sent = sendKakaoBanner(c);
-  if (sent) {
-    toast('링크 제외 안내문을 복사했습니다 · 카톡방에 먼저 붙여넣고 배너를 보내세요');
-    if (onDone) onDone();
-  }
-  return sent;
+  copyKakaoText(c, onDone);        // 복사가 끝나면 onDone → 발송 표시(시트도 자동 반영)
+  return sendKakaoBanner(c);
 }
 function showAdmin() {
   kakaoInit();
@@ -1732,7 +1730,7 @@ function toggleStatus(c) {
   }).catch(function () { toast('네트워크 오류'); });
 }
 /* 문자·카톡 버튼을 눌렀을 때 대기 → 발송 (잘못됐으면 [대기로]로 되돌립니다) */
-function markSent(c, onDone, msg) {
+function markSent(c, onDone, msg, noRender) {
   if (!c || stOf(c) !== '대기') { if (onDone) onDone(); return; }
   var tokens = tokensOf(c);
   Promise.all(tokens.map(function (t) {
@@ -1743,7 +1741,7 @@ function markSent(c, onDone, msg) {
     setStatusLocal(tokens, '발송');
     toast(msg || '발송으로 표시했습니다 · 보내지 않았다면 [대기로]를 누르세요');
     if (onDone) onDone();
-    if (!PREVIEW) renderDash(_lastList);
+    if (!PREVIEW && !noRender) renderDash(_lastList);
   });
 }
 function deleteContract(c, onDone) {
@@ -1868,7 +1866,6 @@ function renderDash(list) {
         (st === '완료' ? '' : '<button class="btn tog' + (st === '발송' ? ' back' : '') + '" data-tog="' + esc(c.token) + '">' + toggleLabel(c) + '</button>') +
         '<a class="btn sms sm" data-sms="' + esc(c.token) + '" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자</a>' +
         '<button class="btn kakao sm" data-share="' + esc(c.token) + '">카톡</button>' +
-        '<button class="btn gray sm" data-copy="' + esc(c.token) + '">안내문 복사</button>' +
         (isAdmin() ? '<button class="btn del sm" data-del="' + esc(c.token) + '">삭제</button>' : '') +
         '</div></div>';
     });
@@ -1885,13 +1882,7 @@ function renderDash(list) {
   wrap.querySelectorAll('[data-share]').forEach(function (b) {
     b.addEventListener('click', function () {
       var c = byToken[b.getAttribute('data-share')];
-      sendKakaoWithGuide(c, function () { markSent(c); });   // 안내문(링크제외) 복사 + 카톡 배너
-    });
-  });
-  wrap.querySelectorAll('[data-copy]').forEach(function (b) {
-    b.addEventListener('click', function (e) {
-      e.stopPropagation();
-      copyGuideNoLink(byToken[b.getAttribute('data-copy')]);
+      sendKakaoWithGuide(c, function () { markSent(c, null, '안내문+계약서 링크 복사 · 발송으로 표시했습니다(아니면 [대기로])'); });
     });
   });
   wrap.querySelectorAll('[data-reply]').forEach(function (b) {
@@ -2257,20 +2248,15 @@ function showCreated(it, warn) {
     '<div class="copybtns wrapbtns">' +
       '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
       '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
-      '<button class="btn" id="c_text" style="background:#334155;color:#fff">안내문 복사 (링크 제외)</button>' +
-      '<button class="btn gray" id="c_textlink">안내문 복사 (링크 포함)</button>' +
       '<button class="btn gray" id="c_copy">링크만 복사</button>' + '</div>' +
-    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>링크를 뺀 안내문이 자동 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요.</div>';
+    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>안내문과 계약서 링크가 함께 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요. 복사가 끝나면 <b>발송</b>으로 표시되고 시트에도 반영됩니다.</div>';
   var smsEl = box.querySelector('#c_sms');
   if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
+    markSent(it, null, '문자 앱을 열었습니다 · 발송으로 표시했어요(아니면 [대기로])', true);
   });
-  var textEl = box.querySelector('#c_text');
-  if (textEl) textEl.addEventListener('click', function () { copyGuideNoLink(it); });
-  var textLinkEl = box.querySelector('#c_textlink');
-  if (textLinkEl) textLinkEl.addEventListener('click', function () { copyGuide(it); });
   var kakaoEl = box.querySelector('#c_kakao');
-  if (kakaoEl) kakaoEl.addEventListener('click', function () { sendKakaoWithGuide(it); });
+  if (kakaoEl) kakaoEl.addEventListener('click', function () { sendKakaoWithGuide(it, function () { markSent(it, null, '', true); }); });
   var copyEl = box.querySelector('#c_copy');
   if (copyEl) copyEl.addEventListener('click', function () {
     var inp = box.querySelector('#c_link');
@@ -2305,22 +2291,6 @@ function copyText(text) {
   }
   return Promise.resolve(fallback());
 }
-function guideTextOf(c) {
-  var link = certLink(c);
-  var title = isCloseType(c) ? (c.type || '서비스 종료안내문') : (c.type || '관리사님 계약서식');
-  return '[전자계약] 서명 요청이 왔습니다.\n\n' +
-    '▶ 문서 제목\n' + title + '\n\n' +
-    '▶ 보낸 사람\n' + brandOf(c) + '\n\n' +
-    '▶ 대상자\n' + (c.name || '') + ' 님 (' + (c.start || '') + ' ~ ' + (c.end || '') + ')\n\n' +
-    '▶ 문서 서명하기\n' + link + '\n\n' +
-    '*본 메시지와 링크는 외부에 공유되지 않도록 주의해 주세요.';
-}
-function copyGuide(c, onDone) {
-  return copyText(guideTextOf(c)).then(function (ok) {
-    toast(ok ? '안내문을 복사했습니다. 카톡·문자에 붙여넣어 보내세요.' : '복사에 실패했습니다. 잠시 후 다시 시도해 주세요.');
-    if (ok && onDone) onDone();
-  });
-}
 function openDetail(token, row) {
   api({ action: 'detail', sid: SID, token: token }).then(function (r) {
     if (!r.ok) { toast('불러오지 못했습니다'); return; }
@@ -2354,7 +2324,7 @@ function openDetail(token, row) {
       '<div class="copybtns wrapbtns">' +
         '<button class="btn kakao" id="d_kakao">카톡 배너 보내기</button>' +
         '<a class="btn sms" id="d_sms" href="' + esc(smsHrefOf(c)) + '"' + smsAttrTitle(c) + '>문자로 보내기</a>' +
-        (stOf(c) === '완료' ? '' : '<button class="btn gray" id="d_text">안내문 복사 (링크 제외)</button>') + '</div>' +
+        '</div>' +
       '<div class="copybtns wrapbtns" style="margin-top:8px">' +
       '<button class="btn gray" id="d_prev">' + (stOf(c) === '완료' ? '문서 미리보기' : '미리보기') + '</button>' +
       (stOf(c) === '완료' ? '<button class="btn" id="d_reply" style="background:#1d6f5a;color:#fff">회신 확인</button>' : '') +
@@ -2380,15 +2350,9 @@ function openDetail(token, row) {
       if (!smsNumber(c)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
       markSent(c, paintChip);
     });
-    var dtext = sheet.querySelector('#d_text');
-    if (dtext) dtext.addEventListener('click', function () {
-      copyGuideNoLink(c, function () {
-        markSent(c, paintChip, '안내문 복사 · 발송으로 표시했어요(아니면 [대기로])');
-      });
-    });
     var dkakao = sheet.querySelector('#d_kakao');
     if (dkakao) dkakao.addEventListener('click', function () {
-      sendKakaoWithGuide(c, function () { markSent(c, paintChip); });
+      sendKakaoWithGuide(c, function () { markSent(c, paintChip, '안내문+계약서 링크 복사 · 발송으로 표시했습니다'); });
     });
     sheet.querySelector('#d_prev').addEventListener('click', function () { sheet.remove(); openReadonly(token, 'preview'); });
     var drep = sheet.querySelector('#d_reply');
