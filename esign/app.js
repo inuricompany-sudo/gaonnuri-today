@@ -732,7 +732,11 @@ function paintArea(f) {
 }
 
 function layoutDoc() {
-  if (isCustom()) { CustomDoc.layout(); return; }   // 워드형 양식은 페이지 축소 배율만 맞춥니다
+  if (isCustom()) {                 // 워드형·서식형 양식은 페이지 축소 배율만 맞춥니다
+    if (window.OverlayDoc && CT && OverlayDoc.isOverlay(CT.template)) OverlayDoc.layout();
+    else CustomDoc.layout();
+    return;
+  }
   var wrap = $('#docwrap'); if (!wrap) return;
   var avail = Math.min(wrap.clientWidth - 20, 660);
   var zb = document.querySelector('.zoom button.on');

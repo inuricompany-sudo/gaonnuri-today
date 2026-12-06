@@ -1,0 +1,158 @@
+/* =============================================================
+   가온누리 전자계약 — PDF·이미지 서식 위 오버레이 편집기 / 수신자 화면
+   · A4 96dpi 기준 페이지: 794 × 1123 px, 좌표는 A4 pt(595.28 × 841.89)로 저장
+   ============================================================= */
+
+/* ── 편집기 ─────────────────────────────────────────────── */
+.ovwrap{ padding-bottom:44px; }
+.ovtop{ position:sticky; top:0; z-index:30; display:flex; gap:8px; align-items:center;
+  background:#fff; border-bottom:1px solid var(--line); padding:8px 10px; }
+.ovtop .ovname{ flex:1; min-width:0; height:38px; border:1px solid var(--line); border-radius:9px;
+  padding:0 10px; font-size:15px; font-weight:700; box-sizing:border-box; }
+.ovtop .btn{ white-space:nowrap; flex:0 0 auto; }
+.ovtop #ovDirty{ flex:0 0 auto; white-space:nowrap; }
+
+.ovtools{ position:sticky; top:55px; z-index:29; background:#f7f9fa; border-bottom:1px solid var(--line);
+  padding:6px 8px; display:flex; flex-wrap:wrap; gap:6px 9px; }
+.ovtools .grp{ display:flex; align-items:center; gap:4px; padding:2px 6px; background:#fff;
+  border:1px solid #e3e8ec; border-radius:9px; }
+.ovtools .grp.flds{ background:#eef7f3; border-color:#cfe7dd; }
+.ovtools .grp.ai{ background:#f4f0fb; border-color:#ded4ef; }
+.ovtools .tb{ height:28px; min-width:28px; padding:0 7px; border:1px solid transparent; border-radius:6px;
+  background:transparent; font-size:12.5px; color:#20262b; cursor:pointer; line-height:1; white-space:nowrap; }
+.ovtools .tb:hover{ background:#eef2f5; border-color:#dde3e8; }
+.ovtools .tb.add{ background:var(--brand); color:#fff; font-weight:700; }
+.ovtools .tb.add:hover{ background:var(--brand-dark); }
+.ovtools .tb.on{ background:#0f5fa8; color:#fff; border-color:#0f5fa8; }
+.ovtools .tb.warn{ color:#8a5a00; }
+.ovtools select{ height:28px; border:1px solid #d8dee3; border-radius:6px; font-size:12.5px; background:#fff; max-width:110px; }
+
+.ovcanvas{ padding:14px 6px 0; background:#e9edf0; min-height:60vh; overflow:auto; }
+.ovpages{ display:flex; flex-direction:column; gap:18px; align-items:center; }
+.ov-pagewrap{ position:relative; }
+.ov-page{ position:relative; width:794px; height:1123px; background:#fff; transform-origin:top left;
+  box-shadow:0 1px 10px rgba(16,24,32,.18); overflow:hidden; }
+.ov-bg{ position:absolute; left:0; top:0; width:794px; height:1123px; display:block; user-select:none; -webkit-user-drag:none; }
+.ov-fields{ position:absolute; inset:0; }
+.ov-pglabel{ position:absolute; right:8px; top:8px; z-index:6; background:rgba(255,255,255,.9);
+  border:1px solid #dde3e8; border-radius:6px; padding:2px 7px; font-size:11px; color:#5b646c; }
+.ov-loading{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.86); color:#4c5359; font-size:13px; z-index:8; }
+
+/* 편집기의 필드 */
+.ovf{ position:absolute; box-sizing:border-box; cursor:move; user-select:none;
+  -webkit-tap-highlight-color:transparent; touch-action:none; }
+.ovf .ovf-box{ position:absolute; inset:0; border:1.5px solid rgba(15,95,168,.75);
+  background:rgba(15,95,168,.07); border-radius:3px; box-sizing:border-box; }
+.ovf .ovf-lb{ position:absolute; left:0; top:100%; margin-top:1px; font-size:9px; line-height:1.1;
+  color:#0f5fa8; background:rgba(255,255,255,.86); padding:0 2px; border-radius:2px; white-space:nowrap;
+  max-width:260px; overflow:hidden; text-overflow:ellipsis; pointer-events:none; }
+.ovf.ovf-auto .ovf-box{ border-color:rgba(29,111,90,.8); background:rgba(29,111,90,.07); }
+.ovf.ovf-auto .ovf-lb{ color:#1d6f5a; }
+.ovf.ovf-chk .ovf-box{ border-color:rgba(176,58,46,.85); background:rgba(176,58,46,.05); border-radius:2px; }
+.ovf.ovf-chk .ovf-lb{ color:#b03a2e; }
+.ovf.ovf-sign .ovf-box{ border-color:rgba(122,74,168,.85); background:rgba(122,74,168,.06);
+  border-style:dashed; }
+.ovf.ovf-sign .ovf-lb{ color:#7a4aa8; }
+.ovf.sel .ovf-box{ outline:2px solid #0f5fa8; outline-offset:1px; }
+.ovf.ovf-chk.sel .ovf-box{ outline-color:#b03a2e; }
+.ovf.ovf-sign.sel .ovf-box{ outline-color:#7a4aa8; }
+.ovf .ovh{ position:absolute; width:9px; height:9px; background:#fff; border:1.6px solid #0f5fa8;
+  border-radius:50%; box-sizing:border-box; z-index:3; }
+.ovf .ovh.nw{ left:-5px; top:-5px; cursor:nwse-resize; }
+.ovf .ovh.ne{ right:-5px; top:-5px; cursor:nesw-resize; }
+.ovf .ovh.sw{ left:-5px; bottom:-5px; cursor:nesw-resize; }
+.ovf .ovh.se{ right:-5px; bottom:-5px; cursor:nwse-resize; }
+.ovf .ovf-hit{ position:absolute; inset:-6px; }
+
+/* 스냅 안내선 · 대상 하이라이트 · AI 추천 표시 */
+.ov-guides{ position:absolute; inset:0; pointer-events:none; z-index:4; }
+.ov-guide{ position:absolute; background:#e0483d; }
+.ov-guide.x{ width:1px; top:0; bottom:0; }
+.ov-guide.y{ height:1px; left:0; right:0; }
+.ov-hitbox{ position:absolute; border:2px solid #18a55b; background:rgba(24,165,91,.10);
+  border-radius:2px; pointer-events:none; z-index:3; animation:ovpulse .7s ease-in-out infinite alternate; }
+@keyframes ovpulse{ from{ box-shadow:0 0 0 0 rgba(24,165,91,.35); } to{ box-shadow:0 0 0 4px rgba(24,165,91,0); } }
+.ov-candbox{ position:absolute; border:1px dashed rgba(15,95,168,.55); background:rgba(15,95,168,.04);
+  pointer-events:none; z-index:2; border-radius:2px; }
+.ov-candbox.cell{ border-color:rgba(24,120,160,.45); }
+.ov-candbox.line{ border:none; background:rgba(24,120,160,.5); height:1.5px; }
+.ov-aibox{ position:absolute; border:1.5px dashed #7a4aa8; background:rgba(122,74,168,.08);
+  pointer-events:none; z-index:3; border-radius:3px; }
+.ov-aibox b{ position:absolute; left:0; top:100%; font-size:9px; font-weight:600; color:#7a4aa8;
+  background:rgba(255,255,255,.9); padding:0 2px; white-space:nowrap; }
+
+/* 속성 패널 */
+.ovinspect{ position:fixed; left:50%; transform:translateX(-50%); bottom:12px; z-index:60; width:min(600px,94vw);
+  background:#fff; border:1px solid var(--line); border-radius:14px; box-shadow:0 8px 30px rgba(16,24,32,.2);
+  padding:12px 14px; max-height:64vh; overflow:auto; }
+.ovinspect.hidden{ display:none; }
+.ovinspect .inshead{ font-weight:800; font-size:14px; margin-bottom:8px; display:flex; align-items:center; gap:8px; }
+.ovinspect .inshead .chip{ font-size:11px; }
+.ovinspect .insrow{ display:flex; align-items:center; gap:8px; margin:6px 0; font-size:13px; }
+.ovinspect .insrow label{ width:76px; color:#4c5359; flex:0 0 auto; }
+.ovinspect .insrow input[type=text],.ovinspect .insrow input:not([type]),.ovinspect .insrow select{
+  flex:1; height:32px; border:1px solid var(--line); border-radius:8px; padding:0 8px; box-sizing:border-box; font-size:13px; }
+.ovinspect .insrow input[type=number]{ width:88px; height:32px; border:1px solid var(--line); border-radius:8px; padding:0 8px; box-sizing:border-box; }
+.ovinspect .insrow input[type=checkbox]{ width:18px; height:18px; }
+.ovinspect .insbtns{ display:flex; gap:8px; justify-content:flex-end; margin-top:10px; flex-wrap:wrap; }
+.ovinspect .insbtns .left{ margin-right:auto; }
+
+/* AI 비교 패널 */
+.ovai{ position:fixed; right:10px; top:110px; z-index:58; width:min(360px,92vw); max-height:70vh; overflow:auto;
+  background:#fff; border:1px solid #ded4ef; border-radius:14px; box-shadow:0 8px 30px rgba(16,24,32,.18); padding:12px 13px; }
+.ovai.hidden{ display:none; }
+.ovai h4{ margin:0 0 6px; font-size:13.5px; display:flex; align-items:center; gap:6px; }
+.ovai .sub{ font-size:11.5px; color:#6b737a; line-height:1.5; }
+.ovai .sec{ margin-top:10px; border-top:1px solid #eef1f4; padding-top:8px; }
+.ovai .row{ display:flex; align-items:center; gap:6px; font-size:12px; padding:3px 0; border-bottom:1px dashed #f0f2f4; }
+.ovai .row b{ font-weight:700; }
+.ovai .row .muted{ margin-left:auto; }
+.ovai .acts{ display:flex; gap:6px; flex-wrap:wrap; margin-top:9px; }
+.ovai .badge{ font-size:10.5px; padding:1px 6px; border-radius:9px; background:#eef2f5; color:#4c5359; }
+.ovai .badge.blue{ background:#e8f1fb; color:#0f5fa8; }
+.ovai .badge.purple{ background:#f4f0fb; color:#7a4aa8; }
+.ovai .badge.green{ background:#e9f6ef; color:#1d6f5a; }
+.ovai .spin{ width:13px; height:13px; border:2px solid #cbd5df; border-top-color:#7a4aa8; border-radius:50%;
+  animation:ovspin .8s linear infinite; display:inline-block; }
+@keyframes ovspin{ to{ transform:rotate(360deg); } }
+
+/* ── 수신자 화면 ────────────────────────────────────────── */
+.ov-doc{ --ovk:1; }
+.ov-frame{ position:relative; margin:0 auto 16px; }
+.ov-sheet{ position:relative; width:794px; height:1123px; background:#fff; overflow:hidden;
+  box-shadow:0 2px 14px rgba(16,24,32,.14); }
+.ov-sheet .ov-bgimg{ position:absolute; left:0; top:0; width:794px; height:1123px; display:block; }
+.ov-sheet .ov-ro{ position:absolute; box-sizing:border-box; }
+.ov-sheet .ov-ro.auto{ font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif;
+  color:#111; white-space:nowrap; overflow:hidden; }
+.ov-sheet .ov-ro.text input,.ov-sheet .ov-ro.text textarea{
+  width:100%; height:100%; box-sizing:border-box; border:1px solid rgba(15,95,168,.45); border-radius:2px;
+  background:rgba(15,95,168,.045); padding:0 2px; font-family:"Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo","NanumGothic",sans-serif;
+  color:#0b3d6b; outline:none; resize:none; line-height:1.25; }
+.ov-sheet .ov-ro.text input:focus,.ov-sheet .ov-ro.text textarea:focus{ border-color:#0f5fa8; background:#fff; }
+.ov-sheet .ov-ro.text input::placeholder,.ov-sheet .ov-ro.text textarea::placeholder{ color:#9fb0bf; }
+.ov-sheet .ov-ro.chk{ cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
+.ov-sheet .ov-ro.chk .bx{ position:absolute; inset:0; border:1.4px solid rgba(15,95,168,.5); border-radius:2px; background:rgba(15,95,168,.04); }
+.ov-sheet .ov-ro.chk svg{ position:relative; width:100%; height:100%; display:none; }
+.ov-sheet .ov-ro.chk.on svg{ display:block; }
+.ov-sheet .ov-ro.chk.on .bx{ border-color:#0f5fa8; background:rgba(15,95,168,.05); }
+.ov-sheet .ov-ro.sign{ cursor:pointer; display:flex; align-items:center; justify-content:center; -webkit-tap-highlight-color:transparent; }
+.ov-sheet .ov-ro.sign .bx{ position:absolute; inset:0; border:1.3px dashed #9aa3ab; border-radius:4px; background:rgba(255,255,255,.55); }
+.ov-sheet .ov-ro.sign .lb{ position:absolute; left:0; right:0; bottom:1px; text-align:center; font-size:9px; color:#98a0a8; }
+.ov-sheet .ov-ro.sign img{ position:relative; max-width:92%; max-height:84%; object-fit:contain; display:none; }
+.ov-sheet .ov-ro.sign.on img{ display:block; }
+.ov-sheet .ov-ro.sign.on .lb{ display:none; }
+.ov-sheet .ov-ro.sign.on .bx{ border-style:solid; border-color:#0f5fa8; }
+.ov-sheet .ov-ro.flash{ animation:fmflash 1.1s ease-in-out 2; }
+.ov-doc.ro .ov-ro.chk,.ov-doc.ro .ov-ro.sign{ cursor:default; }
+.ov-doc.ro .ov-ro.text input,.ov-doc.ro .ov-ro.text textarea{ pointer-events:none; }
+
+/* 수신자 화면에서 페이지 축소 */
+.ov-pages{ display:flex; flex-direction:column; gap:16px; align-items:center; }
+
+@media (max-width:560px){
+  .ovai{ right:6px; left:6px; width:auto; top:auto; bottom:8px; max-height:52vh; }
+  .ovinspect{ bottom:6px; }
+  .ovtools .tb{ font-size:11.5px; padding:0 5px; }
+}
