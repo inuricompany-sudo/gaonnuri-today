@@ -1043,23 +1043,40 @@ var OverlayDoc = (function () {
 
   function aiFieldsOf(p) { return ST.ai[p] || []; }
 
+  function overlapArea(a, b) {
+    var x = Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x));
+    var y = Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
+    return x * y;
+  }
+  function containsPt(r, x, y) { return x >= r.x - 2 && x <= r.x + r.w + 2 && y >= r.y - 2 && y <= r.y + r.h + 2; }
+
   function comparePage(p) {
     var tg = ST.targets[p] || { boxes: [], cells: [], underlines: [], hlines: [], vlines: [] };
     var ai = aiFieldsOf(p);
     var used = {};
     var matched = [], aiOnly = [];
     ai.forEach(function (a) {
-      var best = -1, bd = 1e9;
       var pool = [];
-      (tg.boxes || []).forEach(function (b, i) { pool.push({ kind: 'check', i: i, x: b.cx, y: b.cy }); });
-      (tg.cells || []).forEach(function (c, i) { pool.push({ kind: 'cell', i: i, x: c.cx, y: c.cy }); });
+      (tg.boxes || []).forEach(function (b, i) { pool.push({ kind: 'check', i: i, r: b }); });
+      (tg.cells || []).forEach(function (c, i) { pool.push({ kind: 'cell', i: i, r: c }); });
+      var best = null, bestScore = 1e9;
       pool.forEach(function (o) {
         if (a.t === 'check' && o.kind !== 'check') return;
         if (a.t !== 'check' && o.kind === 'check') return;
-        var d = Math.sqrt((a.cx - o.x) * (a.cx - o.x) + (a.cy - o.y) * (a.cy - o.y));
-        if (d < bd) { bd = d; best = o; }
+        var score = 1e9;
+        if (containsPt(o.r, a.cx, a.cy) || containsPt(a, o.r.cx, o.r.cy)) score = 0;
+        else {
+          var ov = overlapArea(a, o.r);
+          var minA = Math.min(a.w * a.h, o.r.w * o.r.h) || 1;
+          if (ov / minA >= 0.3) score = 1;
+          else {
+            var d = Math.sqrt((a.cx - o.r.cx) * (a.cx - o.r.cx) + (a.cy - o.r.cy) * (a.cy - o.r.cy));
+            if (d <= 26) score = 2;
+          }
+        }
+        if (score < bestScore || (score === bestScore && best && o.r.w * o.r.h < best.r.w * best.r.h)) { bestScore = score; best = o; }
       });
-      if (best >= 0 && bd <= 26) { matched.push({ ai: a, local: best, dist: Math.round(bd) }); used[best.kind + best.i] = 1; }
+      if (best && bestScore <= 2) { matched.push({ ai: a, local: best, dist: bestScore }); used[best.kind + best.i] = 1; }
       else aiOnly.push(a);
     });
     var localOnly = [];
