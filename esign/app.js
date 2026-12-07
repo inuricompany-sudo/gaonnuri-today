@@ -21,6 +21,10 @@
           발송 표시·문자/카톡·안내문 복사·삭제·PDF 다운로드는 관리자 전용(서버도 같은 범위로 검사).
    · v53(2026-12-06): [계약서 카톡 복사] = 안내문 + 계약서 문구·링크를 한 번에 복사(예찬님 지시),
           따로 있던 [안내문 복사] 버튼 제거, 복사가 끝나면 자동 '발송' 처리(서버가 관리현황 H열도 반영).
+   · v54(2026-12-07): 관리사 계약서 '계룡+논산'을 두 통이 아니라 **한 통(7쪽)**으로 발송 — 동의 1쪽·
+          보안각서 2쪽(계룡·논산)·계룡 계약서 2쪽·논산 계약서 2쪽을 한 문서로 묶어 서명 5곳(sig1~sig5)을
+          한 번에 받습니다. 이름/주민번호/연락처/서명칸 좌표를 완료 계약서와 대조해 보정(표 칸 안쪽 여백,
+          (서 명)/(인) 뒤 빈칸에 서명, 인쇄 라벨과 같은 높이).
    · v46(2026-12-05): 워드형 양식 편집기(📝 양식 만들기 / 편집) + 커스텀 양식 문서 발송.
           A4 페이지 편집·서식 툴바·표·이미지, 자동입력·체크박스·글쓰기·서명란 필드,
           양식은 시트 '양식목록'에 저장하고 그 양식으로 서명 링크 발급 → 수신자 작성 → A4 PDF 보관.
@@ -284,7 +288,16 @@ var S = { checks: {}, signs: {}, opts: {}, texts: {}, filledFirst: false };
 var PAGES = [];
 var fieldEls = {}, pageEls = {}, pageW = 360;
 
-function branchPages(branch) { return branch === '논산' ? [1, 3, 6, 7] : [1, 2, 4, 5]; }
+/* v54(2026-12-07): 계룡+논산 = 두 통이 아니라 한 통(7쪽 전체)으로 발송 */
+function isBothBranch(branch) {
+  var b = String(branch || '');
+  return b.indexOf('계룡') >= 0 && b.indexOf('논산') >= 0;
+}
+function branchPages(branch) {
+  if (String(branch || '') === '논산') return [1, 3, 6, 7];
+  if (isBothBranch(branch)) return [1, 2, 3, 4, 5, 6, 7];   // 동의·보안각서 2장·계룡 2장·논산 2장
+  return [1, 2, 4, 5];
+}
 /* v47: 문서 종류별 필드·페이지 (세종 관리사 계약서식은 4쪽 한 벌) */
 function formFieldsOf(form) {
   if (form === 'close') return CLOSE_FIELDS;
@@ -658,7 +671,7 @@ function buildField(f) {
     'width:' + (f.w / PW * 100).toFixed(4) + '%;height:' + (f.h / PH * 100).toFixed(4) + '%;';
   var node;
   if (f.t === 'text') {
-    node = el('<div class="f txt' + (f.padr ? ' ta-r' : '') + '" style="' + styles + '"><span class="val"></span></div>');
+    node = el('<div class="f txt' + (f.padr ? ' ta-r' : '') + (f.ctr ? ' ta-c' : '') + '" style="' + styles + '"><span class="val"></span></div>');
     var v = valOf(f, CT);
     node.querySelector('.val').textContent = v;
     node.title = v;
@@ -1220,8 +1233,10 @@ function textOverlayCanvas(f, v) {
   ctx.fillStyle = '#111';
   ctx.textBaseline = 'middle';
   var right = f.padr != null;
-  ctx.textAlign = right ? 'right' : 'left';
-  ctx.fillText(v, (right ? (f.w - f.padr) : f.w * 0.02) * k, f.h * 0.53 * k, f.w * 0.97 * k);
+  var center = !right && !!f.ctr;
+  ctx.textAlign = right ? 'right' : (center ? 'center' : 'left');
+  var tx = right ? (f.w - f.padr) : (center ? f.w / 2 : f.w * 0.02);
+  ctx.fillText(v, tx * k, f.h * 0.5 * k, f.w * 0.97 * k);   // 화면(.f.txt 세로 가운데)과 같은 기준
   return cv;
 }
 function prepareOut() {                      // 서명 전에 미리 만들어 두는 기본 문서
@@ -1498,6 +1513,7 @@ function certLink(c) {                    // 두 지사 동시 발송이면 링�
 }
 function branchLabelOf(c) {
   if (c && c._t2) return '계룡·논산';
+  if (c && isBothBranch(c.branch)) return '계룡·논산';   // v54: 한 통으로 만든 계룡+논산 계약서
   if (c && ((c.prefill || {}).jisa === '세종')) return '세종';   // v47: 세종(봄다움) 문서
   return (c && c.branch) || '계룡';
 }
@@ -2206,18 +2222,13 @@ function renderCreate() {
     this.disabled = true;
     var btn0 = this;
     var doneBtn = function () { if (btn0) btn0.disabled = false; };
-    if (!close && p.branch === '계룡+논산') {          // 두 지사 동시 발송
-      api(Object.assign({}, p, { branch: '계룡' })).then(function (r1) {
-        if (!r1 || !r1.ok) { doneBtn(); toast('실패: ' + ((r1 && r1.error) || '오류')); return; }
-        return api(Object.assign({}, p, { branch: '논산' })).then(function (r2) {
-          doneBtn();
-          if (!r2 || !r2.ok) {
-            showCreated({ token: r1.token, type: type, branch: '계룡', name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail },
-              '계룡 계약서만 만들어졌습니다. 논산 계약서를 다시 만들어 주세요.');
-            return;
-          }
-          showCreated({ token: r1.token, _t2: r2.token, type: type, branch: '계룡', name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail }, '');
-        });
+    if (!close && p.branch === '계룡+논산') {          // v54: 두 통이 아니라 한 통(7쪽)으로 만듭니다
+      api(p).then(function (r) {
+        doneBtn();
+        if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
+        item.token = r.token;
+        item.branch = '계룡+논산';
+        showCreated(item, '');
       }).catch(function () { doneBtn(); toast('네트워크 오류'); });
       return;
     }
@@ -2241,6 +2252,7 @@ function showCreated(it, warn) {
       : cl ? '종료안내문 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
       : (isSanmoType(it) ? ('산모계약서(7쪽 원본·' + brandOf(it) + ') 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.')
       : (it._t2 ? '계룡·논산 계약서 2건이 만들어졌습니다. <b>링크 1개</b>로 두 문서를 함께 서명받습니다.'
+        : (isBothBranch(it.branch) ? '계룡·논산 계약서 한 통(7쪽: 동의·보안각서·계룡계약서·논산계약서)이 만들어졌습니다. <b>링크 1개</b>로 한 번에 서명받습니다.'
         : ((it.branch === '세종' ? '세종(봄다움) 관리사 계약서 4쪽 링크가 만들어졌습니다. ' : '계약 링크가 만들어졌습니다. ') + '관리사님께 링크를 보내 주세요.')))) +
     (it.mail ? '<br>서명이 끝나면 완성된 PDF를 <b>' + esc(it.mail) + '</b>으로도 발송합니다(드라이브 보관은 그대로).'
       : '<br>회신 이메일을 비워 두어 드라이브 보관 폴더에만 저장합니다.') + '</div>' +
