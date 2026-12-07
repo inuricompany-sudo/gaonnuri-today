@@ -36,6 +36,13 @@
     .mother{text-align:right;font-size:13.5px;color:#202124;white-space:nowrap;overflow:hidden;
       text-overflow:ellipsis;min-width:0}
     .mother.end{color:#D93025;font-weight:700}
+    /* v59 (REQ-042, 2026-12-07): [오늘] 산모 이름 상태색 — 위젯 v2.10·v2.11 과 같은 기준
+         하나라도 아직(대기·미완료·없음·빈칸) = 빨강 / '발송'·'서명대기'만 = 검붉은 / 모두 끝남 = 검정(기본)
+       .mother.end(오늘 종료)보다 뒤에 두어 상태색이 이깁니다. */
+    .mother.s-miss{color:#D32F2F;font-weight:700}
+    .mother.s-sent{color:#7F1D1D;font-weight:700}
+    /* v59: 산모 모달의 계약서·납부 상태 줄 */
+    .mdocs{display:flex;flex-wrap:wrap;gap:5px;margin:5px 0 2px}
     /* v14: 산모 이름을 누르면 카드체크 내역 모달 (크기·정렬은 그대로, 밑줄만 점선) */
     .mother.tap{cursor:pointer;text-decoration:underline;text-decoration-style:dotted;
       text-decoration-thickness:1px;text-decoration-color:#c6ccc5;text-underline-offset:3px;
@@ -914,6 +921,76 @@
     function nameHtml_(mother, name) {
       return '<span' + (cardOnly_(mother, name) ? ' class="cardonly"' : '') + '>' + esc(name) + '</span>';
     }
+    /* ── v59 (REQ-042, 2026-12-07 예찬님 지시) ─────────────────────────────
+       "위젯 뿐 아니라 앱에서도 산모 이름이 빨갛게 보이게 해줘"
+       위젯 `WidgetRows.todayMotherColor()`·`docState()`(v2.10·v2.11)와 같은 기준입니다.
+         · 바우처·계약서·예약금·자부담 4개 + 오늘 종료(endToday) 산모의 종료안내문
+         · 하나라도 아직 → 빨강 miss / 아직은 없고 '발송'·'서명대기'만 → 검붉은 sent / 모두 끝남 → 검정
+         · 바우처는 '없음'·'미등록'·'미신청'·'미정'·빈칸만 미완료
+           (논산·계룡·세종·'OO예정'·일반·대기 = 정상 — 예찬님 지시 2026-12-04, v55 pill 색과 같음)
+         · 일반 산모는 전자계약서를 쓰지 않으므로 계약서 값은 보지 않음 (v58 '계약서 일반'·위젯 v2.10)
+       서버(items[])는 이미 voucher·contract·deposit·selfPay·letter 를 내려줍니다 — 프론트만 고칩니다. */
+    var DOC_OK = 0, DOC_SENT = 1, DOC_MISS = 2;
+    var DOC_KEYS_ = ['voucher', 'contract', 'deposit', 'selfPay'];
+    function docState_(key, value) {
+      var s = String(value == null ? '' : value).trim();
+      if (key === 'voucher') return (!s || /^(없음|미등록|미신청|미정|-)$/.test(s)) ? DOC_MISS : DOC_OK;
+      if (key === 'contract' && s === '일반') return DOC_OK;      // v58 · 위젯 v2.10
+      if (s === '완료' || s === '서명완료') return DOC_OK;
+      if (s && s.indexOf('미발송') < 0 && s.indexOf('미전송') < 0 &&
+          (s.indexOf('발송') >= 0 || s.indexOf('전송') >= 0)) return DOC_SENT;
+      if (s.indexOf('서명대기') >= 0 || s.indexOf('서명 대기') >= 0 || s.indexOf('서명중') >= 0) return DOC_SENT;
+      return DOC_MISS;
+    }
+    /* 이 산모의 상태 — 'miss'(빨강) · 'sent'(검붉음) · 'ok'(검정) */
+    function motherState_(it) {
+      if (!it) return 'ok';
+      var general = isNormalVoucher_(it.voucher);
+      var miss = false, sent = false, i, v, st;
+      for (i = 0; i < DOC_KEYS_.length; i++) {
+        if (general && DOC_KEYS_[i] === 'contract') continue;
+        v = it[DOC_KEYS_[i]];
+        if (v === undefined) continue;            // 옛 캐시에 없는 값은 문제로 보지 않음
+        st = docState_(DOC_KEYS_[i], v);
+        if (st === DOC_MISS) miss = true; else if (st === DOC_SENT) sent = true;
+      }
+      /* 종료안내문 — 위젯 EndStatus.sent() 와 같은 뜻:
+         '서명대기'·'발송'처럼 보내고 답신을 기다리는 것만 검붉은 쪽으로 보고,
+         '완료'는 이미 끝난 것이라 색을 흔들지 않습니다(지난 근무의 완료 기록이 남아 있어도 그대로). */
+      var lt = it.letter;
+      if (lt && typeof lt === 'object') {
+        var ltWait = (lt.state === 'wait') || (docState_('letter', lt.text || '') === DOC_SENT);
+        if (ltWait) sent = true;
+        else if (!lt.done && it.endToday) miss = true;                  // 오늘 종료인데 안내문 미발송 → 빨강
+      }
+      if (miss) return 'miss';
+      if (sent) return 'sent';
+      return 'ok';
+    }
+    function momStateCls_(it) {
+      var s = motherState_(it);
+      return s === 'miss' ? ' s-miss' : (s === 'sent' ? ' s-sent' : '');
+    }
+    /* 산모 모달 — 계약서·예약금·자부담 상태 한 줄 (v59) */
+    function docChip_(label, key, v) {
+      var t = String(v == null ? '' : v).trim();
+      if (!t) t = '없음';
+      var st = docState_(key, t);
+      var k = st === DOC_OK ? 'ok' : (st === DOC_SENT ? 'wait' : 'miss');
+      return '<span class="bg ' + k + '" title="' + esc(label + ' ' + t) + '">' + esc(label + ' ' + t) + '</span>';
+    }
+    function docLineHtml_(it) {
+      if (!it) return '';
+      var general = isNormalVoucher_(it.voucher);
+      var chips = [];
+      if (it.contract !== undefined) {
+        chips.push(general ? docChip_('계약서', 'contract', '일반') : docChip_('전자계약서', 'contract', it.contract));
+      }
+      if (it.deposit !== undefined) chips.push(docChip_('예약금', 'deposit', it.deposit));
+      if (it.selfPay !== undefined) chips.push(docChip_('자부담', 'selfPay', it.selfPay));
+      if (!chips.length) return '';
+      return '<div class="mnote mdocs">' + chips.join('') + '</div>';
+    }
     function rowHtml(it, idx) {
       /* v50: 매칭칸이 '카드' 건이면 서류 부족(빨강·숫자) 경고를 달지 않습니다 — 실근무자가 아니라
          카드 명의자만 적힌 줄이라 관리사 서류 판정 대상이 아닙니다. (예찬님 지시 2026-12-02) */
@@ -923,7 +1000,7 @@
       var fixed = !!it.isNormal;                       // v16: 일반 산모
       var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
       var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
-      var motherClass = 'mother tap' + (it.endToday ? ' end' : '');
+      var motherClass = 'mother tap' + (it.endToday ? ' end' : '') + momStateCls_(it);
       var motherTitle = fixed ? ' title="일반 신청 산모 · 눌러서 자세히"'
         : (it.endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
       return '<div class="row">' +
@@ -956,7 +1033,7 @@
         '</div>';
       }
       var gfixed = !!group[0].isNormal;
-      var motherClass = 'mother tap' + (group[0].endToday ? ' end' : '');
+      var motherClass = 'mother tap' + (group[0].endToday ? ' end' : '') + momStateCls_(group[0]);
       var motherTitle = gfixed ? ' title="일반 신청 산모 · 눌러서 자세히"'
         : (group[0].endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
       return '<div class="row twin">' +
@@ -2589,6 +2666,7 @@
           ? '<div class="mnote">종료 ' + esc(as.end) + ' · 보건소메일 ' + esc(sendText_(as.mail)) +
             ' · 종료안내문 ' + esc(sendText_(as.letter)) + '</div>'
           : '') +
+        docLineHtml_(it) +
         '<div class="mlisthead"><span>날짜별 체크</span><span>' + (days.length ? '최신순' : '') + '</span></div>' +
         rows +
         retroHtml(it, st) +
