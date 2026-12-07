@@ -79,7 +79,8 @@
     /* ── v54 (REQ-040): [오늘] 줄 이름 옆 바우처 배지 — [예정] 탭 pBadge_ 와 같은 색 규칙
        (v55: 계룡·논산·세종·OO예정·일반·대기 모두 초록 / 없음·빈칸만 주황)
        값만 짧게 쓰고 전체 표기는 툴팁에.
-       [종료] 카드는 기존 .bg 모양 그대로 '바우처 논산' 으로 넣습니다(.bg.none = 회색).
+       [종료] 카드의 바우처 배지는 v60(2026-12-07 예찬님 지시 "바우처 논산,계룡은 이 창에서는
+       안보여도 돼")으로 뺐습니다. [오늘]·[예정] 탭의 바우처 배지는 그대로입니다.
        ── v55 (REQ-041): 예찬님 2026-12-04 지시로 색 규칙을 바꿨습니다 — 계룡·논산·세종과
        'OO예정', '일반', '대기' 는 모두 근무 준비가 끝난 상태라 초록(ok). '없음'·빈칸만 주황(wait).
        표기는 끝의 '예정'만 떼고 지역명만 씁니다(세종예정→세종). */
@@ -1305,7 +1306,8 @@
       var t = voucherText_(v);
       return '<span class="vtag ' + vKey_(v) + '" title="바우처 ' + esc(t || '없음') + '">' + esc(t || '-') + '</span>';
     }
-    /* [종료] 카드 — 기존 badgeHtml(보건소메일·종료안내문) 과 같은 모양(.bg)에 값까지 */
+    /* [종료] 카드 바우처 배지 — v60(2026-12-07)부터 [종료] 창에서는 그리지 않습니다.
+       (예찬님: "바우처 논산,계룡은 이 창에서는 안보여도 돼") 되살릴 때를 위해 함수는 둡니다. */
     function vBadge_(v) {
       if (v === undefined || v === null) return '';
       var t = voucherText_(v);
@@ -1760,6 +1762,24 @@
       var wait = !!(st && st.state === 'wait');
       return '<span class="bg ' + (done ? 'ok' : (wait ? 'wait' : 'miss')) + '">' + esc(label) + ' ' + esc(sendText_(st)) + '</span>';
     }
+    /* ── v60 (2026-12-07, 예찬님 지시): 보건소메일 '타지역' 은 완료로 봅니다 ─────────
+       "보건소메일 타지역 으로하고 완료된걸로 처리해"
+       → 관리현황 R열(보건소메일)에 '타지역'이 적힌 산모는 다른 지역 보건소로 간 건이라
+         이쪽 보건소로 보낼 자부담영수증 메일이 없습니다. 그래서 미발송(빨강)이 아니라
+         완료와 같은 초록 배지 '보건소메일 타지역' 으로 그립니다.
+       분류는 화면에서 합니다 — 서버(웹앱.gs sendStatus_)는 '타지역'을 done:false 로 보냅니다.
+       ('타지역'은 빈칸이 아니므로 보건소메일 자동 감지가 덮어쓰지도 않습니다) */
+    var MAIL_LOCAL_RE = /타\s*지역/;
+    function mailDone_(st) {
+      var raw = (st && typeof st === 'object') ? String(st.raw || st.text || '') : String(st == null ? '' : st);
+      return !!(st && st.done) || MAIL_LOCAL_RE.test(raw);
+    }
+    function mailBadgeHtml(st) {
+      var done = mailDone_(st);
+      var wait = !!(st && st.state === 'wait');
+      return '<span class="bg ' + (done ? 'ok' : (wait ? 'wait' : 'miss')) + '">' +
+        esc('보건소메일 ' + sendText_(st)) + '</span>';
+    }
     function closeDocsHtml(data) {
       var cd = data.closeDocs || [];
       if (!cd.length) return '';
@@ -1791,7 +1811,7 @@
             '<span class="cm">' + esc(c.mother) + '</span>' +
             '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
           '</div>' +
-          '<div class="cdbs">' + badgeHtml('보건소메일', c.mail) + badgeHtml('종료안내문', c.letter) + vBadge_(c.voucher) + '</div>' +
+          '<div class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</div>' +
           (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
