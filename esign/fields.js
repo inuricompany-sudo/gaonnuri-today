@@ -142,8 +142,25 @@ var SANMO_FIELDS = [
   {id:'c_sd', t:'text', p:5, x:343.5, y:703.5, w:49.5, h:15, src:'dd'},
   {id:'sig2', t:'sign', p:5, x:357, y:723, w:63.75, h:33, src:'sig1', req:true},
 
-  /* 6쪽 · 계약금액 산출내역 — 이용자 이름만 */
+  /* 6쪽 · 계약금액 산출내역 — 이폼사인 `(서식4)계약금산출원본(26년)` 14칸 그대로
+     · ➀ 표: 합계/정부지원/본인부담 × (합계·표준서비스·부가서비스) + 부가서비스 내용
+     · ➁ 표준 서비스: 총 가격·본인부담금 × (기준·자율)
+     · 값은 계약의 총액·정부지원·본인부담·추가(부가)금에서 자동 계산합니다(calc:)
+       — 이폼사인처럼 부가서비스가 없으면 '해당없음', 있으면 금액을 표준/합계에 나눠 적습니다 */
   {id:'g_user', t:'text', p:6, x:328.5, y:96.75, w:103.5, h:24, src:'name'},
+  {id:'g_tot_sum', t:'text', p:6, x:174, y:211.5, w:69, h:18, src:'calc:tot_sum'},
+  {id:'g_tot_std', t:'text', p:6, x:257.25, y:213, w:69, h:18, src:'calc:tot_std'},
+  {id:'g_tot_add', t:'text', p:6, x:341.25, y:212.25, w:69, h:18, src:'calc:tot_add'},
+  {id:'g_gov_sum', t:'text', p:6, x:174, y:237, w:69, h:18, src:'calc:gov_sum'},
+  {id:'g_gov_std', t:'text', p:6, x:257.25, y:235.5, w:69, h:18, src:'calc:gov_std'},
+  {id:'g_self_sum', t:'text', p:6, x:174, y:260.25, w:69, h:18, src:'calc:self_sum'},
+  {id:'g_self_std', t:'text', p:6, x:257.25, y:259.5, w:69, h:18, src:'calc:self_std'},
+  {id:'g_self_add', t:'text', p:6, x:341.25, y:259.5, w:69, h:18, src:'calc:self_add'},
+  {id:'g_addmemo', t:'text', p:6, x:204, y:291.75, w:254.25, h:30, src:'calc:addmemo'},
+  {id:'g_price_std', t:'text', p:6, x:301.5, y:389.25, w:85.5, h:21, src:'calc:price_std'},
+  {id:'g_price_auto', t:'text', p:6, x:406.5, y:388.5, w:85.5, h:21, src:'calc:price_auto'},
+  {id:'g_selfp_std', t:'text', p:6, x:301.5, y:417.75, w:86.25, h:21, src:'calc:selfp_std'},
+  {id:'g_selfp_auto', t:'text', p:6, x:406.5, y:417.75, w:86.25, h:21, src:'calc:selfp_auto'},
 
   /* 7쪽 · 본인부담 영수증 — 기간·이름·금액·수령일 + 서명 */
   {id:'r_sy', t:'text', p:7, x:126, y:254.25, w:42.75, h:20.25, src:'startY'},
