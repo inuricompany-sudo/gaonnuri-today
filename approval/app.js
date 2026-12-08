@@ -258,14 +258,17 @@ function renderList() {
     if (it.status === '예정') {
       var note = document.createElement('div');
       note.className = 'plan-note';
-      note.textContent = '준비 대기 중 — 실제 준비(임시저장)가 끝나면 내용이 채워지고 승인할 수 있어요.';
+      note.textContent = cardReady(it)
+        ? '내용·첨부가 준비되었습니다 — 카드체크를 확인한 뒤 승인하면 발송됩니다.'
+        : '준비 대기 중 — 실제 준비(영수증 PDF)가 끝나면 내용이 채워지고 승인할 수 있어요.';
       card.appendChild(note);
     }
+    var canApprove = it.status === '대기' || (it.status === '예정' && cardReady(it));
     if (it.status === '대기' || it.status === '예정') {
       var acts = document.createElement('div');
       acts.className = 'card-acts';
       acts.innerHTML = (it.status === '예정'
-          ? '<button class="danger" data-act="reject">예정 취소</button>'
+          ? '<button class="danger" data-act="reject">예정 취소</button>' + (canApprove ? '<button class="primary" data-act="approve">승인·발송</button>' : '')
           : '<button class="danger" data-act="reject">반려</button><button class="primary" data-act="approve">승인·발송</button>');
       card.appendChild(acts);
       var apBtn = acts.querySelector('[data-act="approve"]');
@@ -275,6 +278,10 @@ function renderList() {
     card.addEventListener('click', function () { openModal(it); });
     box.appendChild(card);
   });
+}
+
+function cardReady(it) {
+  return !!(it.to && it.body && ((it.attachCount || 0) > 0 || it.attachUrl));
 }
 
 function shortTime(s) {
@@ -310,7 +317,7 @@ function openModal(it) {
   renderFiles(it);
   hidePreview();
 
-  var pending = it.status === '대기';
+  var pending = it.status === '대기' || (it.status === '예정' && cardReady(it));
   $('btnApprove').classList.toggle('hidden', !pending);
   $('btnReject').classList.toggle('hidden', !(pending || it.status === '예정'));
   $('btnReject').textContent = it.status === '예정' ? '예정 취소' : '반려';
@@ -416,7 +423,7 @@ function closeModal() {
 
 /* ---------------- 승인 / 반려 ---------------- */
 function doApprove(it) {
-  if (it.status === '예정') { toast('아직 준비 전인 예정 건입니다. 준비가 끝나면 승인할 수 있어요.'); return; }
+  if (it.status === '예정' && !cardReady(it)) { toast('아직 준비 전인 예정 건입니다. 준비가 끝나면 승인할 수 있어요.'); return; }
   var msg;
   if (it.type === 'health_mail') {
     msg = '보건소로 메일을 실제로 보냅니다.\n\n발송지: ' + (it.to || '(발송지 없음)') +
