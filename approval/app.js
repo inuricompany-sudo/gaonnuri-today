@@ -139,7 +139,7 @@ function applyData(r, quiet) {
   state.items = r.items || [];
   state.settings = r.settings || {};
   state.counts = r.counts || { 대기: 0, 완료: 0, 전체: state.items.length };
-  $('cWait').textContent = state.counts['대기'] || 0;
+  $('cWait').textContent = (state.counts['대기'] || 0) + (state.counts['예정'] || 0);
   $('cDone').textContent = state.counts['완료'] || 0;
   $('cAll').textContent = state.counts['전체'] || state.items.length;
   $('topTime').textContent = (quiet ? '' : '기준 ') + (r.time || '');
@@ -211,14 +211,14 @@ function toggleSetting(code, btn) {
 }
 
 function statusChip(s) {
-  var cls = s === '대기' ? 'wait' : ((s === '완료' || s === '승인') ? 'done' : (s === '반려' || s === '실패' ? 'no' : ''));
+  var cls = s === '대기' ? 'wait' : (s === '예정' ? 'plan' : ((s === '완료' || s === '승인') ? 'done' : ((s === '반려' || s === '실패' || s === '취소') ? 'no' : '')));
   return '<span class="chip ' + cls + '">' + esc(s) + '</span>';
 }
 
 function filtered() {
   var t = state.tab;
   return state.items.filter(function (it) {
-    if (t === 'wait') return it.status === '대기';
+    if (t === 'wait') return it.status === '대기' || it.status === '예정';
     if (t === 'done') return it.status === '완료' || it.status === '승인' || it.status === '발송중';
     return true;
   });
@@ -230,9 +230,15 @@ function renderList() {
   box.innerHTML = '';
   $('empty').classList.toggle('hidden', items.length > 0);
   $('empty').textContent = state.tab === 'wait' ? '결재할 건이 없습니다.' : '표시할 건이 없습니다.';
+  if (state.tab === 'wait') {
+    items = items.slice().sort(function (a, b) {
+      var pa = a.status === '예정' ? 0 : 1, pb = b.status === '예정' ? 0 : 1;
+      return pa - pb;
+    });
+  }
   items.forEach(function (it) {
     var card = document.createElement('div');
-    card.className = 'card';
+    card.className = 'card' + (it.status === '예정' ? ' planned' : '');
     var sum = it.summary || '';
     card.innerHTML =
       '<div class="card-top">' + statusChip(it.status) +
@@ -241,13 +247,21 @@ function renderList() {
       '<div class="card-target">' + esc(it.target || '(대상자 없음)') + '</div>' +
       '<div class="card-title">' + esc(it.title || '') + '</div>' +
       (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '');
-    if (it.status === '대기') {
+    if (it.status === '예정') {
+      var note = document.createElement('div');
+      note.className = 'plan-note';
+      note.textContent = '준비 대기 중 — 실제 준비(임시저장)가 끝나면 내용이 채워지고 승인할 수 있어요.';
+      card.appendChild(note);
+    }
+    if (it.status === '대기' || it.status === '예정') {
       var acts = document.createElement('div');
       acts.className = 'card-acts';
-      acts.innerHTML = '<button class="danger" data-act="reject">반려</button>' +
-        '<button class="primary" data-act="approve">승인·발송</button>';
+      acts.innerHTML = (it.status === '예정'
+          ? '<button class="danger" data-act="reject">예정 취소</button>'
+          : '<button class="danger" data-act="reject">반려</button><button class="primary" data-act="approve">승인·발송</button>');
       card.appendChild(acts);
-      acts.querySelector('[data-act="approve"]').addEventListener('click', function (e) { e.stopPropagation(); doApprove(it); });
+      var apBtn = acts.querySelector('[data-act="approve"]');
+      if (apBtn) apBtn.addEventListener('click', function (e) { e.stopPropagation(); doApprove(it); });
       acts.querySelector('[data-act="reject"]').addEventListener('click', function (e) { e.stopPropagation(); doReject(it); });
     }
     card.addEventListener('click', function () { openModal(it); });
@@ -269,7 +283,9 @@ function openModal(it) {
   $('mStatus').innerHTML = statusChip(it.status);
   $('mTo').textContent = it.to || '—';
   $('mTitle').textContent = it.title || '—';
-  $('mBody').textContent = it.body ? it.body : '(본문이 비어 있습니다)';
+  $('mBody').textContent = it.body ? it.body : (it.status === '예정'
+    ? '(아직 준비 전입니다 — 시트 기준 오늘 예정 건입니다. 실제 준비가 끝나면 제목·본문·첨부가 자동으로 채워집니다.)'
+    : '(본문이 비어 있습니다)');
   $('mCreated').textContent = it.created || '—';
   $('mHandled').textContent = it.handled || '—';
   $('mMemo').textContent = it.memo || '—';
@@ -291,7 +307,8 @@ function openModal(it) {
 
   var pending = it.status === '대기';
   $('btnApprove').classList.toggle('hidden', !pending);
-  $('btnReject').classList.toggle('hidden', !pending);
+  $('btnReject').classList.toggle('hidden', !(pending || it.status === '예정'));
+  $('btnReject').textContent = it.status === '예정' ? '예정 취소' : '반려';
   $('modal').classList.remove('hidden');
 }
 
@@ -302,6 +319,7 @@ function closeModal() {
 
 /* ---------------- 승인 / 반려 ---------------- */
 function doApprove(it) {
+  if (it.status === '예정') { toast('아직 준비 전인 예정 건입니다. 준비가 끝나면 승인할 수 있어요.'); return; }
   var msg;
   if (it.type === 'health_mail') {
     msg = '보건소로 메일을 실제로 보냅니다.\n\n받는 곳: ' + (it.to || '(수신자 없음)') + '\n제목: ' + it.title + '\n\n보낼까요?';
@@ -353,11 +371,13 @@ function busyApprove(on) {
 }
 
 function doReject(it) {
-  var reason = prompt('반려 사유를 적어 주세요(비워도 됩니다).', '');
+  var planned = it.status === '예정';
+  var reason = prompt(planned ? '이 예정 건을 취소할까요? 사유를 적어 주세요(비워도 됩니다).'
+                              : '반려 사유를 적어 주세요(비워도 됩니다).', '');
   if (reason === null) return;
   api({ action: 'reject', session: state.auth.session, id: it.id, reason: reason }).then(function (r) {
-    if (!r.ok) { toast('반려하지 못했습니다: ' + (r.memo || r.error || '')); return; }
-    toast('반려했습니다.');
+    if (!r.ok) { toast((planned ? '취소하지 못했습니다: ' : '반려하지 못했습니다: ') + (r.memo || r.error || '')); return; }
+    toast(planned ? '예정을 취소했습니다.' : '반려했습니다.');
     closeModal();
     load(false);
   }).catch(function (e) { toast(String(e.message || e)); });
