@@ -7,7 +7,7 @@
  */
 var SHEET_ID = '1KIsVvsgzZJjvQIdK_kzv8mP-Ll-6ijGI_e9m-vRYD5A';
 var TZ = 'Asia/Seoul';
-var VER = '1.0.0';
+var VER = '1.0.1';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -80,7 +80,7 @@ function sh_(name, header) {
       // 날짜·월·시각 칸이 시트에서 임의로 날짜 값으로 바뀌지 않도록 글자 서식을 미리 박아 둡니다.
       sh.getRange('A:A').setNumberFormat('@');
       sh.getRange('C:E').setNumberFormat('@');
-      sh.getRange('W:X').setNumberFormat('yyyy-mm-dd hh:mm');
+      sh.getRange('W:X').setNumberFormat('@');
     } catch (e) {}
   }
   return sh;
@@ -261,12 +261,12 @@ function save_(id, d, role) {
       taxAuto: !!d.taxAuto, taxBase: str_(d.taxBase) || 'total',
       note: str_(d.note), pay: v.pay, ded: v.ded, net: v.net
     };
-    var created = row ? findCreated_(all, row) : new Date();
-    if (!(created instanceof Date)) created = new Date();
+    var created = row ? stamp_(findCreated_(all, row)) : '';
+    if (!created) created = now_();
     var line = [idNow, name, month, payload.from, payload.to, payload.hours,
       v.base, v.full, v.trans, v.annual, v.extra, v.pay,
       v.pension, v.health, v.care, v.employ, v.tax, v.ded, v.net,
-      payload.note, JSON.stringify(payload), role === 'admin' ? '관리자' : '일반', created, new Date()];
+      payload.note, JSON.stringify(payload), role === 'admin' ? '관리자' : '일반', created, now_()];
     if (row) sh.getRange(row, 1, 1, H.length).setValues([line]);
     else sh.appendRow(line);
     return { ok: true, id: idNow, saved: row ? 'updated' : 'created', totals: v, row: row || sh.getLastRow() };
