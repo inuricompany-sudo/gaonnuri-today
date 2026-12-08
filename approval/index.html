@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1F7A5C" />
 <title>가온누리 최종 결재함</title>
-<link rel="stylesheet" href="app.css?v=4" />
+<link rel="stylesheet" href="app.css?v=5" />
 </head>
 <body>
 
@@ -66,12 +66,24 @@
     <div class="sheet-body">
       <dl class="meta">
         <dt>상태</dt><dd id="mStatus"></dd>
-        <dt>수신자</dt><dd id="mTo"></dd>
+        <dt id="mToDt">발송지</dt><dd id="mTo"></dd>
+        <dt id="mCopyDt" class="hidden">사본</dt><dd id="mCopy" class="hidden"></dd>
         <dt>제목</dt><dd id="mTitle"></dd>
       </dl>
       <div id="mFiles" class="files"></div>
-      <div class="body-label">본문</div>
+      <div id="mPreview" class="preview hidden">
+        <div class="preview-head">
+          <span id="mPreviewName">첨부 미리보기</span>
+          <button id="btnPreviewClose" class="ghost">닫기</button>
+        </div>
+        <div id="mPreviewBox" class="preview-box"></div>
+      </div>
+      <div class="body-label">발송내용(본문)</div>
       <pre id="mBody" class="mail-body"></pre>
+      <details id="mCopyBox" class="copybox hidden">
+        <summary>사본(nol2521)에 보내는 본문</summary>
+        <pre id="mCopyBody" class="mail-body"></pre>
+      </details>
       <dl class="meta small">
         <dt>만든 때</dt><dd id="mCreated"></dd>
         <dt>처리</dt><dd id="mHandled"></dd>
@@ -87,6 +99,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="app.js?v=4"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
