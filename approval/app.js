@@ -238,14 +238,22 @@ function renderList() {
   }
   items.forEach(function (it) {
     var card = document.createElement('div');
-    card.className = 'card' + (it.status === '예정' ? ' planned' : '');
+    card.className = 'card' + (it.status === '예정' ? ' planned' : '') + (it.type === 'health_mail' ? ' mail' : '');
     var sum = it.summary || '';
+    var toLine = '';
+    if (it.type === 'health_mail') {
+      toLine = '<div class="card-to">' + (it.to
+        ? '→ ' + esc(it.to) + (it.branchName ? ' · ' + esc(it.branchName) : '') +
+          ' · ' + (it.attachCount ? '첨부 ' + it.attachCount + '개' : '첨부 없음')
+        : '→ 발송지 아직 없음(준비 전)') + '</div>';
+    }
     card.innerHTML =
       '<div class="card-top">' + statusChip(it.status) +
       '<span class="chip">' + esc(it.typeName || it.type) + '</span>' +
       '<span class="card-when">' + esc(shortTime(it.created)) + '</span></div>' +
       '<div class="card-target">' + esc(it.target || '(대상자 없음)') + '</div>' +
       '<div class="card-title">' + esc(it.title || '') + '</div>' +
+      toLine +
       (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '');
     if (it.status === '예정') {
       var note = document.createElement('div');
@@ -281,29 +289,26 @@ function openModal(it) {
   $('mType').textContent = it.typeName || it.type || '';
   $('mTarget').textContent = it.target || '(대상자 없음)';
   $('mStatus').innerHTML = statusChip(it.status);
-  $('mTo').textContent = it.to || '—';
+  $('mToDt').textContent = it.type === 'health_mail' ? '발송지' : (it.type === 'closing_notice' || it.type === 'contract' ? '연락처' : '수신자');
+  $('mTo').textContent = (it.to || '—') + (it.branchName ? '  (' + it.branchName + ')' : '');
+  var isMail = it.type === 'health_mail';
+  $('mCopyDt').classList.toggle('hidden', !isMail);
+  $('mCopy').classList.toggle('hidden', !isMail);
+  $('mCopy').textContent = isMail ? (it.copyTo || 'nol2521@naver.com') + '  (기록용 사본)' : '';
   $('mTitle').textContent = it.title || '—';
   $('mBody').textContent = it.body ? it.body : (it.status === '예정'
     ? '(아직 준비 전입니다 — 시트 기준 오늘 예정 건입니다. 실제 준비가 끝나면 제목·본문·첨부가 자동으로 채워집니다.)'
     : '(본문이 비어 있습니다)');
+
+  $('mCopyBox').classList.toggle('hidden', !(isMail && it.copyBody));
+  $('mCopyBody').textContent = it.copyBody || '';
+
   $('mCreated').textContent = it.created || '—';
   $('mHandled').textContent = it.handled || '—';
   $('mMemo').textContent = it.memo || '—';
 
-  var files = $('mFiles');
-  files.innerHTML = '';
-  if (it.attachUrl) {
-    files.insertAdjacentHTML('beforeend', '<a href="' + esc(it.attachUrl) + '" target="_blank" rel="noopener">' +
-      '📎 ' + esc(it.attachName || '첨부 파일 열기') + '<span class="url">열기</span></a>');
-  } else if (it.attachName) {
-    files.insertAdjacentHTML('beforeend', '<a href="#" onclick="return false">📎 ' + esc(it.attachName) + '<span class="url">파일 없음</span></a>');
-  }
-  if (it.link) {
-    var docLabel = (it.type === 'closing_notice' || it.type === 'contract') ? '✍️ 전자서명 문서 미리보기' : '🔗 원문 열기';
-    files.insertAdjacentHTML('beforeend', '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
-      docLabel + '<span class="url">열기</span></a>');
-  }
-  if (!files.children.length) files.innerHTML = '<div class="card-sum">첨부·문서 링크가 없습니다.</div>';
+  renderFiles(it);
+  hidePreview();
 
   var pending = it.status === '대기';
   $('btnApprove').classList.toggle('hidden', !pending);
@@ -312,8 +317,100 @@ function openModal(it) {
   $('modal').classList.remove('hidden');
 }
 
+function renderFiles(it) {
+  var files = $('mFiles');
+  files.innerHTML = '';
+  var list = it.attachList || [];
+  if (!list.length && it.attachUrl) list = [{ id: '', name: it.attachName || '첨부 파일', url: it.attachUrl, preview: it.attachUrl }];
+
+  if (list.length) {
+    var head = document.createElement('div');
+    head.className = 'files-head';
+    head.textContent = '첨부파일 ' + list.length + '개';
+    files.appendChild(head);
+  }
+  list.forEach(function (a) {
+    var box = document.createElement('div');
+    box.className = 'att';
+    box.innerHTML = '<div class="att-name">📎 ' + esc(a.name) + '</div>' +
+      '<div class="att-btns">' +
+      (a.id ? '<button class="ghost" data-preview="' + esc(a.id) + '" data-name="' + esc(a.name) + '">미리보기</button>' : '') +
+      '<a class="ghost link" href="' + esc(a.url) + '" target="_blank" rel="noopener">열기</a>' +
+      '</div>';
+    var btn = box.querySelector('[data-preview]');
+    if (btn) btn.addEventListener('click', function () { previewAttach(btn.getAttribute('data-preview'), btn.getAttribute('data-name')); });
+    files.appendChild(box);
+  });
+  if (it.attachName && !list.length) {
+    files.insertAdjacentHTML('beforeend', '<div class="att"><div class="att-name">📎 ' + esc(it.attachName) + '</div><div class="att-btns"><span class="miss">파일 없음</span></div></div>');
+  }
+  if (it.type === 'health_mail' && !list.length) {
+    files.insertAdjacentHTML('beforeend', '<div class="miss-note">첨부(자부담영수증 PDF)가 없습니다 — 이 상태로는 발송되지 않습니다.</div>');
+  }
+  if (it.link) {
+    var docLabel = (it.type === 'closing_notice' || it.type === 'contract') ? '✍️ 전자서명 문서 미리보기' : '🔗 원문 열기';
+    files.insertAdjacentHTML('beforeend', '<a class="doclink" href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
+      docLabel + '<span class="url">열기</span></a>');
+  }
+  if (!files.children.length) files.innerHTML = '<div class="card-sum">첨부·문서 링크가 없습니다.</div>';
+}
+
+/* ---------------- 첨부 미리보기 (결재 API → pdf.js) ---------------- */
+function hidePreview() {
+  var box = $('mPreviewBox');
+  if (box) box.innerHTML = '';
+  if ($('mPreview')) $('mPreview').classList.add('hidden');
+}
+
+function b64ToBytes(b64) {
+  var bin = atob(b64), n = bin.length, arr = new Uint8Array(n);
+  for (var i = 0; i < n; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function previewAttach(id, name) {
+  var box = $('mPreviewBox');
+  $('mPreview').classList.remove('hidden');
+  $('mPreviewName').textContent = '📎 ' + (name || '첨부');
+  box.innerHTML = '<div class="preview-msg">불러오는 중…</div>';
+  if (!window.pdfjsLib) {
+    box.innerHTML = '<div class="preview-msg">미리보기를 열 수 없습니다. [열기]로 확인해 주세요.</div>';
+    return;
+  }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  api({ action: 'getFile', session: state.auth.session, fileId: id }).then(function (r) {
+    if (!r.ok || !r.data) throw new Error(r.memo || r.error || '파일을 열지 못했습니다');
+    var bytes = b64ToBytes(r.data);
+    return pdfjsLib.getDocument({ data: bytes }).promise;
+  }).then(function (pdf) {
+    box.innerHTML = '';
+    var i = 1;
+    function next() {
+      if (i > pdf.numPages) return;
+      pdf.getPage(i).then(function (page) {
+        var w = Math.min(box.clientWidth || 320, 640);
+        var vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });
+        var cv = document.createElement('canvas');
+        cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+        var ctx = cv.getContext('2d');
+        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+        page.render({ canvasContext: ctx, viewport: vp }).promise.then(function () {
+          box.appendChild(cv);
+          i++;
+          next();
+        });
+      });
+    }
+    next();
+    try { $('mPreview').scrollIntoView({ block: 'nearest' }); } catch (e) { }
+  }).catch(function (e) {
+    box.innerHTML = '<div class="preview-msg">미리보기를 열지 못했습니다: ' + esc(String(e.message || e)) + '</div>';
+  });
+}
+
 function closeModal() {
   $('modal').classList.add('hidden');
+  hidePreview();
   state.detail = null;
 }
 
@@ -322,7 +419,12 @@ function doApprove(it) {
   if (it.status === '예정') { toast('아직 준비 전인 예정 건입니다. 준비가 끝나면 승인할 수 있어요.'); return; }
   var msg;
   if (it.type === 'health_mail') {
-    msg = '보건소로 메일을 실제로 보냅니다.\n\n받는 곳: ' + (it.to || '(수신자 없음)') + '\n제목: ' + it.title + '\n\n보낼까요?';
+    msg = '보건소로 메일을 실제로 보냅니다.\n\n발송지: ' + (it.to || '(발송지 없음)') +
+      (it.branchName ? ' (' + it.branchName + ')' : '') +
+      '\n제목: ' + it.title +
+      '\n첨부: ' + ((it.attachList && it.attachList.length) ? it.attachList.map(function (a) { return a.name; }).join(', ') : '없음') +
+      '\n사본: ' + (it.copyTo || 'nol2521@naver.com') +
+      '\n\n보낼까요?';
   } else if (it.type === 'closing_notice' || it.type === 'contract') {
     msg = (it.typeName || '전자서명') + ' 문서를 전자서명 앱에서 [발송]으로 표시합니다.\n\n대상자: ' + it.target + '\n\n진행할까요?';
   } else if (it.type === 'gyeryong_alert') {
@@ -404,6 +506,7 @@ document.addEventListener('DOMContentLoaded', function () {
   $('btnSync').addEventListener('click', syncEsign);
   $('btnLogout').addEventListener('click', logout);
   $('btnClose').addEventListener('click', closeModal);
+  $('btnPreviewClose').addEventListener('click', hidePreview);
   $('btnApprove').addEventListener('click', function () { if (state.detail) doApprove(state.detail); });
   $('btnReject').addEventListener('click', function () { if (state.detail) doReject(state.detail); });
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
