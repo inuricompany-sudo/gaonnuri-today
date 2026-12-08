@@ -65,7 +65,8 @@ function route_(r) {
 
 /* ------------------------------ 도우미 ------------------------------ */
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
-function now_() { return Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm:ss'); }
+function tz_() { try { return ss_().getSpreadsheetTimeZone() || TZ; } catch (e) { return TZ; } }
+function now_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
 
 function sh_(name, header) {
   var book = ss_(), sh = book.getSheetByName(name);
@@ -73,6 +74,14 @@ function sh_(name, header) {
     sh = book.insertSheet(name);
     if (header) sh.appendRow(header);
     sh.setFrozenRows(1);
+  }
+  if (name === TAB_H) {
+    try {
+      // 날짜·월·시각 칸이 저희끼지 날짜로 바뀌지 않도록 글자 서식을 미리 박아 둡니다.
+      sh.getRange('A:A').setNumberFormat('@');
+      sh.getRange('C:E').setNumberFormat('@');
+      sh.getRange('W:X').setNumberFormat('yyyy-mm-dd hh:mm');
+    } catch (e) {}
   }
   return sh;
 }
@@ -83,8 +92,8 @@ function num_(v) {
   return isFinite(n) ? Math.round(n) : 0;
 }
 function str_(v) { return String(v === null || v === undefined ? '' : v).trim(); }
-function stamp_(v) {
-  if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm:ss');
+function stamp_(v, fmt) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz_(), fmt || 'yyyy-MM-dd HH:mm:ss');
   return str_(v);
 }
 
@@ -170,8 +179,10 @@ function readAll_() {
 
 function rowToItem_(v) {
   return {
-    id: str_(v[C.id]), name: str_(v[C.name]), month: str_(v[C.month]),
-    from: str_(v[C.from]), to: str_(v[C.to]), hours: str_(v[C.hours]),
+    id: str_(v[C.id]), name: str_(v[C.name]),
+    month: stamp_(v[C.month], 'yyyy-MM'),
+    from: stamp_(v[C.from], 'yyyy-MM-dd'), to: stamp_(v[C.to], 'yyyy-MM-dd'),
+    hours: str_(v[C.hours]),
     pay: num_(v[C.pay]), ded: num_(v[C.ded]), net: num_(v[C.net]),
     note: str_(v[C.note]), by: str_(v[C.by]),
     created: stamp_(v[C.created]), updated: stamp_(v[C.updated])
@@ -250,11 +261,12 @@ function save_(id, d, role) {
       taxAuto: !!d.taxAuto, taxBase: str_(d.taxBase) || 'total',
       note: str_(d.note), pay: v.pay, ded: v.ded, net: v.net
     };
-    var created = row ? (stamp_(findCreated_(all, row)) || now_()) : now_();
+    var created = row ? findCreated_(all, row) : new Date();
+    if (!(created instanceof Date)) created = new Date();
     var line = [idNow, name, month, payload.from, payload.to, payload.hours,
       v.base, v.full, v.trans, v.annual, v.extra, v.pay,
       v.pension, v.health, v.care, v.employ, v.tax, v.ded, v.net,
-      payload.note, JSON.stringify(payload), role === 'admin' ? '관리자' : '일반', created, now_()];
+      payload.note, JSON.stringify(payload), role === 'admin' ? '관리자' : '일반', created, new Date()];
     if (row) sh.getRange(row, 1, 1, H.length).setValues([line]);
     else sh.appendRow(line);
     return { ok: true, id: idNow, saved: row ? 'updated' : 'created', totals: v, row: row || sh.getLastRow() };
@@ -267,7 +279,7 @@ function findCreated_(all, row) {
   for (var i = 0; i < all.length; i++) if (all[i].r === row) return all[i].v[C.created];
   return '';
 }
-function ym_() { return Utilities.formatDate(new Date(), TZ, 'yyMMdd'); }
+function ym_() { return Utilities.formatDate(new Date(), tz_(), 'yyMMdd'); }
 
 function remove_(id) {
   id = str_(id);

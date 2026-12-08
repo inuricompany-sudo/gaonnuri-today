@@ -3,7 +3,7 @@
   'use strict';
 
   /* 배포한 Apps Script 웹앱 주소 (exec) */
-  var API = 'PASTE_API_URL_HERE';
+  var API = 'https://script.google.com/macros/s/AKfycbyKI6ZXYK8Vw-aEulzQ4pNxfpu_PjJUvwZ8RoooHizPdJrtodjHMEYyIaJ-EP8tIxf4_w/exec';
   var VER = 'v1';
 
   /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
