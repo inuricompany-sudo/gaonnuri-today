@@ -2,7 +2,7 @@
  * 화면은 여기(GitHub Pages)에 있고, 데이터·발송은 Apps Script 결재 API 가 합니다.
  * 비밀번호는 저장하지 않고, 서버가 준 30일 토큰만 localStorage 에 둡니다.
  */
-var API = 'https://script.google.com/macros/s/https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec/exec';
+var API = 'https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec';
 var KEY_AUTH = 'gaon_approval_auth_v1';
 var KEY_CACHE = 'gaon_approval_cache_v1';
 
