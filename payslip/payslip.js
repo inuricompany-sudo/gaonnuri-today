@@ -329,13 +329,13 @@
   function snap() {
     var src = $('slip');
     var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:20px;z-index:-1';
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:18px;z-index:-1';
     var clone = src.cloneNode(true);
     clone.style.width = '720px';
     clone.style.maxWidth = 'none';
     box.appendChild(clone);
     document.body.appendChild(box);
-    return html2canvas(clone, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+    return html2canvas(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
       .then(function (canvas) { document.body.removeChild(box); return canvas; })
       .catch(function (e) { try { document.body.removeChild(box); } catch (x) {} throw e; });
   }
