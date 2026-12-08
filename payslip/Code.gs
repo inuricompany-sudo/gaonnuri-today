@@ -77,7 +77,7 @@ function sh_(name, header) {
   }
   if (name === TAB_H) {
     try {
-      // 날짜·월·시각 칸이 저희끼지 날짜로 바뀌지 않도록 글자 서식을 미리 박아 둡니다.
+      // 날짜·월·시각 칸이 시트에서 임의로 날짜 값으로 바뀌지 않도록 글자 서식을 미리 박아 둡니다.
       sh.getRange('A:A').setNumberFormat('@');
       sh.getRange('C:E').setNumberFormat('@');
       sh.getRange('W:X').setNumberFormat('yyyy-mm-dd hh:mm');
