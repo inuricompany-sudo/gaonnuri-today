@@ -34,6 +34,10 @@
           ➁ 표준서비스 총가격·본인부담금 × 기준/자율)을 총액·정부지원금·추가금에서 자동 계산,
           부가서비스가 없으면 '해당없음'. 관리자 작성화면에 추가(부가)서비스 금액·내용 칸 추가.
           4·7쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
+   · v56(2026-12-08): 종료안내문 등 [카톡] 배너 보낼 때 안내문+링크가 실제로 복사되게 고침 —
+          클릭 안에서 동기 execCommand('copy')로 먼저 복사 → 발송 표시 → 0.3초 뒤 카톡 배너.
+          (예전에는 비동기 clipboard를 걸고 곧바로 카톡을 열어, 포커스를 잃는 순간 복사가 취소됐음)
+          동기 복사가 막히면 안내문을 띄워 길게 눌러 복사하게 하고, [링크만 복사]도 같은 방식으로.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -1683,11 +1687,60 @@ function copyKakaoText(c, then) {
     return ok;
   });
 }
-/* 카톡 보내기: (1) 안내문+계약서 링크 복사 → (2) 카톡 배너 열기 → (3) 복사가 끝나면 발송으로 표시 */
+/* 안내문+링크를 클릭한 그 순간(사용자 제스처) 안에서 동기로 복사 */
+function copyGuideNow(c) { return copyTextNow(guideTextFor(c, true)); }
+/* 카톡 보내기
+   ─ v56(2026-12-08) 예찬님 "카톡 배너를 보낼 때 안내문도 함께 복사되게 해달라고 했던 게 전혀 작동하지 않아"
+     예전 코드: 비동기 navigator.clipboard.writeText를 걸어 두고 **곧바로** Kakao.Share.sendDefault를 불렀습니다.
+     모바일에서 카카오 SDK가 카카오톡 앱(또는 팝업)을 열면 이 페이지의 포커스를 잃는데, 그 순간
+     비동기 클립보드 쓰기는 취소되고 뒤이은 execCommand 폴백도 포커스가 없어 실패했습니다.
+     (복사도 안 되고, 복사 성공 뒤에 하던 '발송' 표시도 안 됐습니다)
+     고침: ① 클릭 안에서 동기 execCommand('copy')로 먼저 복사 → ② 발송 표시(시트 반영) → ③ 0.3초 뒤 카톡 배너.
+           ①이 막힌 브라우저만 비동기 클립보드를 쓰고, 그것도 실패하면 안내문을 화면에 띄워
+           길게 눌러 복사하게 합니다(조용히 실패하지 않음). */
 function sendKakaoWithGuide(c, onDone) {
   if (!c || !c.token) { toast('보낼 문서를 찾지 못했습니다'); return false; }
-  copyKakaoText(c, onDone);        // 복사가 끝나면 onDone → 발송 표시(시트도 자동 반영)
-  return sendKakaoBanner(c);
+  var text = guideTextFor(c, true);
+  function go() {
+    toast('안내문+계약서 링크를 복사했습니다 · 카톡방에 붙여넣은 뒤 배너를 보내세요');
+    if (onDone) { try { onDone(); } catch (e) {} }        // 카톡으로 넘어가기 전에 발송 표시
+    setTimeout(function () { sendKakaoBanner(c); }, 320);  // 복사·발송 표시가 끝난 뒤 배너
+  }
+  if (copyTextNow(text)) { go(); return true; }
+  copyText(text).then(function (ok) {
+    if (ok) { go(); return; }
+    toast('자동 복사가 막혔습니다 · 안내문을 띄웠으니 길게 눌러 복사해 주세요');
+    openGuideSheet(c, text, onDone);
+  });
+  return false;
+}
+/* 자동 복사가 막힌 브라우저용 — 안내문을 그대로 보여 주고(전체 선택) 다시 복사·카톡 배너 */
+function openGuideSheet(c, text, onDone) {
+  var sh = el('<div class="sheet"><div class="panel" style="max-height:92vh;overflow:auto">' +
+    '<h3>안내문 복사</h3>' +
+    '<div class="muted small" style="line-height:1.5;margin-bottom:8px">아래 문구를 길게 눌러 <b>복사</b>한 뒤 카톡방에 붙여넣어 주세요.</div>' +
+    '<textarea id="g_txt" readonly style="width:100%;box-sizing:border-box;height:190px;font-size:13px;line-height:1.5;padding:10px;' +
+    'border:1px solid var(--line);border-radius:10px;background:#fafbfc"></textarea>' +
+    '<div class="copybtns wrapbtns" style="margin-top:10px">' +
+    '<button class="btn" id="g_copy">다시 복사</button>' +
+    '<button class="btn kakao" id="g_kakao">카톡 배너 보내기</button>' +
+    '<button class="btn gray" id="g_close">닫기</button></div>' +
+    '</div></div>');
+  document.body.appendChild(sh);
+  var ta = sh.querySelector('#g_txt');
+  ta.value = text;
+  setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) {} }, 80);
+  sh.querySelector('#g_copy').addEventListener('click', function () {
+    if (copyTextNow(text)) { toast('복사했습니다 · 카톡방에 붙여넣어 주세요'); return; }
+    try { ta.focus(); ta.select(); } catch (e) {}
+    toast('길게 눌러 [복사]를 눌러 주세요');
+  });
+  sh.querySelector('#g_kakao').addEventListener('click', function () {
+    copyTextNow(text);
+    if (onDone) { try { onDone(); } catch (e) {} }
+    sendKakaoBanner(c);
+  });
+  sh.querySelector('#g_close').addEventListener('click', function () { sh.remove(); });
 }
 function showAdmin() {
   kakaoInit();
@@ -2339,36 +2392,46 @@ function showCreated(it, warn) {
   var copyEl = box.querySelector('#c_copy');
   if (copyEl) copyEl.addEventListener('click', function () {
     var inp = box.querySelector('#c_link');
-    if (inp) { try { inp.focus(); inp.select(); } catch (e) { } }
-    var done = function () { toast('링크를 복사했습니다'); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(link).then(done, function () { try { document.execCommand('copy'); done(); } catch (e) { } });
-    } else {
-      try { document.execCommand('copy'); done(); } catch (e) { }
-    }
+    if (inp) { try { inp.select(); } catch (e) { } }
+    if (copyTextNow(link)) { toast('링크를 복사했습니다'); return; }
+    copyText(link).then(function (ok) {
+      toast(ok ? '링크를 복사했습니다' : '복사가 막혔습니다 · 링크를 길게 눌러 복사해 주세요');
+    });
   });
 }
 function refreshList() {
   api({ action: 'list', sid: SID }).then(function (r) { if (r.ok) renderDash(r.list); });
 }
 
-/* 문자·카톡 전달용 안내문 원클릭 복사 */
+/* 문자·카톡 전달용 안내문 원클릭 복사
+   · copyTextNow: 클릭 이벤트 안에서 **동기**로 복사 — 카톡 앱/팝업이 포커스를 가져가기 전에 끝납니다.
+   · copyText: 남은 호출부 호환용. 동기 복사를 먼저 시도하고, 막힌 브라우저에서만 비동기 클립보드. */
+function copyTextNow(text) {
+  var ok = false, ta = null, prev = null;
+  try { prev = document.activeElement; } catch (e) { prev = null; }
+  try {
+    ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px';
+    ta.style.fontSize = '16px'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+    ok = document.execCommand('copy');
+  } catch (e) { ok = false; }
+  try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e) {}
+  try { if (prev && prev.focus) prev.focus(); } catch (e) {}
+  return !!ok;
+}
 function copyText(text) {
-  function fallback() {
-    var ta = document.createElement('textarea');
-    ta.value = text; ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed'; ta.style.left = '-9999px'; ta.style.top = '0';
-    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, ta.value.length);
-    var ok = false;
-    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
-    ta.remove();
-    return ok;
-  }
+  if (copyTextNow(text)) return Promise.resolve(true);
   if (navigator.clipboard && window.isSecureContext) {
     return navigator.clipboard.writeText(text).then(function () { return true; })
-      .catch(function () { return fallback(); });
+      .catch(function () { return false; });
   }
-  return Promise.resolve(fallback());
+  return Promise.resolve(false);
 }
 function openDetail(token, row) {
   api({ action: 'detail', sid: SID, token: token }).then(function (r) {
