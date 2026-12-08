@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
+<meta name="theme-color" content="#1F7A5C" />
+<title>가온누리 최종 결재함</title>
+<link rel="stylesheet" href="app.css?v=1" />
+</head>
+<body>
+
+<!-- 로그인 -->
+<section id="login" class="login hidden">
+  <div class="login-box">
+    <div class="login-brand">가온누리</div>
+    <h1>최종 결재함</h1>
+    <p class="login-sub">보낼 서류를 확인하고 승인·발송합니다.</p>
+    <input id="pw" type="password" inputmode="text" autocomplete="current-password" placeholder="비밀번호" />
+    <button id="btnLogin" class="primary block">열기</button>
+    <div id="loginMsg" class="login-msg"></div>
+  </div>
+</section>
+
+<!-- 본문 -->
+<main id="app" class="hidden">
+  <header class="top">
+    <div class="top-title">
+      <span class="brand">최종 결재함</span>
+      <span id="topTime" class="top-time"></span>
+    </div>
+    <div class="top-btns">
+      <button id="btnSync" class="ghost" title="전자서명 대기 가져오기">↻ 전자서명</button>
+      <button id="btnReload" class="ghost" title="새로고침">새로고침</button>
+      <button id="btnLogout" class="ghost" title="잠그기">잠금</button>
+    </div>
+  </header>
+
+  <section class="settings">
+    <div class="settings-head">
+      <span>자동결제</span>
+      <span class="settings-note">켠 항목만 사람 확인 없이 발송합니다</span>
+    </div>
+    <div id="toggles" class="toggles"></div>
+  </section>
+
+  <nav class="tabs">
+    <button class="tab active" data-tab="wait">대기 <b id="cWait">0</b></button>
+    <button class="tab" data-tab="done">완료 <b id="cDone">0</b></button>
+    <button class="tab" data-tab="all">전체 <b id="cAll">0</b></button>
+  </nav>
+
+  <section id="list" class="list"></section>
+  <div id="empty" class="empty hidden">결재할 건이 없습니다.</div>
+</main>
+
+<!-- 상세 모달 -->
+<div id="modal" class="modal hidden">
+  <div class="sheet">
+    <div class="sheet-head">
+      <div>
+        <div id="mType" class="chip">유형</div>
+        <div id="mTarget" class="sheet-target"></div>
+      </div>
+      <button id="btnClose" class="ghost">닫기</button>
+    </div>
+    <div class="sheet-body">
+      <dl class="meta">
+        <dt>상태</dt><dd id="mStatus"></dd>
+        <dt>수신자</dt><dd id="mTo"></dd>
+        <dt>제목</dt><dd id="mTitle"></dd>
+      </dl>
+      <div id="mFiles" class="files"></div>
+      <div class="body-label">본문</div>
+      <pre id="mBody" class="mail-body"></pre>
+      <dl class="meta small">
+        <dt>만든 때</dt><dd id="mCreated"></dd>
+        <dt>처리</dt><dd id="mHandled"></dd>
+        <dt>메모</dt><dd id="mMemo"></dd>
+      </dl>
+    </div>
+    <div class="sheet-foot">
+      <button id="btnReject" class="danger">반려</button>
+      <button id="btnApprove" class="primary">승인·발송</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="app.js?v=1"></script>
+</body>
+</html>

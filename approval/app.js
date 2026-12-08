@@ -1,0 +1,411 @@
+/* 가온누리 최종 결재함 — 계룡알림 v1.1.0 (2026-12-08)
+ * 화면은 여기(GitHub Pages)에 있고, 데이터·발송은 Apps Script 결재 API 가 합니다.
+ * 비밀번호는 저장하지 않고, 서버가 준 30일 토큰만 localStorage 에 둡니다.
+ */
+var API = 'https://script.google.com/macros/s/https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec/exec';
+var KEY_AUTH = 'gaon_approval_auth_v1';
+var KEY_CACHE = 'gaon_approval_cache_v1';
+
+var state = {
+  auth: null,          // { session: '...', exp: 123456789 }
+  items: [],
+  settings: {},
+  counts: { 대기: 0, 완료: 0, 전체: 0 },
+  tab: 'wait',
+  busy: false,
+  detail: null
+};
+
+function $(id) { return document.getElementById(id); }
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+  });
+}
+
+function bridge() {
+  return (typeof window.GyeryongBridge !== 'undefined' && window.GyeryongBridge) ? window.GyeryongBridge : null;
+}
+
+var toastTimer = null;
+function toast(msg) {
+  var t = $('toast');
+  t.textContent = msg;
+  t.classList.remove('hidden');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 2600);
+}
+
+function api(payload) {
+  return fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  }).then(function (r) {
+    return r.text().then(function (t) {
+      try { return JSON.parse(t); }
+      catch (e) {
+        var m = String(t || '').replace(/<script[\s\S]*?<\/script>/gi, ' ').replace(/<[^>]*>/g, ' ')
+          .replace(/\s+/g, ' ').trim().slice(0, 140);
+        throw new Error('서버 응답을 읽지 못했습니다' + (m ? ' · ' + m : ''));
+      }
+    });
+  });
+}
+
+/* ---------------- 로그인 ---------------- */
+function readAuth() {
+  try {
+    var raw = localStorage.getItem(KEY_AUTH);
+    if (!raw) return null;
+    var o = JSON.parse(raw);
+    if (!o.session || !o.exp || Number(o.exp) < Date.now()) return null;
+    return o;
+  } catch (e) { return null; }
+}
+
+function saveAuth(o) {
+  try { localStorage.setItem(KEY_AUTH, JSON.stringify(o)); } catch (e) { }
+}
+
+function clearAuth() {
+  try { localStorage.removeItem(KEY_AUTH); } catch (e) { }
+}
+
+function showLogin(msg) {
+  $('app').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('loginMsg').textContent = msg || '';
+  var pw = $('pw');
+  pw.value = '';
+  setTimeout(function () { try { pw.focus(); } catch (e) { } }, 120);
+}
+
+function login() {
+  var pw = $('pw').value;
+  if (!pw) { $('loginMsg').textContent = '비밀번호를 입력해 주세요.'; return; }
+  $('btnLogin').disabled = true;
+  $('loginMsg').textContent = '확인 중…';
+  api({ action: 'login', password: pw }).then(function (r) {
+    $('btnLogin').disabled = false;
+    if (!r.ok) {
+      if (r.error === 'locked') {
+        var min = Math.max(1, Math.ceil((Number(r.until) - Date.now()) / 60000));
+        $('loginMsg').textContent = '5회 틀려 ' + min + '분 동안 잠겼습니다.';
+      } else if (r.error === 'bad_password') {
+        $('loginMsg').textContent = '비밀번호가 맞지 않습니다' + (r.left ? ' (' + r.left + '회 남음)' : '') + '.';
+      } else {
+        $('loginMsg').textContent = '열지 못했습니다: ' + (r.message || r.error || '알 수 없는 오류');
+      }
+      return;
+    }
+    state.auth = { session: r.session, exp: r.exp };
+    saveAuth(state.auth);
+    $('pw').value = '';
+    $('loginMsg').textContent = '';
+    enterMain();
+  }).catch(function (e) {
+    $('btnLogin').disabled = false;
+    $('loginMsg').textContent = String(e.message || e);
+  });
+}
+
+function logout() {
+  clearAuth();
+  state.auth = null;
+  showLogin('잠갔습니다.');
+}
+
+/* ---------------- 화면 ---------------- */
+function enterMain() {
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  paintCache();
+  load(true);
+}
+
+function paintCache() {
+  try {
+    var raw = localStorage.getItem(KEY_CACHE);
+    if (!raw) return;
+    var o = JSON.parse(raw);
+    if (o && o.items) applyData(o, true);
+  } catch (e) { }
+}
+
+function applyData(r, quiet) {
+  state.items = r.items || [];
+  state.settings = r.settings || {};
+  state.counts = r.counts || { 대기: 0, 완료: 0, 전체: state.items.length };
+  $('cWait').textContent = state.counts['대기'] || 0;
+  $('cDone').textContent = state.counts['완료'] || 0;
+  $('cAll').textContent = state.counts['전체'] || state.items.length;
+  $('topTime').textContent = (quiet ? '' : '기준 ') + (r.time || '');
+  renderSettings();
+  renderList();
+  var br = bridge();
+  if (br && br.onPendingCount) {
+    try { br.onPendingCount(String(state.counts['대기'] || 0)); } catch (e) { }
+  }
+}
+
+function load(showToast) {
+  if (!state.auth) { showLogin(); return; }
+  if (state.busy) return;
+  state.busy = true;
+  api({ action: 'list', session: state.auth.session }).then(function (r) {
+    state.busy = false;
+    if (!r.ok) {
+      if (r.error === 'unauthorized') { clearAuth(); state.auth = null; showLogin('다시 열어 주세요. (30일이 지났거나 서버가 바뀌었습니다)'); return; }
+      toast('불러오지 못했습니다: ' + (r.message || r.error || ''));
+      return;
+    }
+    applyData(r);
+    try { localStorage.setItem(KEY_CACHE, JSON.stringify({ items: r.items, settings: r.settings, counts: r.counts, time: r.time })); } catch (e) { }
+    if (showToast) toast('최신 상태입니다');
+  }).catch(function (e) {
+    state.busy = false;
+    toast(String(e.message || e));
+  });
+}
+
+var TOGGLE_ORDER = ['gyeryong_alert', 'health_mail', 'closing_notice', 'contract'];
+var TOGGLE_NAME = { gyeryong_alert: '계룡알림', health_mail: '보건소메일', closing_notice: '종료안내문', contract: '계약서' };
+
+function renderSettings() {
+  var box = $('toggles');
+  box.innerHTML = '';
+  TOGGLE_ORDER.forEach(function (code) {
+    var s = state.settings[code] || { value: 'OFF' };
+    var on = String(s.value || 'OFF').toUpperCase() === 'ON';
+    var d = document.createElement('div');
+    d.className = 'toggle' + (on ? ' on' : '');
+    d.innerHTML = '<span class="tname">' + esc(TOGGLE_NAME[code]) + '</span>' +
+      '<button class="switch' + (on ? ' on' : '') + '" data-code="' + code + '" aria-label="' + esc(TOGGLE_NAME[code]) + ' 자동결제"></button>';
+    box.appendChild(d);
+  });
+  Array.prototype.forEach.call(box.querySelectorAll('.switch'), function (b) {
+    b.addEventListener('click', function () { toggleSetting(b.getAttribute('data-code'), b); });
+  });
+}
+
+function toggleSetting(code, btn) {
+  if (state.busy) return;
+  var cur = (state.settings[code] && String(state.settings[code].value).toUpperCase() === 'ON');
+  var next = cur ? 'OFF' : 'ON';
+  var label = TOGGLE_NAME[code] || code;
+  if (next === 'ON' && !confirm(label + ' 자동결제를 켤까요?\n켜면 ' + label + ' 은(는) 사람 확인 없이 발송됩니다.')) return;
+  btn.disabled = true;
+  api({ action: 'setSetting', session: state.auth.session, code: code, value: next, by: '결재함' }).then(function (r) {
+    btn.disabled = false;
+    if (!r.ok) { toast('바꾸지 못했습니다: ' + (r.message || r.error || '')); return; }
+    state.settings = r.settings || state.settings;
+    renderSettings();
+    toast(label + ' 자동결제 ' + next);
+  }).catch(function (e) {
+    btn.disabled = false;
+    toast(String(e.message || e));
+  });
+}
+
+function statusChip(s) {
+  var cls = s === '대기' ? 'wait' : ((s === '완료' || s === '승인') ? 'done' : (s === '반려' || s === '실패' ? 'no' : ''));
+  return '<span class="chip ' + cls + '">' + esc(s) + '</span>';
+}
+
+function filtered() {
+  var t = state.tab;
+  return state.items.filter(function (it) {
+    if (t === 'wait') return it.status === '대기';
+    if (t === 'done') return it.status === '완료' || it.status === '승인' || it.status === '발송중';
+    return true;
+  });
+}
+
+function renderList() {
+  var box = $('list');
+  var items = filtered();
+  box.innerHTML = '';
+  $('empty').classList.toggle('hidden', items.length > 0);
+  $('empty').textContent = state.tab === 'wait' ? '결재할 건이 없습니다.' : '표시할 건이 없습니다.';
+  items.forEach(function (it) {
+    var card = document.createElement('div');
+    card.className = 'card';
+    var sum = it.summary || '';
+    card.innerHTML =
+      '<div class="card-top">' + statusChip(it.status) +
+      '<span class="chip">' + esc(it.typeName || it.type) + '</span>' +
+      '<span class="card-when">' + esc(shortTime(it.created)) + '</span></div>' +
+      '<div class="card-target">' + esc(it.target || '(대상자 없음)') + '</div>' +
+      '<div class="card-title">' + esc(it.title || '') + '</div>' +
+      (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '');
+    if (it.status === '대기') {
+      var acts = document.createElement('div');
+      acts.className = 'card-acts';
+      acts.innerHTML = '<button class="danger" data-act="reject">반려</button>' +
+        '<button class="primary" data-act="approve">승인·발송</button>';
+      card.appendChild(acts);
+      acts.querySelector('[data-act="approve"]').addEventListener('click', function (e) { e.stopPropagation(); doApprove(it); });
+      acts.querySelector('[data-act="reject"]').addEventListener('click', function (e) { e.stopPropagation(); doReject(it); });
+    }
+    card.addEventListener('click', function () { openModal(it); });
+    box.appendChild(card);
+  });
+}
+
+function shortTime(s) {
+  var m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  if (!m) return String(s || '');
+  return Number(m[2]) + '/' + Number(m[3]) + ' ' + m[4] + ':' + m[5];
+}
+
+/* ---------------- 상세 모달 ---------------- */
+function openModal(it) {
+  state.detail = it;
+  $('mType').textContent = it.typeName || it.type || '';
+  $('mTarget').textContent = it.target || '(대상자 없음)';
+  $('mStatus').innerHTML = statusChip(it.status);
+  $('mTo').textContent = it.to || '—';
+  $('mTitle').textContent = it.title || '—';
+  $('mBody').textContent = it.body ? it.body : '(본문이 비어 있습니다)';
+  $('mCreated').textContent = it.created || '—';
+  $('mHandled').textContent = it.handled || '—';
+  $('mMemo').textContent = it.memo || '—';
+
+  var files = $('mFiles');
+  files.innerHTML = '';
+  if (it.attachUrl) {
+    files.insertAdjacentHTML('beforeend', '<a href="' + esc(it.attachUrl) + '" target="_blank" rel="noopener">' +
+      '📎 ' + esc(it.attachName || '첨부 파일 열기') + '<span class="url">열기</span></a>');
+  } else if (it.attachName) {
+    files.insertAdjacentHTML('beforeend', '<a href="#" onclick="return false">📎 ' + esc(it.attachName) + '<span class="url">파일 없음</span></a>');
+  }
+  if (it.link) {
+    var docLabel = (it.type === 'closing_notice' || it.type === 'contract') ? '✍️ 전자서명 문서 미리보기' : '🔗 원문 열기';
+    files.insertAdjacentHTML('beforeend', '<a href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
+      docLabel + '<span class="url">열기</span></a>');
+  }
+  if (!files.children.length) files.innerHTML = '<div class="card-sum">첨부·문서 링크가 없습니다.</div>';
+
+  var pending = it.status === '대기';
+  $('btnApprove').classList.toggle('hidden', !pending);
+  $('btnReject').classList.toggle('hidden', !pending);
+  $('modal').classList.remove('hidden');
+}
+
+function closeModal() {
+  $('modal').classList.add('hidden');
+  state.detail = null;
+}
+
+/* ---------------- 승인 / 반려 ---------------- */
+function doApprove(it) {
+  var msg;
+  if (it.type === 'health_mail') {
+    msg = '보건소로 메일을 실제로 보냅니다.\n\n받는 곳: ' + (it.to || '(수신자 없음)') + '\n제목: ' + it.title + '\n\n보낼까요?';
+  } else if (it.type === 'closing_notice' || it.type === 'contract') {
+    msg = (it.typeName || '전자서명') + ' 문서를 전자서명 앱에서 [발송]으로 표시합니다.\n\n대상자: ' + it.target + '\n\n진행할까요?';
+  } else if (it.type === 'gyeryong_alert') {
+    msg = '계룡시청 재등록을 승인합니다.\n\n제목: ' + it.title + '\n\n앱에서 재등록 화면이 열립니다.';
+  } else {
+    msg = '승인할까요?';
+  }
+  if (!confirm(msg)) return;
+
+  var br = bridge();
+  if (it.type === 'gyeryong_alert' && !br) {
+    if (!confirm('앱 밖(브라우저)에서 열려 있어 재등록 화면을 자동으로 열 수 없습니다.\n상태만 승인으로 바꿀까요?')) return;
+  }
+
+  busyApprove(true);
+  api({ action: 'approve', session: state.auth.session, id: it.id }).then(function (r) {
+    busyApprove(false);
+    if (!r.ok) {
+      toast('발송하지 못했습니다: ' + (r.memo || r.error || ''));
+      load(false);
+      return;
+    }
+    var item = r.item || it;
+    if (it.type === 'gyeryong_alert' && br && br.openReRegister) {
+      try { br.openReRegister(it.id, it.title || '', it.body || ''); } catch (e) { }
+      toast('승인했습니다. 재등록 화면을 엽니다.');
+    } else if (it.type === 'health_mail') {
+      toast('메일을 보냈습니다.');
+    } else if (it.type === 'closing_notice' || it.type === 'contract') {
+      toast('발송으로 표시했습니다. 안내문자는 전자서명 앱에서 보내세요.');
+    } else {
+      toast('승인했습니다.');
+    }
+    closeModal();
+    load(false);
+  }).catch(function (e) {
+    busyApprove(false);
+    toast(String(e.message || e));
+  });
+}
+
+function busyApprove(on) {
+  $('btnApprove').disabled = on;
+  $('btnReject').disabled = on;
+  $('btnApprove').textContent = on ? '처리 중…' : '승인·발송';
+}
+
+function doReject(it) {
+  var reason = prompt('반려 사유를 적어 주세요(비워도 됩니다).', '');
+  if (reason === null) return;
+  api({ action: 'reject', session: state.auth.session, id: it.id, reason: reason }).then(function (r) {
+    if (!r.ok) { toast('반려하지 못했습니다: ' + (r.memo || r.error || '')); return; }
+    toast('반려했습니다.');
+    closeModal();
+    load(false);
+  }).catch(function (e) { toast(String(e.message || e)); });
+}
+
+function syncEsign() {
+  if (state.busy) return;
+  if (!confirm('전자서명 앱의 [대기] 문서(종료안내문·계약서)를 결재함으로 가져옵니다.\n가져올까요?')) return;
+  state.busy = true;
+  toast('전자서명 앱에서 가져오는 중…');
+  api({ action: 'syncEsignPending', session: state.auth.session }).then(function (r) {
+    state.busy = false;
+    if (!r.ok) { toast('가져오지 못했습니다: ' + (r.memo || r.error || '')); return; }
+    toast(r.count ? '새 결재 건 ' + r.count + '개를 가져왔습니다.' : '가져올 새 대기 건이 없습니다.');
+    load(false);
+  }).catch(function (e) { state.busy = false; toast(String(e.message || e)); });
+}
+
+/* ---------------- 연결 ---------------- */
+document.addEventListener('DOMContentLoaded', function () {
+  $('btnLogin').addEventListener('click', login);
+  $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
+  $('btnReload').addEventListener('click', function () { load(true); });
+  $('btnSync').addEventListener('click', syncEsign);
+  $('btnLogout').addEventListener('click', logout);
+  $('btnClose').addEventListener('click', closeModal);
+  $('btnApprove').addEventListener('click', function () { if (state.detail) doApprove(state.detail); });
+  $('btnReject').addEventListener('click', function () { if (state.detail) doReject(state.detail); });
+  $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) {
+    b.addEventListener('click', function () {
+      Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      state.tab = b.getAttribute('data-tab');
+      renderList();
+    });
+  });
+
+  state.auth = readAuth();
+  if (state.auth) {
+    api({ action: 'me', session: state.auth.session }).then(function (r) {
+      if (r.ok) enterMain();
+      else { clearAuth(); state.auth = null; showLogin(''); }
+    }).catch(function () {
+      // 서버에 잠깐 못 붙어도 저장한 화면부터 보여 준다.
+      enterMain();
+    });
+  } else {
+    showLogin('');
+  }
+});
