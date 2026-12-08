@@ -82,6 +82,9 @@ button:disabled { opacity: .5; }
 .chip.wait { background: #FFF6E0; color: var(--amber); border-color: #F0DFB4; }
 .chip.done { background: #E6F4EC; color: #1B6B4A; border-color: #BFE2CE; }
 .chip.no { background: #FBEAE8; color: var(--red); border-color: #F0C9C4; }
+.chip.plan { background: #EEF3FF; color: #3B5BB5; border-color: #C9D6F5; }
+.card.planned { background: #FBFCFE; border-style: dashed; }
+.plan-note { margin-top: 6px; font-size: 12px; color: #3B5BB5; }
 .card-when { margin-left: auto; color: var(--gray); font-size: 11.5px; }
 .card-target { font-weight: 800; font-size: 15.5px; }
 .card-title { margin-top: 2px; font-size: 14px; color: #24312B; }
