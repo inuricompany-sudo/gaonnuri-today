@@ -329,13 +329,15 @@
   function snap() {
     var src = $('slip');
     var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-10000px;top:0;width:760px;background:#fff;padding:18px;z-index:-1';
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:18px;background:#fff;z-index:-1';
     var clone = src.cloneNode(true);
     clone.style.width = '720px';
     clone.style.maxWidth = 'none';
     box.appendChild(clone);
     document.body.appendChild(box);
-    return html2canvas(box, { scale: 2, backgroundColor: '#ffffff', useCORS: true, logging: false })
+    var w = Math.ceil(box.getBoundingClientRect().width) || 756;
+    var h = Math.ceil(box.getBoundingClientRect().height) || 400;
+    return html2canvas(box, { scale: 2, width: w, height: h, windowWidth: w + 20, backgroundColor: '#ffffff', useCORS: true, logging: false })
       .then(function (canvas) { document.body.removeChild(box); return canvas; })
       .catch(function (e) { try { document.body.removeChild(box); } catch (x) {} throw e; });
   }
