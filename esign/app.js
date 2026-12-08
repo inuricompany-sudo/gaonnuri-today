@@ -29,6 +29,10 @@
           A4 페이지 편집·서식 툴바·표·이미지, 자동입력·체크박스·글쓰기·서명란 필드,
           양식은 시트 '양식목록'에 저장하고 그 양식으로 서명 링크 발급 → 수신자 작성 → A4 PDF 보관.
           양식 만들기/편집은 관리자 화면에만 보이고, 저장·삭제 API도 서버에서 관리자만 허용.
+   · v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역)을 이폼사인 `(서식4)`와 동일하게 채움 —
+          이용자 이름 외 13칸(➀ 합계·정부지원·본인부담 × 합계/표준/부가, 부가서비스 내용,
+          ➁ 표준서비스 총가격·본인부담금 × 기준/자율)을 총액·정부지원금·추가금에서 자동 계산,
+          부가서비스가 없으면 '해당없음'. 관리자 작성화면에 추가(부가)서비스 금액·내용 칸 추가.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -324,6 +328,48 @@ function isDone(f) {
 function doneCount() {
   var n = 0; reqFields().forEach(function (f) { if (isDone(f)) n++; }); return n;
 }
+/* v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역) 자동 계산 — 이폼사인 `(서식4)`와 같은 값
+   · 총액(total) = 표준서비스 + 부가서비스(add), 정부지원(gov)은 표준서비스에만 붙는다
+   · 본인부담(self) = 총액 - 정부지원 (비어 있으면 계산해서 채운다)
+   · 부가서비스 금액이 없으면 이폼사인처럼 '해당없음' */
+function pfNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+function moneyFmt(n) {
+  if (n == null || n === '' || isNaN(n)) return '';
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+function sanmoCalc(pf) {
+  pf = pf || {};
+  var t0 = pfNum(pf.total), g0 = pfNum(pf.gov), s0 = pfNum(pf.self), a0 = pfNum(pf.add);
+  var m = {
+    t: t0 === '' ? null : Number(t0),
+    g: g0 === '' ? null : Number(g0),
+    s: s0 === '' ? null : Number(s0),
+    a: a0 === '' ? 0 : Number(a0)
+  };
+  if (m.s == null && m.t != null && m.g != null) m.s = m.t - m.g;
+  if (m.g == null && m.t != null && m.s != null) m.g = m.t - m.s;
+  return m;
+}
+function calcVal(key, pf) {
+  var m = sanmoCalc(pf), has = m.t != null, hasS = m.s != null;
+  var noAdd = m.a ? moneyFmt(m.a) : '해당없음';
+  switch (key) {
+    case 'tot_sum': return moneyFmt(m.t);                        // ➀ 합계 - 합계
+    case 'tot_std': return has ? moneyFmt(m.t - m.a) : '';        // ➀ 합계 - 표준서비스
+    case 'tot_add': return has ? noAdd : '';                      // ➀ 합계 - 부가서비스
+    case 'gov_sum': return moneyFmt(m.g);                        // ➀ 정부지원 - 합계
+    case 'gov_std': return moneyFmt(m.g);                        // ➀ 정부지원 - 표준서비스
+    case 'self_sum': return moneyFmt(m.s);                       // ➀ 본인부담 - 합계
+    case 'self_std': return hasS ? moneyFmt(m.s - m.a) : '';      // ➀ 본인부담 - 표준서비스
+    case 'self_add': return hasS ? noAdd : '';                    // ➀ 본인부담 - 부가서비스
+    case 'addmemo': return String((pf || {}).addMemo || '').trim() || (has ? '해당없음' : '');
+    case 'price_std': return has ? moneyFmt(m.t - m.a) : '';      // ➁ 총 가격 - 기준
+    case 'price_auto': return has ? '해당없음' : '';              // ➁ 총 가격 - 자율
+    case 'selfp_std': return hasS ? moneyFmt(m.s - m.a) : '';     // ➁ 본인부담금 - 기준
+    case 'selfp_auto': return hasS ? '해당없음' : '';             // ➁ 본인부담금 - 자율
+  }
+  return '';
+}
 function valOf(f, c) {
   var t = todayParts();
   var pf = (c && c.prefill) || {};
@@ -331,6 +377,7 @@ function valOf(f, c) {
     var k0 = f.src.slice(2);
     return pf[k0] == null ? '' : String(pf[k0]);
   }
+  if (f.src && f.src.indexOf('calc:') === 0) return calcVal(f.src.slice(5), pf);
   switch (f.src) {
     case 'name': return c.name || '';
     case 'birth': return c.birth || '';
@@ -2010,6 +2057,9 @@ function renderCreate() {
       '<div class="formrow"><label>총 금액</label><input id="s_total" inputmode="numeric" autocomplete="off" placeholder="예: 1,644,000"></div></div>' +
       '<div class="g2"><div class="formrow"><label>정부지원금</label><input id="s_gov" inputmode="numeric" autocomplete="off" placeholder="예: 1,479,600"></div>' +
       '<div class="formrow"><label>본인부담금</label><input id="s_self" inputmode="numeric" autocomplete="off" placeholder="예: 164,400"></div></div>' +
+      '<div class="g2"><div class="formrow"><label>추가(부가)서비스 금액 (선택)</label><input id="s_add" inputmode="numeric" autocomplete="off" placeholder="없으면 비움"></div>' +
+      '<div class="formrow"><label>부가서비스 내용 (선택)</label><input id="s_addMemo" autocomplete="off" placeholder="예: 첫째 등하원 서비스"></div></div>' +
+      '<div class="muted small" style="margin:-4px 0 10px 2px">6쪽 계약금액 산출내역은 위 금액으로 자동 계산됩니다(표준·부가·본인부담, 없으면 해당없음).</div>' +
       '<div class="g2"><div class="formrow"><label>제공인력(관리사)</label><input id="s_worker" placeholder="예: 김용미"></div>' +
       '<div class="formrow"><label>제공인력 연락처</label><input id="s_workerPhone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
@@ -2046,6 +2096,21 @@ function renderCreate() {
   });
   var sdEl = b.querySelector('#s_days');
   if (sdEl) sdEl.addEventListener('input', function () { sdEl.dataset.touched = '1'; });
+
+  /* 산모계약서: 총액·정부지원금을 넣으면 본인부담금을 채웁니다 (직접 고친 칸은 그대로) */
+  function syncSanmoSelf() {
+    var sf = b.querySelector('#s_self');
+    if (!sf || sf.dataset.touched) return;
+    var tt = cv0('s_total').replace(/[^0-9]/g, ''), gg = cv0('s_gov').replace(/[^0-9]/g, '');
+    if (!tt || !gg) return;
+    var n2 = Number(tt) - Number(gg);
+    if (n2 >= 0) sf.value = String(n2).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  ['s_total', 's_gov'].forEach(function (id) {
+    var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncSanmoSelf);
+  });
+  var selfEl = b.querySelector('#s_self');
+  if (selfEl) selfEl.addEventListener('input', function () { selfEl.dataset.touched = '1'; });
 
   /* 양식 전환 */
   var sel = b.querySelector('#c_type');
@@ -2163,6 +2228,7 @@ function renderCreate() {
           birth: cv('s_birth'),
           days: cv('s_days').replace(/[^0-9]/g, ''),
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
+          add: cv('s_add'), addMemo: cv('s_addMemo'),
           worker: cv('s_worker'), workerPhone: cv('s_workerPhone')
         }
       };
