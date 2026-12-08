@@ -33,6 +33,7 @@
           이용자 이름 외 13칸(➀ 합계·정부지원·본인부담 × 합계/표준/부가, 부가서비스 내용,
           ➁ 표준서비스 총가격·본인부담금 × 기준/자율)을 총액·정부지원금·추가금에서 자동 계산,
           부가서비스가 없으면 '해당없음'. 관리자 작성화면에 추가(부가)서비스 금액·내용 칸 추가.
+          4·7쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -329,9 +330,9 @@ function doneCount() {
   var n = 0; reqFields().forEach(function (f) { if (isDone(f)) n++; }); return n;
 }
 /* v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역) 자동 계산 — 이폼사인 `(서식4)`와 같은 값
-   · 총액(total) = 표준서비스 + 부가서비스(add), 정부지원(gov)은 표준서비스에만 붙는다
-   · 본인부담(self) = 총액 - 정부지원 (비어 있으면 계산해서 채운다)
-   · 부가서비스 금액이 없으면 이폼사인처럼 '해당없음' */
+   · total·self 는 4·7쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
+   · 6쪽 ➀ 합계와 본인부담은 '표준 + 부가', 정부지원은 표준에만 붙는다 (이폼사인 완료본 대조)
+   · 본인부담(self)이 비어 있으면 총액 - 정부지원으로 채우고, 부가서비스가 없으면 '해당없음' */
 function pfNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
 function moneyFmt(n) {
   if (n == null || n === '' || isNaN(n)) return '';
@@ -354,18 +355,18 @@ function calcVal(key, pf) {
   var m = sanmoCalc(pf), has = m.t != null, hasS = m.s != null;
   var noAdd = m.a ? moneyFmt(m.a) : '해당없음';
   switch (key) {
-    case 'tot_sum': return moneyFmt(m.t);                        // ➀ 합계 - 합계
-    case 'tot_std': return has ? moneyFmt(m.t - m.a) : '';        // ➀ 합계 - 표준서비스
+    case 'tot_sum': return has ? moneyFmt(m.t + m.a) : '';        // ➀ 합계 - 합계 (표준+부가)
+    case 'tot_std': return has ? moneyFmt(m.t) : '';              // ➀ 합계 - 표준서비스
     case 'tot_add': return has ? noAdd : '';                      // ➀ 합계 - 부가서비스
     case 'gov_sum': return moneyFmt(m.g);                        // ➀ 정부지원 - 합계
     case 'gov_std': return moneyFmt(m.g);                        // ➀ 정부지원 - 표준서비스
-    case 'self_sum': return moneyFmt(m.s);                       // ➀ 본인부담 - 합계
-    case 'self_std': return hasS ? moneyFmt(m.s - m.a) : '';      // ➀ 본인부담 - 표준서비스
+    case 'self_sum': return hasS ? moneyFmt(m.s + m.a) : '';      // ➀ 본인부담 - 합계 (표준+부가)
+    case 'self_std': return hasS ? moneyFmt(m.s) : '';            // ➀ 본인부담 - 표준서비스
     case 'self_add': return hasS ? noAdd : '';                    // ➀ 본인부담 - 부가서비스
     case 'addmemo': return String((pf || {}).addMemo || '').trim() || (has ? '해당없음' : '');
-    case 'price_std': return has ? moneyFmt(m.t - m.a) : '';      // ➁ 총 가격 - 기준
+    case 'price_std': return has ? moneyFmt(m.t) : '';            // ➁ 총 가격 - 기준
     case 'price_auto': return has ? '해당없음' : '';              // ➁ 총 가격 - 자율
-    case 'selfp_std': return hasS ? moneyFmt(m.s - m.a) : '';     // ➁ 본인부담금 - 기준
+    case 'selfp_std': return hasS ? moneyFmt(m.s) : '';           // ➁ 본인부담금 - 기준
     case 'selfp_auto': return hasS ? '해당없음' : '';             // ➁ 본인부담금 - 자율
   }
   return '';
@@ -2054,12 +2055,12 @@ function renderCreate() {
       '<div class="g2"><div class="formrow"><label>계약기간 시작</label><input id="s_start" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div>' +
       '<div class="formrow"><label>계약기간 종료</label><input id="s_end" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div></div>' +
       '<div class="g2"><div class="formrow"><label>일수(일간)</label><input id="s_days" inputmode="numeric" autocomplete="off" placeholder="시작·종료일 입력 시 자동"></div>' +
-      '<div class="formrow"><label>총 금액</label><input id="s_total" inputmode="numeric" autocomplete="off" placeholder="예: 1,644,000"></div></div>' +
+      '<div class="formrow"><label>총 금액 (표준서비스)</label><input id="s_total" inputmode="numeric" autocomplete="off" placeholder="예: 1,644,000"></div></div>' +
       '<div class="g2"><div class="formrow"><label>정부지원금</label><input id="s_gov" inputmode="numeric" autocomplete="off" placeholder="예: 1,479,600"></div>' +
       '<div class="formrow"><label>본인부담금</label><input id="s_self" inputmode="numeric" autocomplete="off" placeholder="예: 164,400"></div></div>' +
       '<div class="g2"><div class="formrow"><label>추가(부가)서비스 금액 (선택)</label><input id="s_add" inputmode="numeric" autocomplete="off" placeholder="없으면 비움"></div>' +
       '<div class="formrow"><label>부가서비스 내용 (선택)</label><input id="s_addMemo" autocomplete="off" placeholder="예: 첫째 등하원 서비스"></div></div>' +
-      '<div class="muted small" style="margin:-4px 0 10px 2px">6쪽 계약금액 산출내역은 위 금액으로 자동 계산됩니다(표준·부가·본인부담, 없으면 해당없음).</div>' +
+      '<div class="muted small" style="margin:-4px 0 10px 2px">6쪽 계약금액 산출내역은 위 금액으로 자동 계산됩니다 — 표준+부가·본인부담, 부가가 없으면 해당없음. 추가금은 본인부담으로 계산합니다.</div>' +
       '<div class="g2"><div class="formrow"><label>제공인력(관리사)</label><input id="s_worker" placeholder="예: 김용미"></div>' +
       '<div class="formrow"><label>제공인력 연락처</label><input id="s_workerPhone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
