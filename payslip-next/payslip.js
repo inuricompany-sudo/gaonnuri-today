@@ -824,12 +824,13 @@
     Array.prototype.forEach.call(clone.querySelectorAll('input'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
 
     var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:0;background:#ffffff;z-index:-1';
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:18px;background:#ffffff;z-index:-1';
     box.appendChild(clone);
     document.body.appendChild(box);
-    var w = 722, h = Math.ceil(clone.getBoundingClientRect().height) || 560;
-    return html2canvas(clone, {
-      scale: 2, width: w, height: h, windowWidth: 780,
+    var w = Math.ceil(box.getBoundingClientRect().width) || 758;
+    var h = Math.ceil(box.getBoundingClientRect().height) || 600;
+    return html2canvas(box, {
+      scale: 2, width: w, height: h, windowWidth: 820,
       backgroundColor: '#ffffff', useCORS: true, logging: false
     }).then(function (canvas) {
       document.body.removeChild(box);
