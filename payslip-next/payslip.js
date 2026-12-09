@@ -731,7 +731,7 @@
       });
     }
     if (d.autoFull === false) S.autoFull = false;
-    S.noteTouched = true;
+    S.noteTouched = !!(S.note && S.note !== buildNote());
     syncManualFlags();
     paint();
   }
@@ -1031,6 +1031,15 @@
     });
     $('sheetBody').addEventListener('input', function (e) {
       var t = e.target;
+      if (sheetKind === 'tax' && t.id === 'shTax') {
+        var tv = digits(t.value);
+        t.value = tv ? Number(tv).toLocaleString('ko-KR') : '';
+        S.tax = Number(tv) || 0;
+        S.taxMode = 'manual';
+        recalc();
+        paintTaxSum();
+        return;
+      }
       if (sheetKind === 'rows') {
         if (t.id === 'shDaily') {
           var d = digits(t.value);
