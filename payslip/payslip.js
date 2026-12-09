@@ -969,7 +969,7 @@
   }
 
   var sharing = false;
-  function sharePng() {
+  function sharePng(quiet) {
     if (sharing) return;
     var btn = $('btnShare');
     var cached = !!(pngCache.blob && pngCache.sig === pngSig());
@@ -986,7 +986,7 @@
       }
       navigator.share({ files: [file], title: shareTitle() }).then(function () {
         sharing = false; if (btn) btn.disabled = false;
-        toast('보내기를 마쳤습니다.');
+        if (!quiet) toast('보내기를 마쳤습니다.');
       }).catch(function (err) {
         sharing = false; if (btn) btn.disabled = false;
         if (err && err.name === 'AbortError') return;      /* 사용자가 그만두었습니다 */
@@ -1013,7 +1013,7 @@
     toast(kind === 'unsupported'
       ? '휴대폰에서는 클립보드 이미지 붙여넣기가 잘 안 됩니다. 카톡으로 바로 보냅니다.'
       : '클립보드 복사가 막혔습니다. 카톡으로 바로 보내거나 PNG로 저장합니다.');
-    if (shareSupported()) { sharePng(); return; }
+    if (shareSupported()) { sharePng(true); return; }
     getPng().then(function (blob) {
       downloadPng(blob);
       openImgSheet(blob, 'PNG 파일을 저장했습니다. 아래 이미지를 길게 눌러 저장하거나 보낼 수도 있습니다.');
@@ -1356,7 +1356,7 @@
     });
     $('btnLock').addEventListener('click', lock);
     $('btnPng').addEventListener('click', savePng);
-    $('btnShare').addEventListener('click', sharePng);
+    $('btnShare').addEventListener('click', function () { sharePng(); });
     $('btnCopy').addEventListener('click', copyPng);
     $('btnSave').addEventListener('click', save);
     /* 정식 이미지 미리보기 시트 */
