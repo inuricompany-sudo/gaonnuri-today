@@ -1947,11 +1947,11 @@
           '통합시트 [예정산모]의 시작일·기간을 확인해 주세요.</div>' + close;
       }
       if (loading) return head + metaHtml + sum('관리사 명부를 불러오는 중…') +
-        '<div class="mnone">관리사 명부를 불러오는 중…</div>' + close;
+        '<div class="mnone">관리사 목록을 만들고 있습니다. 잠시만 기다려 주세요.</div>' + close;
 
       var m = careMatch_(mother, start, end, careRegion_(mother));
-      var h = head + metaHtml + sum('이 기간에 근무가 잡히지 않은 관리사 <b>' +
-        (m.ok.length + m.check.length) + '명</b> · 근무가 겹치는 관리사 ' + m.busy.length + '명');
+      var h = head + metaHtml + sum('지금 부를 수 있는 <b>' + m.ok.length + '명</b> · 상태 확인 ' +
+        m.check.length + '명 · 근무가 겹치는 ' + m.busy.length + '명');
 
       if (m.ok.length) {
         var LIM = 12, showN = MATCH_MORE ? m.ok.length : Math.min(m.ok.length, LIM);
@@ -1968,8 +1968,15 @@
           (m.check.length ? '상태를 확인해야 하는 관리사는 아래에 있습니다.' : '기간을 줄이거나 다른 산모 일정을 조정해 주세요.') + '</div>';
       }
       if (m.check.length) {
+        var CLIM = 8, cshow = MATCH_MORE2 ? m.check.length : Math.min(m.check.length, CLIM);
         h += '<div class="mgrp"><span class="gt">일정은 비었지만 상태 확인</span><span class="gc">' + m.check.length + '명</span></div>';
-        for (var j = 0; j < m.check.length; j++) h += careRowHtml_(m.check[j], mother, start, end);
+        for (var j = 0; j < cshow; j++) h += careRowHtml_(m.check[j], mother, start, end);
+        if (m.check.length > cshow) {
+          h += '<button type="button" class="morebtn" data-matchmore2="1">+ ' + (m.check.length - cshow) +
+            '명 더보기 <span class="mn">▼ (전체 ' + m.check.length + '명)</span></button>';
+        } else if (MATCH_MORE2 && m.check.length > CLIM) {
+          h += '<button type="button" class="morebtn" data-matchmore2="1">접기 <span class="mn">— ' + CLIM + '명만 보기</span></button>';
+        }
       }
       if (m.busy.length) {
         var bn = [], LIM = 12;
@@ -1982,7 +1989,7 @@
       return h + close;
     }
 
-    var MATCH_MORE = false, MATCH_ARGS = null;
+    var MATCH_MORE = false, MATCH_MORE2 = false, MATCH_ARGS = null;
 
     function repaintMatch_() {
       if (!MODAL || MODAL.kind !== 'match' || !MATCH_ARGS) return;
@@ -1996,6 +2003,7 @@
       var days = careDays_(months);
       var end = (start && days) ? isoAddDays_(start, days - 1) : (start ? start : '');
       MATCH_MORE = false;
+      MATCH_MORE2 = false;
       MATCH_ARGS = { mother: mother, start: start, months: months, voucher: voucher, end: end, days: days };
       MODAL = { kind: 'match', key: mother };
       var box = document.getElementById('sheetbox');
@@ -2957,6 +2965,11 @@
       }
       if (ev.target.closest && ev.target.closest('[data-matchmore]')) {
         MATCH_MORE = !MATCH_MORE;
+        repaintMatch_();
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-matchmore2]')) {
+        MATCH_MORE2 = !MATCH_MORE2;
         repaintMatch_();
         return;
       }
