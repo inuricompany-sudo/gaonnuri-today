@@ -306,7 +306,8 @@ function markBlankField(n) {
   var m = document.createElement('div');
   m.className = 'blankmsg';
   m.textContent = '필수 입력 — 비워 두면 발송할 수 없습니다';
-  row.appendChild(m);
+  if (n.parentNode && n.parentNode.classList && n.parentNode.classList.contains('formrow')) n.insertAdjacentElement('afterend', m);
+  else row.appendChild(m);          // '변동없음' 같은 체크가 붙은 칸도 바로 아래에 붙입니다
 }
 function unmarkBlankField(n) {
   if (!n) return;
