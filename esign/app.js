@@ -38,6 +38,10 @@
           클릭 안에서 동기 execCommand('copy')로 먼저 복사 → 발송 표시 → 0.3초 뒤 카톡 배너.
           (예전에는 비동기 clipboard를 걸고 곧바로 카톡을 열어, 포커스를 잃는 순간 복사가 취소됐음)
           동기 복사가 막히면 안내문을 띄워 길게 눌러 복사하게 하고, [링크만 복사]도 같은 방식으로.
+   · v57(2026-12-09, 예찬님 지시): 발송 전 공란 검증 — 필수 칸이 하나라도 비어 있으면
+          [링크 만들기]가 서버에 만들기(발송) 요청을 보내지 않고 "공란이 있습니다: 항목명"을 띄웁니다.
+          비어 있는 칸은 빨간 테두리로 표시하고 첫 칸으로 스크롤·포커스를 옮깁니다.
+          수신자 화면도 체크·서명이 비어 있으면 같은 형식으로 항목 이름을 알려 줍니다(제출 차단).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -240,6 +244,95 @@ function toast(msg) {
   setTimeout(function () { t.style.transition = 'opacity .3s'; t.style.opacity = '0'; }, 1600);
   setTimeout(function () { t.remove(); }, 2000);
 }
+/* ---------------- v57: 발송 전 공란 검증 ----------------
+   · 작성(발송인) 화면: [링크 만들기] = 링크를 만들어 보내는 첫 동작이라, 누를 때 필수 칸을 모두 확인합니다.
+     비어 있으면 서버에 만들기 요청을 보내지 않고 "공란이 있습니다: 항목명"을 띄웁니다.
+   · 수신자 화면: 체크·서명이 비어 있으면 제출하지 않고 같은 형식으로 알려 줍니다.
+   · 디자인 가이드 6.5(오류 = 테두리 bad + 무엇이 문제인지 한 줄) · 13.3(누르면 어디가 빠졌는지 알려 줌) */
+function blankNotice(labels) { return '공란이 있습니다: ' + labels.join(', '); }
+
+/* 작성 화면 양식별 필수 칸 — 화면에 보이는 순서대로 [입력칸 id, 항목 이름] */
+var CREATE_REQ = {
+  contract: [
+    ['c_name', '관리사 성명'], ['c_jumin', '주민등록번호'], ['c_phone', '연락처'],
+    ['c_start', '계약기간 시작'], ['c_end', '계약기간 종료'], ['c_addr', '관리사 주소']
+  ],
+  close: [
+    ['x_name', '이용자(산모) 성명'], ['x_phone', '연락처'], ['x_worker', '제공인력(관리사)'],
+    ['x_start', '서비스 시작일'], ['x_end', '서비스 종료일'], ['x_voucher', '이용유형(바우처)'],
+    ['x_term', '서비스기간(일수)'], ['x_beforePeriod', '기존 제공기간'], ['x_afterPeriod', '변경 제공기간'],
+    ['x_beforeWorker', '기존 제공인력'], ['x_afterWorker', '변경 제공인력'], ['x_apply', '변경 적용일']
+  ],
+  sanmo: [
+    ['s_name', '이용자(산모) 성명'], ['s_birth', '생년월일'], ['s_phone', '연락처'], ['s_addr', '주소'],
+    ['s_start', '계약기간 시작'], ['s_end', '계약기간 종료'], ['s_days', '일수(일간)'],
+    ['s_total', '총 금액'], ['s_gov', '정부지원금'], ['s_self', '본인부담금'],
+    ['s_worker', '제공인력(관리사)'], ['s_workerPhone', '제공인력 연락처']
+  ],
+  custom: [
+    ['q_name', '받는 분 성명'], ['q_phone', '연락처'], ['q_start', '시작일'], ['q_end', '종료일']
+  ]
+};
+function createFormKind(type) {
+  var s = String(type || '');
+  if (s.indexOf('tpl:') === 0) return 'custom';
+  if (s === '서비스 종료안내문') return 'close';
+  if (s === '산모계약서') return 'sanmo';
+  return 'contract';
+}
+function createBlanks(kind, root) {
+  var out = [];
+  (CREATE_REQ[kind] || []).forEach(function (r) {
+    var n = root.querySelector('#' + r[0]);
+    if (!n) return;                          // 다른 양식의 칸은 화면에 없으므로 건너뜀
+    if (!String(n.value == null ? '' : n.value).trim()) out.push({ el: n, label: r[1] });
+  });
+  if (kind === 'custom') {                   // 커스텀 양식의 자동입력 항목도 값이 들어가야 합니다
+    root.querySelectorAll('.q_var').forEach(function (n) {
+      if (!String(n.value == null ? '' : n.value).trim()) {
+        out.push({ el: n, label: String(n.getAttribute('data-var') || '자동입력 항목') });
+      }
+    });
+  }
+  return out;
+}
+/* 한 칸 표시: 빨간 테두리 + 칸 아래 한 줄 (칸마다 같은 문구를 반복하지 않습니다) */
+function markBlankField(n) {
+  if (!n) return;
+  n.classList.add('blank');
+  try { n.setAttribute('aria-invalid', 'true'); } catch (e) {}
+  var row = n.closest ? n.closest('.formrow') : null;
+  if (!row || row.querySelector('.blankmsg')) return;
+  var m = document.createElement('div');
+  m.className = 'blankmsg';
+  m.textContent = '필수 입력 — 비워 두면 발송할 수 없습니다';
+  row.appendChild(m);
+}
+function unmarkBlankField(n) {
+  if (!n) return;
+  n.classList.remove('blank');
+  try { n.removeAttribute('aria-invalid'); } catch (e) {}
+  var row = n.closest ? n.closest('.formrow') : null;
+  if (row) { var m = row.querySelector('.blankmsg'); if (m) m.remove(); }
+}
+function clearBlankMarks(root) {
+  var r = root || document;
+  Array.prototype.slice.call(r.querySelectorAll('.blank')).forEach(function (n) { n.classList.remove('blank'); });
+  Array.prototype.slice.call(r.querySelectorAll('.blankmsg')).forEach(function (n) { n.remove(); });
+}
+function showBlankAlert(box, labels) {
+  if (!box) return;
+  box.innerHTML = '<b>' + esc(blankNotice(labels)) + '</b>' +
+    '<span class="sub">빨간 칸을 채운 뒤 다시 눌러 주세요. 공란이 있는 동안에는 발송되지 않습니다.</span>';
+  box.classList.remove('hidden');
+}
+function hideBlankAlert(box) { if (box) { box.classList.add('hidden'); box.innerHTML = ''; } }
+function focusBlankNode(n) {
+  if (!n) return;
+  try { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { n.scrollIntoView(); } catch (e2) {} }
+  setTimeout(function () { try { n.focus({ preventScroll: true }); } catch (e) {} }, 320);
+}
+
 function dataUrlToBytes(u) {
   var b64 = u.split(',')[1], bin = atob(b64), n = bin.length, arr = new Uint8Array(n);
   for (var i = 0; i < n; i++) arr[i] = bin.charCodeAt(i);
@@ -332,6 +425,84 @@ function isDone(f) {
 }
 function doneCount() {
   var n = 0; reqFields().forEach(function (f) { if (isDone(f)) n++; }); return n;
+}
+
+/* v57: 수신자 화면 필수 칸 이름 — 공란 안내에 항목 이름으로 보여 줍니다 */
+var FIELD_NAMES = {
+  contract: {
+    chk1: '개인정보 수집·이용 동의 체크', chk2: '개인정보 제3자 제공 동의 체크',
+    sig1: '동의서 서명', sig2: '보안각서 서명(계룡)', sig3: '보안각서 서명(논산)',
+    sig4: '계룡 계약서 서명', sig5: '논산 계약서 서명'
+  },
+  sejong: {
+    chk1: '개인정보 수집·이용 동의 체크', chk2: '개인정보 제3자 제공 동의 체크',
+    sig1: '동의서 서명', sig2: '위탁계약서 서명', sig3: '보안각서 서명'
+  },
+  sanmo: {
+    sc1: '개인정보 처리 동의 체크', sc2: '고유식별정보 처리 동의 체크',
+    sc3: '민감정보 처리 동의 체크', sc4: '제3자 제공 동의 체크',
+    sig1: '신청인 서명', sig2: '이용계약 서명', sig3: '영수증 서명'
+  },
+  close: {
+    sig1: '산모 확인 서명',
+    chk2: '기관을 알게 된 경로', chk1: '기관 선택 기준', chk10: '충분한 설명 여부', chk5: '상담 직원 친절도',
+    chk11: '표준서비스 제공 적절성', chk7: '건강관리사 전문성', chk3: '건강관리사 친절도', chk6: '약속 날짜·시간 준수',
+    chk9: '위생관리', chk8: '불편사항 해결 노력', chk4: '서비스 도움 여부', chk12: '추천 의향', chk13: '전반적 만족도'
+  }
+};
+function fieldName(f) {
+  if (!f) return '';
+  if (f.label) return f.label;                       // 커스텀 양식은 편집기에서 붙인 이름
+  var m = FIELD_NAMES[FORM] || {};
+  if (m[f.id]) return m[f.id];
+  return (f.t === 'sign' ? '서명' : f.t === 'check' ? '체크' : f.t === 'radio' ? '선택 항목' : '입력 항목') + ' (' + f.p + '쪽)';
+}
+
+/* v57: 수신자 화면 공란 안내 — 체크·서명이 비면 빨간 테두리 + 하단 안내 상자 */
+var BLANK_SHOWN = false;
+function setBlankNote(labels) {
+  var note = document.getElementById('blankNote');
+  if (!note) {
+    note = el('<div class="blanknote" id="blankNote" role="alert"></div>');
+    document.body.appendChild(note);
+  }
+  note.innerHTML = '<b>' + esc(blankNotice(labels)) + '</b>' +
+    '<span class="sub">빨간 칸을 채우면 제출할 수 있습니다.</span>' +
+    '<span class="x" role="button" tabindex="0" aria-label="닫기">✕</span>';
+  var x = note.querySelector('.x');
+  if (x) {
+    x.addEventListener('click', hideBlankNote);
+    x.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); hideBlankNote(); } });
+  }
+}
+function hideBlankNote() {
+  BLANK_SHOWN = false;
+  var note = document.getElementById('blankNote');
+  if (note) note.remove();
+  Array.prototype.slice.call(document.querySelectorAll('.f.blank')).forEach(function (n) { n.classList.remove('blank'); });
+}
+function refreshBlankMarks() {
+  if (!BLANK_SHOWN) return;
+  var left = [];
+  reqFields().forEach(function (f) {
+    var n = fieldEls[f.id];
+    if (!n) return;
+    var done = isDone(f);
+    n.classList.toggle('blank', !done);
+    if (!done) left.push(fieldName(f));
+  });
+  if (!left.length) hideBlankNote(); else setBlankNote(left);
+}
+function showRecipientBlanks(miss) {
+  BLANK_SHOWN = true;
+  setBlankNote(miss.map(fieldName));
+  refreshBlankMarks();
+  var f = miss[0], n = fieldEls[f.id];
+  if (n) {
+    try { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { n.scrollIntoView(); } catch (e2) {} }
+    n.classList.add('flash');
+    setTimeout(function () { n.classList.remove('flash'); }, 2400);
+  }
 }
 /* v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역) 자동 계산 — 이폼사인 `(서식4)`와 같은 값
    · total·self 는 4·7쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
@@ -894,6 +1065,7 @@ function updateBar() {
     ? (DUO ? (STEP === 1 ? '다음 · 2단계 계약서' : '작성 완료 · 2건 제출하기') : '작성 완료 · 제출하기')
     : (done === 0 ? '입력 시작' : '다음 항목');
   btn.disabled = !CONSENT_OK;      // 전자서명 동의 전에는 시작할 수 없음
+  refreshBlankMarks();             // v57: 공란 안내를 띄운 뒤 칸을 채우면 빨간 표시가 하나씩 사라집니다
 }
 
 function nextUnfilled() {
@@ -1121,13 +1293,11 @@ function trimCanvas(cv) {
 /* ---------------- 제출 ---------------- */
 function openSubmitSheet() {
   var req = reqFields(), miss = req.filter(function (f) { return !isDone(f); });
-  if (miss.length) {
-    toast('아직 ' + miss.length + '개 항목이 남았습니다');
-    var f = miss[0];
-    var n = fieldEls[f.id];
-    if (n) { n.scrollIntoView({ behavior: 'smooth', block: 'center' }); n.classList.add('flash'); setTimeout(function () { n.classList.remove('flash'); }, 2400); }
+  if (miss.length) {               // v57: 공란은 항목 이름으로 알려 주고 제출하지 않습니다
+    showRecipientBlanks(miss);
     return;
   }
+  hideBlankNote();
   var sheet = el('<div class="sheet"><div class="panel">' +
     '<h3>서명을 제출할까요?</h3>' +
     '<div class="muted small">제출하면 계약서 원본에 입력한 내용과 서명이 그대로 합성되어 저장됩니다.</div>' +
@@ -1166,6 +1336,9 @@ function serverSignsOf(st) {
 }
 function doSubmit() {
   if (_submitting) return;
+  /* v57: 서버로 보내기 전에 한 번 더 확인 — 공란이 있으면 저장(발송)하지 않습니다 */
+  var leftMiss = reqFields().filter(function (f) { return !isDone(f); });
+  if (leftMiss.length) { showRecipientBlanks(leftMiss); return; }
   _submitting = true;
   var curCT = CT, curState = pickState(CT, S), curConsent = CONSENT_AT;
   showLoading(DUO ? '문서 2건을 저장하고 있어요' : '문서를 저장하고 있어요',
@@ -2121,10 +2294,26 @@ function renderCreate() {
     '<div class="formrow" style="margin-top:14px"><label>회신받을 이메일 (선택)</label>' +
     '<input id="c_mail" type="email" inputmode="email" autocomplete="off" placeholder="예: name@example.com">' +
     '<div class="muted small" style="margin:4px 0 0 2px;line-height:1.5">비워두면 드라이브 보관 폴더(종료안내문·산모계약서·관리사계약서)에만 저장합니다. 적으면 서명이 끝났을 때 완성된 PDF를 이 이메일로도 보내 드립니다.</div></div>' +
+    '<div id="c_blank" class="blankalert hidden" role="alert" style="margin-top:16px"></div>' +
     '<div style="margin-top:16px"><button class="btn" id="c_ok">링크 만들기</button></div>' +
     '<div id="c_result" style="margin-top:12px"></div>' +
     '</div><button class="btn ghost" id="c_back">목록으로</button></div>';
   b.querySelector('#c_back').addEventListener('click', function () { refreshList(); });
+
+  /* v57: 빈 칸을 채우면 그 칸의 빨간 표시를 지우고, 모두 채우면 안내 상자를 닫습니다.
+     날짜를 넣으면 일수·제공기간처럼 자동으로 채워지는 칸도 함께 지워집니다. */
+  function afterBlankFix() {
+    Array.prototype.slice.call(b.querySelectorAll('.blank')).forEach(function (n) {
+      if (String(n.value == null ? '' : n.value).trim()) unmarkBlankField(n);
+    });
+    var box = b.querySelector('#c_blank');
+    if (box && !b.querySelector('.blank')) hideBlankAlert(box);
+  }
+  if (!b._blankBound) {            // renderCreate 를 다시 불러도 한 번만 연결합니다
+    b.addEventListener('input', afterBlankFix);
+    b.addEventListener('change', afterBlankFix);
+    b._blankBound = 1;
+  }
 
   /* 숫자만 입력해도 전화번호·날짜·주민번호에 하이픈 자동 (다른 input 처리보다 먼저 연결) */
   [['c_phone', fmtPhone], ['c_jumin', fmtJumin], ['c_start', fmtDate], ['c_end', fmtDate],
@@ -2170,6 +2359,7 @@ function renderCreate() {
   var sel = b.querySelector('#c_type');
   var TPL = {};
   function showForm() {
+    clearBlankMarks(b); hideBlankAlert(b.querySelector('#c_blank'));   // v57: 양식을 바꾸면 이전 양식의 공란 표시를 지웁니다
     var custom = sel.value.indexOf('tpl:') === 0;
     var close = sel.value === '서비스 종료안내문';
     var sanmo = sel.value === '산모계약서';
@@ -2247,6 +2437,16 @@ function renderCreate() {
     var close = type === '서비스 종료안내문';
     var sanmo = type === '산모계약서';
     var p, item;
+    /* v57: 공란이 하나라도 있으면 만들기(=발송) 요청을 보내지 않습니다 */
+    clearBlankMarks(b);
+    var blanks = createBlanks(createFormKind(type), b);
+    if (blanks.length) {
+      blanks.forEach(function (x) { markBlankField(x.el); });
+      showBlankAlert(b.querySelector('#c_blank'), blanks.map(function (x) { return x.label; }));
+      focusBlankNode(blanks[0].el);
+      return;
+    }
+    hideBlankAlert(b.querySelector('#c_blank'));
     if (tplId) {
       var t = TPL[tplId];
       if (!t) { toast('양식을 다시 골라 주세요'); return; }
