@@ -344,6 +344,7 @@
       cursor:pointer;display:inline-flex;align-items:center;gap:2px;text-align:left}
     .cdws .cdcare:active{opacity:.5}
     .cdws .cdcare.cardonly{color:#b0b6b0}
+    .cdws .cdcare.pending{color:#9aa0a6;cursor:default}
     .cdws .cdcare.none{color:#9aa0a6;font-size:13px;font-weight:600;cursor:default}
     .cdmeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
     .cdmeta .cdt{font-size:11px;color:#8a8f8a}
@@ -2187,6 +2188,10 @@
            기록이 없을 때만 예전처럼 closeDocs.caregiver → [배정정보] 순으로 물러납니다. */
         var per = carePeriod_(c.mother, c.end);
         var careRows = endCareRows_(c.mother, c.end);
+        /* v62.4.1: 근무표 카드 기록을 처음 받아오는 동안(보통 2~5초)은 [배정정보] 이름을
+           회색·누를 수 없음으로만 보여 줍니다. 이름이 같은 관리사(김용미66/73)·대타 건에서
+           잠깐 잘못된 이름으로 명세서를 열어 버리는 일을 막기 위해서입니다. */
+        var pendingCare = VIEW.isPast && cd.length && !(STATS_DONE['ended'] && STATS_DONE['ended'].at) && !STATS_FAILED['ended'];
         var cItems = [], j2, cnm, cNames = [], cdays;
         if (careRows) {
           for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].days });
@@ -2204,6 +2209,8 @@
           var unit = '';
           if (!payIsWorker_(c.mother, cnm)) {          // v62: 카드 명의자·미정 — 명세서 대상 아님
             unit = '<span class="cdcare cardonly" title="카드 건 — 실근무 관리사가 아니라 급여명세서 대상이 아닙니다">' + esc(cnm) + '</span>';
+          } else if (pendingCare) {
+            unit = '<span class="cdcare pending" title="근무표 카드를 확인하는 중 — 잠시 후 실제 카드가 찍힌 관리사로 바뀝니다">' + esc(cnm) + '</span>';
           } else {
             cdays = Number(cItems[j2].days) || payDaysFor_(c.mother, cnm) || 0;
             unit = '<button type="button" class="cdcare"' +
@@ -2253,7 +2260,7 @@
     /* v62: 예정·종료 화면도 근무쌍(산모─관리사)을 그리려면 [배정정보]가 필요합니다.
        탭마다 대상 산모가 달라서, 탭별로 마지막 요청(이름 목록)을 기억해 두고
        같은 탭을 2분 안에 다시 열면 서버를 부르지 않습니다. */
-    var STATS_DONE = {}, STATS_QUEUE = false;
+    var STATS_DONE = {}, STATS_QUEUE = false, STATS_FAILED = {};
     function statsNames_(data) {
       data = data || {};
       var names = [], i, rows = data.items || [];
@@ -2287,15 +2294,16 @@
       STATS_BUSY = true;
       callApi({ action: 'motherStats', pin: PIN, mothers: names }).then(function (r) {
         STATS_BUSY = false;
-        if (!r || r.ok === false) { STATS_QUEUE = false; return; }
+        if (!r || r.ok === false) { STATS_QUEUE = false; STATS_FAILED[tab] = 1; if (!VIEW.isToday) repaintList_(); return; }
         DATA.motherStats = r.motherStats || {};
         if (r.motherAssign) DATA.motherAssign = r.motherAssign;
         STATS_AT = Date.now();
         STATS_DONE[tab] = { sig: sig, at: STATS_AT };
+        STATS_FAILED[tab] = 0;
         saveCache();
         if (VIEW.isToday) refreshModal(); else repaintList_();   // v62: 예정·종료는 관리사가 늦게 옵니다
         if (STATS_QUEUE) { STATS_QUEUE = false; loadStats(true); }
-      }, function () { STATS_BUSY = false; STATS_QUEUE = false; });
+      }, function () { STATS_BUSY = false; STATS_QUEUE = false; STATS_FAILED[tab] = 1; if (!VIEW.isToday) repaintList_(); });
     }
     /* v62: [배정정보]가 도착하면 지금 보는 탭 목록만 다시 그립니다. (스크롤 위치 유지) */
     function repaintList_() {
