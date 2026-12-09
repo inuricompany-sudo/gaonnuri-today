@@ -76,9 +76,20 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
     return d.slice(5, 7).replace(/^0/, '') + '.' + d.slice(8, 10);
   }
+  function fullDate(d) {           /* 2026-11-19 → 2026.11.19 */
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+    return d.slice(0, 4) + '.' + d.slice(5, 7) + '.' + d.slice(8, 10);
+  }
+  function monthText(m) {          /* 2026-12 → 2026년 12월 */
+    if (!/^\d{4}-\d{2}$/.test(String(m || ''))) return m || '';
+    return m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월';
+  }
   function periodText() {
     if (!S.from && !S.to) return '';
-    return (shortDate(S.from) || '') + (S.from && S.to ? ' ~ ' : '') + (shortDate(S.to) || '');
+    if (!S.from) return '~ ' + fullDate(S.to);
+    if (!S.to) return fullDate(S.from) + ' ~';
+    if (S.from.slice(0, 4) === S.to.slice(0, 4)) return fullDate(S.from) + ' ~ ' + shortDate(S.to);
+    return fullDate(S.from) + ' ~ ' + fullDate(S.to);
   }
   function moneyText(n) { return money(n, true); }
   function won(n) { return money(n) + '원'; }
@@ -257,7 +268,7 @@
     setVal('dept', S.dept);
     setVal('position', S.position);
     setVal('name', S.name);
-    setVal('month', S.month);
+    setVal('month', monthText(S.month));
     setVal('period', periodText());
     setVal('hours', S.hours);
 
@@ -1003,7 +1014,7 @@
     });
     $('f-month').addEventListener('change', function () {
       S.month = $('f-month').value || thisMonth();
-      setVal('month', S.month);
+      setVal('month', monthText(S.month));
       saveDraft();
     });
     $('btnPrefill').addEventListener('click', function () { doPrefill(); });

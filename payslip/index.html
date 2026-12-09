@@ -6,7 +6,7 @@
 <title>가온누리 급여명세서</title>
 <meta name="theme-color" content="#f7efe9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="payslip.css?v=17">
+<link rel="stylesheet" href="payslip.css?v=18">
 </head>
 <body>
 
@@ -37,9 +37,9 @@
     </div>
     <div class="bar2">
       <span id="loadState" class="state"></span>
-      <button id="btnHistory" class="icoBtn">📚 이력</button>
-      <button id="btnNew" class="icoBtn" title="새로 작성" aria-label="새로 작성">✏️</button>
-      <button id="btnLock" class="icoBtn" title="잠그기" aria-label="잠그기">🔒</button>
+      <button id="btnHistory" class="icoBtn" title="발급 이력">📚 이력</button>
+      <button id="btnNew" class="icoBtn icon" title="새로 작성" aria-label="새로 작성">✏️</button>
+      <button id="btnLock" class="icoBtn icon" title="잠그기" aria-label="잠그기">🔒</button>
     </div>
   </header>
 
@@ -47,8 +47,7 @@
 
   <main class="stage">
     <div class="tipRow">
-      <span class="tip">값을 누르면 그 자리에서 고칠 수 있습니다</span>
-      <span class="tipEditBadge" aria-hidden="true">✎ 편집</span>
+      <span class="tip">값을 눌러 고칩니다 · 회색 글씨는 산모별 내역</span>
     </div>
 
     <div class="slip" id="slip">
@@ -173,6 +172,6 @@
 <div id="toast" class="toast"></div>
 
 <script src="vendor/html2canvas.min.js"></script>
-<script src="payslip.js?v=17"></script>
+<script src="payslip.js?v=18"></script>
 </body>
 </html>
