@@ -346,6 +346,7 @@
     .payrow .v{flex:1 1 auto;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
     .payrow .v small{font-weight:400;color:#8a8f8a;font-size:11px}
     .payhint{font-size:10.5px;color:#9aa09a;line-height:1.5;margin:0 0 10px;word-break:keep-all}
+    .payhint .paywarn{color:#8a5300;font-weight:700}
     /* 기본사항 시트의 단추 — [명세서 열기]는 한 줄 전체, 아래에 [복사]·[닫기] */
     .actions.payacts{flex-direction:column;gap:8px;margin-top:14px}
     .actions.payacts .btn{width:100%}
@@ -1479,28 +1480,27 @@
       add('note', p.note);
       return PAYSLIP_URL + '?' + q.join('&');
     }
-    /* payslip 이 열릴 때 복원할 초안을 넣어 둡니다. 사용자가 앱에서 쓰던 초안이 있으면 먼저 물어봅니다. */
+    /* payslip 이 열릴 때 복원할 초안을 넣어 둡니다.
+       v62.2: 확인창을 띄우지 않습니다 — 급여명세서 앱은 열기만 해도 빈 초안을 남기고, 한 건을 만들고 나면
+       그 초안이 계속 남아 있어서 매번 묻으면 현장에서 번거롭습니다. 대신 시트 안내문에서
+       '적던 초안이 이번 기본사항으로 바뀐다'를 미리 알려 주고, 사용자가 [닫기]로 취소할 수 있게 합니다. */
+    function payslipPrev_() {
+      try {
+        var raw = window.localStorage.getItem(PAYSLIP_DRAFT);
+        if (!raw) return null;
+        var o = JSON.parse(raw);
+        if (!o || o.src === 'today') return null;      // 바로 전에 오늘 앱이 넣은 초안 — 알릴 것이 없음
+        if (!o.name && !o.base) return null;           // 앱을 열기만 해서 생긴 빈 초안
+        return o;
+      } catch (e) { return null; }
+    }
     function payslipHandoff_(rec) {
       try {
         var ls = window.localStorage;
         if (!ls || !rec) return true;
-        var raw = ls.getItem(PAYSLIP_DRAFT);
-        if (raw) {
-          var mine = false, blank = false;
-          try {
-            var o = JSON.parse(raw);
-            mine = !!(o && o.src === 'today');
-            /* 급여명세서 앱을 열기만 해도 boot 의 calc() 가 빈 초안을 남깁니다(이름·기본급 둘 다 비어 있음).
-               그런 빈 초안과 서버에서 불러온 명세서(이름·기본급 있음)는 물어보지 않고, 사용자가 직접 적던
-               초안만 덮어쓰기 전에 확인합니다. */
-            blank = !o || (!o.name && !o.base);
-          } catch (e2) { blank = true; }
-          if (!mine && !blank && !window.confirm('급여명세서 앱에 아직 저장하지 않은 초안이 있습니다.\n' +
-              '이번 명세서 기본사항으로 바꿀까요?\n\n[취소]를 누르면 기존 초안 그대로 열립니다.')) return false;
-        }
         ls.setItem(PAYSLIP_DRAFT, JSON.stringify(rec));
-        return true;
-      } catch (e) { return true; }
+      } catch (e) {}
+      return true;
     }
     function openPay(o) {
       var p = payInfo_(o);
@@ -1518,11 +1518,14 @@
           '<small>(' + won_(PAY_RATE) + '×' + p.days + '일)</small></span></div>';
       }
       if (p.full) rows += '<div class="payrow"><span class="k">만근수당</span><span class="v">' + won_(p.full) + '원</span></div>';
+      var prev = payslipPrev_();
       document.getElementById('sheetbox').innerHTML =
         '<h2>' + esc(p.name || '관리사') + ' <span class="nbadge">급여명세서</span></h2>' +
         '<div class="meta">' + esc(p.month || '이번 달') + ' · 급여명세서 앱에 그대로 넘길 기본사항</div>' +
         '<div class="paybox">' + rows + '</div>' +
-        '<div class="payhint">연차수당·교통비는 산모·관리사의 거리와 시·면·읍 여부에 따라 달라서 명세서 앱에서 채웁니다. ' +
+        '<div class="payhint">' +
+          (prev ? '<b class="paywarn">급여명세서 앱에 적던 초안(' + esc(String(prev.name || '이름 없음')) + ')은 [명세서 열기]를 누르면 이번 기본사항으로 바뀝니다.</b><br>' : '') +
+          '연차수당·교통비는 산모·관리사의 거리와 시·면·읍 여부에 따라 달라서 명세서 앱에서 채웁니다. ' +
           '명세서 앱에서 [🖼 이미지 저장 (PNG)]을 누르면 휴대폰에 내려받습니다.</div>' +
         '<div class="actions payacts">' +
           '<a class="btn primary" id="payOpen" href="' + esc(payHref_(p)) + '" target="_top">🧾 명세서 열기 (기본사항 채움)</a>' +
@@ -2465,8 +2468,8 @@
       if (ev.target.id === 'payCopy') { payCopy_(); return; }
       var popen = ev.target.closest ? ev.target.closest('#payOpen') : null;
       if (popen) {
-        // 길을 열기 전에 payslip 이 복원할 초안을 넣어 둡니다. (사용자가 덮어쓰기를 취소하면 그대로 둠)
-        if (!payslipHandoff_(PAY_LAST ? payRecord_(PAY_LAST) : null)) ev.preventDefault();
+        // 길을 열기 전에 payslip 이 복원할 초안을 넣어 둡니다. (넣지 못해도 링크는 그대로 열립니다)
+        payslipHandoff_(PAY_LAST ? payRecord_(PAY_LAST) : null);
         return;
       }
       // v20: 보기 전용에서는 체크박스를 눌러도 상태가 바뀌지 않고 안내만 합니다.
