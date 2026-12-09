@@ -542,6 +542,29 @@
     /* ── v34: 교육 안내 문자 모달 ── */
     .edumsg{width:100%;box-sizing:border-box;border:1px solid #dfe3de;border-radius:10px;padding:10px;font-size:12.5px;
       line-height:1.55;min-height:196px;resize:vertical;background:#fff;font-family:inherit;color:#202124}
+
+    /* ══ v63.3 (2026-12-09 예찬님 슬랙 지시): 탭 스와이프 · 더보기 애니메이션 ══════════
+       "오늘앱 종료 오늘 예정 탭을 스와이프할 때 스와이프 에니메이션을 추가해줘.
+        더보기 에니메이션 효과도 추가해주고."
+       · 탭: 손가락을 따라 화면(#list)이 살짝 밀리고, 놓으면 옆 탭이 반대쪽에서
+         밀려 들어옵니다. 탭 단추를 눌러도 같은 방향으로 움직입니다.
+       · 더보기: 펼침/접힘 때 목록 높이·투명도가 이어지고, 긴 목록은 줄이 차례로 나타납니다.
+       · 폰에서 '동작 줄이기'(prefers-reduced-motion)를 켜 두면 애니메이션 없이 바로 바뀝니다.
+       무거운 효과는 쓰지 않습니다 — transform·opacity 위주라 스크롤이 끊기지 않습니다. */
+    #list.sliding{transition:transform .18s cubic-bezier(.33,.7,.4,1),opacity .18s linear;
+      will-change:transform,opacity}
+    .moreanim{overflow:hidden;transition:height .2s cubic-bezier(.33,.7,.4,1),opacity .2s linear}
+    .morefade{animation:gnFadeIn .2s ease-out both}
+    .rowin{animation:gnRowIn .24s cubic-bezier(.33,.7,.4,1) both}
+    .daynav .dbtn{transition:background .15s,color .15s,transform .12s}
+    .daynav .dbtn:active{transform:scale(.96)}
+    @keyframes gnFadeIn{from{opacity:0}to{opacity:1}}
+    @keyframes gnRowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
+    @media (prefers-reduced-motion: reduce){
+      #list.sliding,.moreanim{transition:none !important}
+      .morefade,.rowin{animation:none !important}
+      .daynav .dbtn,.daynav .dbtn:active{transition:none;transform:none}
+    }
   </style>
 </head>
 <body>
@@ -806,9 +829,8 @@
       if (!PIN) { START_TAB = key; return 'locked'; }
       if (!payloadOf(key)) return 'no';
       if (viewKey_() === key) return 'ok';
-      renderPayload(key);
-      loadStats(false);
-      refreshModal();
+      var pk = payloadOf(key), tdate = (pk && pk.view && pk.view.date) || '';
+      slidePaint_(navDir_(tdate), function () { renderPayload(key); loadStats(false); refreshModal(); });
       return 'ok';
     };
 
@@ -1465,11 +1487,15 @@
     }
     function payAssign_(mother) { return (DATA.motherAssign || {})[mother] || null; }
     /* 명세서 대상이 되는 이름인가 — '카드만' 명의자·'미정' 같은 글자는 실제 근무 관리사가 아닙니다. */
-    function payIsWorker_(mother, name) {
+    function payIsWorker_(mother, name, fromCards) {
       var s = String(name == null ? '' : name).trim();
       if (!s) return false;
-      if (cardOnly_(mother, s)) return false;
       if (/미정|미배정|없음|대기/.test(s)) return false;
+      /* v63.3 (2026-12-09 예찬님: "곽서영 급여명세서를 출력할 수 없는 원인을 파악해 조치해줘")
+         [배정정보](관리현황 O열)에 '곽서영(카드만)' 처럼 적혀 있어도, 근무표에 그 이름으로
+         카드가 실제로 찍힌 기록이 있으면(fromCards) 그 기록이 사실입니다 — 근무한 관리사로 보고
+         급여명세서를 열 수 있게 합니다. 카드 기록이 없는 이름만 예전처럼 카드 명의자로 봅니다. */
+      if (cardOnly_(mother, s) && !fromCards) return false;
       return true;
     }
     /* [배정정보] 관리사별 근무일수 (관리사1 → days1, 관리사2 → days2) */
@@ -2099,6 +2125,45 @@
       if (total > MORE_N) h += moreBtnHtml_('polarisMore', POLARIS_MORE, total - show, total);
       return h + '</section>';
     }
+    /* ── v63.3 (2026-12-09 예찬님 슬랙 지시): 더보기·접기 애니메이션 ─────
+       "더보기 에니메이션 효과도 추가해주고."
+       목록을 갈아 끼울 때 높이·투명도를 이어 주고, 5명 → 전체처럼 많이 늘어나는
+       경우에는(높이를 4,000px 넘게 늘리면 끊겨 보입니다) 줄이 차례로 나타나게 합니다.
+       움직임은 transform·opacity 위주 — 폰에서 스크롤이 그대로 부드럽습니다. */
+    function swapMore_(el, newEl) {
+      if (!el || !newEl || !el.parentNode) return;
+      var h0 = el.offsetHeight;
+      el.parentNode.replaceChild(newEl, el);
+      if (REDUCE_MOTION) return;
+      var h1 = newEl.offsetHeight || 0;
+      var grow = Math.abs(h1 - h0);
+      if (h1 && grow <= 900) {
+        newEl.classList.add('moreanim');
+        newEl.style.height = h0 + 'px';
+        newEl.style.opacity = '0.4';
+        void newEl.offsetHeight;
+        newEl.style.height = h1 + 'px';
+        newEl.style.opacity = '1';
+        setTimeout(function () {
+          newEl.classList.remove('moreanim');
+          newEl.style.height = '';
+          newEl.style.opacity = '';
+        }, 230);
+        return;
+      }
+      var rows = newEl.querySelectorAll('.pcard,.edurow,.askrow,.mrow'), i, d;
+      for (i = 0; i < rows.length; i++) {
+        if (i < 5) continue;
+        d = Math.min((i - 5) * 14, 190);
+        rows[i].classList.add('rowin');
+        rows[i].style.animationDelay = d + 'ms';
+      }
+      newEl.classList.add('morefade');
+      setTimeout(function () {
+        newEl.classList.remove('morefade');
+        for (var j = 0; j < rows.length; j++) { rows[j].classList.remove('rowin'); rows[j].style.animationDelay = ''; }
+      }, 520);
+    }
     /* v53: 5명 더보기 ↔ 접기 — 목록만 다시 그려 화면 위치(스크롤)를 유지합니다. */
     function togglePolarisMore() {
       POLARIS_MORE = !POLARIS_MORE;
@@ -2106,7 +2171,7 @@
       if (!el || !DATA) return;
       var tmp = document.createElement('div');
       tmp.innerHTML = polarisSection(DATA);
-      if (tmp.firstChild) el.parentNode.replaceChild(tmp.firstChild, el);
+      swapMore_(el, tmp.firstChild);
     }
     /* v31.2: 정렬 단추 — 목록만 다시 그려 화면 위치(스크롤)를 유지합니다. */
     function togglePolarisSort() {
@@ -2134,15 +2199,86 @@
       }
       return h;
     }
-    function goDay(date) {
+    /* ── v63.3 (2026-12-09 예찬님 슬랙 지시): 탭 전환 스와이프 애니메이션 ──
+       "오늘앱 종료 오늘 예정 탭을 스와이프할 때 스와이프 에니메이션을 추가해줘."
+       화면 본문(#list)만 움직입니다 — 제목·탭 단추·카드체크 숫자는 제자리에 있습니다.
+       dir = +1 (다음 탭: 새 화면이 오른쪽에서 들어옴) / -1 (이전 탭)
+       paint() 는 새 탭을 그리는 함수입니다. 기존 화면은 dir 쪽으로 살짝 밀려 나가며
+       흐려지고, 그 자리에 새 화면이 반대쪽에서 밀려 들어옵니다.
+       transform·opacity 만 써서(레이아웃 계산 없이) 폰에서도 끊기지 않습니다. */
+    var SLIDE_BUSY = false, REDUCE_MOTION = false;
+    try { REDUCE_MOTION = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e0) {}
+    function listEl_() { return document.getElementById('list'); }
+    function slideClean_() {
+      var el = listEl_(); if (!el) return;
+      el.classList.remove('sliding');
+      el.style.transition = '';
+      el.style.transform = '';
+      el.style.opacity = '';
+      SLIDE_BUSY = false;
+    }
+    /* 손가락을 뗘을 때 — 넘기지 않을 거면 제자리로 부드럽게 돌아옵니다. */
+    function slideBack_() {
+      var el = listEl_(); if (!el) return;
+      if (!el.style.transform) { if (!SLIDE_BUSY) slideClean_(); return; }
+      el.classList.add('sliding');
+      el.style.transform = 'translate3d(0,0,0)';
+      el.style.opacity = '1';
+      setTimeout(slideClean_, 200);
+    }
+    function slidePaint_(dir, paint) {
+      if (!paint) return;
+      var el = listEl_();
+      if (!el || !dir || REDUCE_MOTION || SLIDE_BUSY) { paint(); if (!SLIDE_BUSY) slideClean_(); return; }
+      SLIDE_BUSY = true;
+      var out = dir > 0 ? -16 : 16;
+      /* 손가락으로 끌어 둔 자리에서 이어서 나가도록 inline transition 을 비워 둡니다. */
+      if (el.style.transition || el.style.transform) { el.style.transition = 'none'; void el.offsetWidth; }
+      el.classList.add('sliding');
+      el.style.transition = '';
+      el.style.transform = 'translate3d(' + out + '%,0,0)';
+      el.style.opacity = '0.1';
+      setTimeout(function () {
+        paint();
+        el.classList.remove('sliding');
+        el.style.transition = 'none';
+        el.style.transform = 'translate3d(' + (-out) + '%,0,0)';
+        el.style.opacity = '0.1';
+        void el.offsetWidth;
+        el.style.transition = '';
+        el.classList.add('sliding');
+        el.style.transform = 'translate3d(0,0,0)';
+        el.style.opacity = '1';
+        setTimeout(slideClean_, 200);
+      }, 165);
+    }
+    /* 지금 탭 → 가려는 탭의 방향 (+1 다음 탭 / -1 이전 탭 / 0 모름·같은 탭) */
+    function navIdx_() {
+      var nv = (DATA && DATA.nav) || [], cur = -1, i;
+      for (i = 0; i < nv.length; i++) if (nv[i].active) cur = i;
+      if (cur < 0 && VIEW) for (i = 0; i < nv.length; i++) if (nv[i].date === VIEW.date) cur = i;
+      return cur;
+    }
+    function navDir_(date) {
+      var nv = (DATA && DATA.nav) || [], cur = navIdx_(), to = -1, i;
+      for (i = 0; i < nv.length; i++) if (date && nv[i].date === date) to = i;
+      if (cur < 0 || to < 0 || to === cur) return 0;
+      return to > cur ? 1 : -1;
+    }
+    function navHas_(dir) {
+      var nv = (DATA && DATA.nav) || [], cur = navIdx_();
+      if (cur < 0 || !nv.length) return false;
+      return (cur + dir >= 0) && (cur + dir < nv.length);
+    }
+
+    function goDay(date, dir) {
       if (!PIN || !date || DAY_BUSY) return;
-      if (VIEW && date === VIEW.date) return;
+      if (VIEW && date === VIEW.date) { if (!SLIDE_BUSY) slideBack_(); return; }
+      if (!dir) dir = navDir_(date);
       // v30: 세 탭은 이미 받아 두었으므로 서버를 부르지 않고 바로 그립니다. (0초)
       var p = findPayload(date);
       if (p) {
-        render(p);
-        loadStats(false);
-        refreshModal();
+        slidePaint_(dir, function () { render(p); loadStats(false); refreshModal(); });
         return;
       }
       // 메모리에 없는 날짜(예: 자정을 넘겨 날짜가 바뀐 직후)만 서버에서 그 날짜만 받습니다.
@@ -2151,9 +2287,7 @@
       callApi({ action: 'load', pin: PIN, date: date }).then(function (r) {
         DAY_BUSY = false;
         if (!r || r.ok === false) { toast((r && r.message) || '불러오지 못했어요'); load(); return; }
-        render(r);
-        loadStats(false);
-        refreshModal();
+        slidePaint_(dir, function () { render(r); loadStats(false); refreshModal(); });
       }, function (e) {
         DAY_BUSY = false;
         toast((e && e.message) || '불러오지 못했어요');
@@ -2167,7 +2301,7 @@
        · 옆으로 확실히 끌었을 때만 넘깁니다: |dx| > 55px 이고 |dx| > |dy| × 1.6
        · 세로 스크롤·입력창(textarea)·모달·잠금 화면·가로 스크롤 영역에서는 동작하지 않습니다.
        · 탭은 이미 받아 둔 자료(goDay)로 바꾸므로 서버를 부르지 않습니다. */
-    var SW = { on: false, x: 0, y: 0, t: 0 };
+    var SW = { on: false, x: 0, y: 0, t: 0, axis: '' };
     var SW_MIN_PX = 55, SW_RATIO = 1.6, SW_MAX_MS = 900;
 
     function swipeBlocked_(el) {
@@ -2208,8 +2342,9 @@
 
     document.addEventListener('touchstart', function (ev) {
       SW.on = false;
+      SW.axis = '';
       if (!ev.touches || ev.touches.length !== 1) return;
-      if (!PIN || DAY_BUSY) return;
+      if (!PIN || DAY_BUSY || SLIDE_BUSY) return;
       if (swipeBlocked_(ev.target)) return;
       SW.on = true;
       SW.x = ev.touches[0].clientX;
@@ -2217,19 +2352,38 @@
       SW.t = Date.now();
     }, { passive: true });
 
+    /* v63.3: 끌고 있는 동안 화면이 손가락을 따라옵니다 — 세로로 굴리면 아무 일도 하지 않습니다. */
+    document.addEventListener('touchmove', function (ev) {
+      if (!SW.on || SLIDE_BUSY) return;
+      if (!ev.touches || ev.touches.length !== 1) return;
+      var el = listEl_(); if (!el) return;
+      var dx = ev.touches[0].clientX - SW.x, dy = ev.touches[0].clientY - SW.y;
+      if (!SW.axis) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;                 // 아직 방향을 모름
+        SW.axis = (Math.abs(dx) > Math.abs(dy) * SW_RATIO) ? 'x' : 'y';
+      }
+      if (SW.axis !== 'x') return;                                        // 세로 스크롤
+      if (!navHas_(dx < 0 ? 1 : -1)) return;                              // 맨 끝 탭에서는 끌리지 않음
+      var v = dx * 0.42;
+      el.style.transition = 'none';
+      el.style.transform = 'translate3d(' + v.toFixed(1) + 'px,0,0)';
+      el.style.opacity = String(Math.max(0.35, 1 - Math.abs(v) / 900));
+    }, { passive: true });
+
     document.addEventListener('touchend', function (ev) {
       if (!SW.on) return;
       SW.on = false;
       var t = ev.changedTouches && ev.changedTouches[0];
-      if (!t) return;
+      if (!t) { slideBack_(); return; }
       var dx = t.clientX - SW.x, dy = t.clientY - SW.y;
-      if (Date.now() - SW.t > SW_MAX_MS) return;            // 천천히 끌었으면 넘기지 않음
-      if (Math.abs(dx) < SW_MIN_PX) return;                 // 살짝 누른 것·작은 흔들림
-      if (Math.abs(dx) <= Math.abs(dy) * SW_RATIO) return;  // 세로 스크롤
-      swipeTab_(dx < 0 ? 1 : -1);                           // 왼쪽으로 = 다음 탭(예정)
+      if (SW.axis === 'y') { slideBack_(); return; }                                 // 세로 스크롤
+      if (Date.now() - SW.t > SW_MAX_MS) { slideBack_(); return; }                    // 천천히 끌었으면 넘기지 않음
+      if (Math.abs(dx) < SW_MIN_PX) { slideBack_(); return; }                         // 살짝 누른 것·작은 흔들림
+      if (Math.abs(dx) <= Math.abs(dy) * SW_RATIO) { slideBack_(); return; }
+      swipeTab_(dx < 0 ? 1 : -1);                                                     // 왼쪽으로 = 다음 탭(예정)
     }, { passive: true });
 
-    document.addEventListener('touchcancel', function () { SW.on = false; }, { passive: true });
+    document.addEventListener('touchcancel', function () { SW.on = false; slideBack_(); }, { passive: true });
 
 
     /* ── v29: 교육대기 — [관리사목록] '교육예정' 열에 적힌 사람 ───────────
@@ -2304,14 +2458,14 @@
       if (total > MORE_N) html += moreBtnHtml_('eduMore', EDU_MORE, total - show, total);
       return html + '</section>';
     }
-    /* v53: 🎓 교육·문의도 5명 더보기 ↔ 접기 — 이 구역만 다시 그립니다. */
+    /* v53: 🎓 교육·문의도 5명 더보기 ↔ 접기 — 이 구역만 다시 그립니다. (v63.3: 애니메이션) */
     function toggleEduMore() {
       EDU_MORE = !EDU_MORE;
       var el = document.getElementById('eduAllSec');
       if (!el || !DATA) return;
       var tmp = document.createElement('div');
       tmp.innerHTML = eduAllSection(DATA);
-      if (tmp.firstChild) el.parentNode.replaceChild(tmp.firstChild, el);
+      swapMore_(el, tmp.firstChild);
     }
 
     /* ══ v49.5: 목록 위 바깥 컨트롤 (예찬님 지시 12-02) ══════════════════
@@ -2542,20 +2696,21 @@
         var pendingCare = !careRows && VIEW.isPast && cd.length && !(STATS_DONE['ended'] && STATS_DONE['ended'].at) && !STATS_FAILED['ended'];
         var cItems = [], j2, cnm, cNames = [], cdays;
         if (careRows) {
-          for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].days });
+          /* v63.3: 근무표 카드 기록에서 온 이름 — 실제로 근무한 관리사 (fromCards) */
+          for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].days, fromCards: true });
         } else {
           cNames = payCareNames_(c.caregiver || c.care || '');
           if (!cNames.length) {
             if (as1.care1) cNames.push(as1.care1);
             if (as1.care2) cNames.push(as1.care2);
           }
-          for (j2 = 0; j2 < cNames.length; j2++) cItems.push({ name: cNames[j2], days: payDaysFor_(c.mother, cNames[j2]) });
+          for (j2 = 0; j2 < cNames.length; j2++) cItems.push({ name: cNames[j2], days: payDaysFor_(c.mother, cNames[j2]), fromCards: false });
         }
         var cChips = '';
         for (j2 = 0; j2 < cItems.length; j2++) {
           cnm = cItems[j2].name;
           var unit = '';
-          if (!payIsWorker_(c.mother, cnm)) {          // v62: 카드 명의자·미정 — 명세서 대상 아님
+          if (!payIsWorker_(c.mother, cnm, !!cItems[j2].fromCards)) {   // v62: 카드 명의자·미정 — 명세서 대상 아님 (v63.3: 카드 기록이 있으면 근무자)
             unit = '<span class="cdcare cardonly" title="카드 건 — 실근무 관리사가 아니라 급여명세서 대상이 아닙니다">' + esc(cnm) + '</span>';
           } else if (pendingCare) {
             unit = '<span class="cdcare pending" title="근무표 카드를 확인하는 중 — 잠시 후 실제 카드가 찍힌 관리사로 바뀝니다">' + esc(cnm) + '</span>';
