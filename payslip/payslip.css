@@ -39,30 +39,32 @@ button[disabled]{opacity:.55;cursor:default}
 
 /* ── 상단 미니 바 ── */
 .app{max-width:760px;margin:0 auto;padding:0 12px 118px}
-.bar{position:sticky;top:0;z-index:30;background:rgba(246,241,236,.96);backdrop-filter:blur(8px);
-  padding:8px 0 7px;border-bottom:1px solid var(--line)}
+.bar{position:sticky;top:0;z-index:30;background:rgba(246,241,236,.97);backdrop-filter:blur(8px);
+  padding:9px 0 8px;border-bottom:1px solid var(--line)}
 .bar1{display:flex;align-items:center;gap:6px}
-.bar2{display:flex;align-items:center;gap:6px;margin-top:6px}
+.bar2{display:flex;align-items:center;gap:6px;margin-top:7px;min-height:32px}
 .logo{font-size:17px;line-height:1}
 .nameIn{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px;font-weight:700;color:var(--ink);background:#fff}
+.nameIn::placeholder{font-weight:500;color:#b6a598}
 .nameIn:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(176,121,95,.12)}
-.monthIn{flex:0 0 130px;width:130px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;font-size:13px;color:var(--ink);background:#fff}
+.monthIn{flex:0 0 112px;width:112px;border:1px solid var(--line);border-radius:10px;padding:9px 5px;font-size:12.5px;color:var(--ink);background:#fff;font-weight:600}
 .monthIn:focus{outline:none;border-color:var(--brand2)}
-.goBtn{flex:0 0 auto;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 13px;font-size:14px;font-weight:700}
+.goBtn{flex:0 0 auto;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:700;letter-spacing:-.2px}
 .goBtn:active{transform:translateY(1px)}
-.state{flex:1 1 auto;min-width:0;font-size:11px;color:var(--brand);line-height:1.3;
+.state{flex:1 1 auto;min-width:0;font-size:11px;color:#96735c;line-height:1.3;letter-spacing:-.1px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .state:empty{display:none}
-.icoBtn{flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12.5px;color:var(--sub)}
+.icoBtn{flex:0 0 auto;height:36px;min-width:38px;background:#fff;border:1px solid var(--line);border-radius:10px;
+  padding:0 8px;font-size:12.5px;font-weight:600;color:#7b6f66;line-height:34px;text-align:center}
+.icoBtn.icon{width:38px;padding:0;font-size:14px}
 .bar2 .icoBtn:first-of-type{margin-left:auto}
 .banner{background:#fff5e8;border:1px solid #f0d9b8;color:#7a5525;border-radius:12px;padding:10px 13px;font-size:12.5px;margin:8px 0 0}
 
 /* ── 명세표 ── */
 .stage{padding-top:8px}
-.tipRow{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 2px 7px}
-.tip{font-size:11.5px;color:#a08a7c}
-.tipEditBadge{font-size:10.5px;color:#b09683;border:1px dashed #d8c4b5;border-radius:8px;padding:2px 7px;background:#fdf8f4}
-.slip{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(120,90,70,.07)}
+.tipRow{display:flex;align-items:center;margin:2px 3px 7px;min-height:16px}
+.tip{font-size:10.5px;color:#a58c7a;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slip{background:#fff;border:1px solid var(--pl);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(120,90,70,.07)}
 .ps{width:100%;border-collapse:collapse;table-layout:fixed;color:#2a2420}
 .ps th,.ps td{border:1px solid var(--pl);text-align:center;vertical-align:middle;font-weight:400;
   font-size:12.5px;padding:7px 5px;letter-spacing:-.1px;word-break:keep-all;overflow:hidden}
@@ -74,9 +76,10 @@ button[disabled]{opacity:.55;cursor:default}
 .ps td .val{display:block;font-variant-numeric:tabular-nums;line-height:1.25}
 .ps td.money .val{text-align:right;font-weight:600;font-size:13px;padding-right:2px}
 .ps td.txt .val{font-weight:500}
+.ps td[data-f="period"] .val{font-size:11.5px;letter-spacing:-.2px;white-space:nowrap}
 .ps td.nm .val{font-weight:700}
 .ps tr.cap th{background:var(--peach);height:30px;letter-spacing:1.5px;font-size:12px;color:#5a4b41}
-.ps tr.sum th{background:var(--peach2);font-size:11.5px}
+.ps tr.sum th{background:var(--peach2);font-size:12px;font-weight:600}
 .ps tr.sum .tot .val{text-align:right;font-weight:700;font-size:13px;padding-right:2px;font-variant-numeric:tabular-nums}
 .ps td.note{padding:8px 9px;text-align:left}
 .ps td.note .val{font-weight:600;font-size:12.5px;word-break:keep-all;line-height:1.45}
@@ -88,12 +91,12 @@ button[disabled]{opacity:.55;cursor:default}
 .ps td.foot{font-size:10.5px;color:#6b5d53;letter-spacing:-.1px;padding:8px 6px;line-height:1.35}
 .ps th.bold{font-weight:700}
 .ps td.strong .val{font-weight:700}
-.ps td.ed[data-empty]::before{content:'＋';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#dfcdbf;font-size:12px;line-height:1;pointer-events:none}
 
 /* 편집 힌트 — 화면에서만 */
 .ps td.ed{cursor:pointer;position:relative;background:#fff}
 .ps td.ed:active{background:#fffaf6}
-.ps td.ed .hint{position:absolute;left:2px;top:1px;font-size:8.5px;color:#d6c3b4;font-style:normal;line-height:1;pointer-events:none}
+.ps td.ed .hint{position:absolute;left:3px;top:2px;font-size:8px;color:#eadbd0;font-style:normal;line-height:1;pointer-events:none}
+.ps td.ed[data-empty] .hint{display:none}
 .ps td.ed.money .val,.ps td.ed.txt .val{text-decoration:underline dotted #dcc9bb;text-underline-offset:3px}
 .ps td.ed.editing{background:#fffdf9;box-shadow:inset 0 0 0 2px var(--brand2)}
 .ps td.ed.editing .hint{display:none}
@@ -102,6 +105,7 @@ button[disabled]{opacity:.55;cursor:default}
   max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right;cursor:pointer;
   background:#f8efe8;border-radius:4px;padding:1px 4px}
 .ps td .sub:empty{display:none}
+.ps td.ed[data-empty]::before{content:'＋';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#ddc9ba;font-size:12px;line-height:1;pointer-events:none}
 .ps td .sub.auto{color:#b08a6c;font-weight:500}
 .ps .cellIn{width:100%;border:0;background:#fff;font-family:inherit;font-size:13px;font-weight:700;
   color:var(--ink);text-align:right;padding:2px 1px;outline:none;border-radius:4px}
@@ -164,6 +168,7 @@ button[disabled]{opacity:.55;cursor:default}
 
 /* ── 이력 ── */
 .history{position:fixed;inset:0;z-index:65;background:var(--bg);padding:14px 14px 30px;overflow:auto}
+@media (min-width:700px){.history{padding-left:calc(50% - 330px);padding-right:calc(50% - 330px)}}
 .history.hidden{display:none}
 .hist-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;position:sticky;top:-14px;background:var(--bg);padding:6px 0 8px}
 .hist-head h2{font-size:16px;margin:0}
@@ -188,19 +193,18 @@ button[disabled]{opacity:.55;cursor:default}
 /* ── 넓은 화면(PC) ── */
 @media (min-width:760px){
   .app{padding-bottom:96px}
-  .ps th,.ps td{font-size:14px;padding:9px 8px}
-  .ps td.money .val{font-size:15px}
-  .ps tr.net td .val{font-size:19px}
-  .ps td.note .val{font-size:14px}
-  .ps td.foot{font-size:11.5px}
-  .ps td .sub{font-size:10.5px}
+  .ps th,.ps td{font-size:13.5px;padding:7px 9px}
+  .ps td.money .val{font-size:14.5px}
+  .ps tr.net td .val{font-size:18px}
+  .ps td.note .val{font-size:13.5px}
+  .ps td.foot{font-size:11px}
+  .ps td .sub{font-size:10px}
   .fab{left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:760px;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0}
   .saveState{bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 
 /* ── 캡처(이미지) 모드: 720px 정식 명세표 ── */
-.slip.capture{width:720px;max-width:none;border:1px solid var(--pl);border-radius:10px;box-shadow:none;background:#fff}
-.slip.capture .ps th,.slip.capture .ps td{font-size:15px;padding:8px 9px}
+.slip.capture{width:720px;max-width:none;border:1px solid var(--pl);border-radius:10px;box-shadow:none;background:#fff}.slip.capture .ps th,.slip.capture .ps td{font-size:15px;padding:8px 9px}
 .slip.capture .ps th{font-size:14px}
 .slip.capture .ps td.money .val{font-size:16px;font-weight:600;text-align:center}
 .slip.capture .ps tr.sum .tot .val{font-size:16px;text-align:center}
@@ -208,6 +212,7 @@ button[disabled]{opacity:.55;cursor:default}
 .slip.capture .ps tr.net td .val{font-size:19px;text-align:center}
 .slip.capture .ps td.note{padding:9px 12px}
 .slip.capture .ps td.note .val{font-size:15px}
+.slip.capture .ps td[data-f="period"] .val{font-size:15px;letter-spacing:-.2px}
 .slip.capture .ps td.thanks{font-size:14px;padding:10px}
 .slip.capture .ps td.foot{font-size:13px;letter-spacing:1px;padding:10px}
 .slip.capture .ps td .sub,.slip.capture .ps td .hint,.slip.capture .ps td.ed .val{text-decoration:none}

@@ -76,9 +76,20 @@
     if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
     return d.slice(5, 7).replace(/^0/, '') + '.' + d.slice(8, 10);
   }
+  function fullDate(d) {           /* 2026-11-19 → 2026.11.19 */
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+    return d.slice(0, 4) + '.' + d.slice(5, 7) + '.' + d.slice(8, 10);
+  }
+  function monthText(m) {          /* 2026-12 → 2026년 12월 */
+    if (!/^\d{4}-\d{2}$/.test(String(m || ''))) return m || '';
+    return m.slice(0, 4) + '년 ' + Number(m.slice(5, 7)) + '월';
+  }
   function periodText() {
     if (!S.from && !S.to) return '';
-    return (shortDate(S.from) || '') + (S.from && S.to ? ' ~ ' : '') + (shortDate(S.to) || '');
+    if (!S.from) return '~ ' + fullDate(S.to);
+    if (!S.to) return fullDate(S.from) + ' ~';
+    if (S.from.slice(0, 4) === S.to.slice(0, 4)) return fullDate(S.from) + ' ~ ' + shortDate(S.to);
+    return fullDate(S.from) + ' ~ ' + fullDate(S.to);
   }
   function moneyText(n) { return money(n, true); }
   function won(n) { return money(n) + '원'; }
@@ -257,7 +268,7 @@
     setVal('dept', S.dept);
     setVal('position', S.position);
     setVal('name', S.name);
-    setVal('month', S.month);
+    setVal('month', monthText(S.month));
     setVal('period', periodText());
     setVal('hours', S.hours);
 
@@ -282,6 +293,14 @@
     if (fSub) fSub.textContent = S.manual.full ? '직접 입력' : (S.autoFull ? (RULES.fullDays || 20) + '일↑ 자동' : '자동 끔');
     var xSub = cellEl('tax') && cellEl('tax').querySelector('.sub');
     if (xSub) xSub.textContent = S.taxMode === 'manual' ? '직접 입력' : (S.taxMode === 'notextra' ? '3.3% 부가제외' : '3.3% 자동');
+
+    /* 작은 회색 글씨가 있는 칸은 '+' 대신 그 글씨로 눌러 볼 수 있게 합니다 */
+    ['base', 'full', 'trans', 'tax'].forEach(function (f) {
+      var c = cellEl(f);
+      if (!c) return;
+      var s = c.querySelector('.sub');
+      if (s && String(s.textContent || '').trim()) c.removeAttribute('data-empty');
+    });
 
     /* 상단 미니 바 동기화 */
     if ($('f-name').value !== S.name) $('f-name').value = S.name;
@@ -591,10 +610,9 @@
 
     var days = rowDays();
     var msg = r.schedule && r.schedule.sheet
-      ? r.schedule.sheet + '에서 ' + (r.name || '') + ' · ' + days + '일 · 산모 ' + S.rows.length + '명'
+      ? r.schedule.sheet + ' · ' + days + '일 · 산모 ' + S.rows.length + '명'
       : '근무 기록이 없습니다. 표에 직접 적어 주세요.';
     if (r.unmatched && r.unmatched.length) msg += ' · 관리현황에 없는 산모: ' + r.unmatched.join(', ');
-    if (r.careClass) msg += ' · 관리사 지역 ' + r.careClass;
     $('loadState').textContent = msg;
     toast(days ? '근무표에서 ' + days + '일을 채웠습니다.' : '근무 기록이 없습니다.');
     if (sheetKind === 'rows') paintSheetRows();
@@ -1003,7 +1021,7 @@
     });
     $('f-month').addEventListener('change', function () {
       S.month = $('f-month').value || thisMonth();
-      setVal('month', S.month);
+      setVal('month', monthText(S.month));
       saveDraft();
     });
     $('btnPrefill').addEventListener('click', function () { doPrefill(); });
