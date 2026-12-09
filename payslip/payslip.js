@@ -1,8 +1,10 @@
-/* 가온누리 급여명세서 — v3 (2026-12-09 · 최선임)
+/* 가온누리 급여명세서 — v3.3 (2026-12-09 · 최선임)
  *  모바일 인라인 편집: 화면에 급여명세표 한 장만 두고, 표의 값을 눌러 그 자리에서 고칩니다.
  *  - 근무표(`{M}월근무표`)·관리현황을 서버가 읽어 산모별 근무를 채워 줍니다.
  *  - 기본급·차비지원·소득세·만근수당은 표/규칙대로 자동 계산되고, 직접 고칠 수도 있습니다.
  *  - 이미지(PNG)로 저장할 때는 편집 힌트를 지운 깨끗한 정식 명세표만 담습니다.
+ *  - 모바일에서는 정식 PNG 파일을 [카톡으로 보내기](Web Share API)로 바로 넘깁니다.
+ *    클립보드 이미지 복사는 휴대폰에서 붙여넣기가 안 되는 경우가 많아 PC에서만 씁니다.
  *  - 오늘앱 연동 규격 그대로: `?from=today&name=…&mom=…&days=…` · `localStorage['gn_ps_draft']`
  */
 (function () {
@@ -10,7 +12,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3';
+  var VER = 'v3.3';
 
   /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
   var PASS_SHA = {
@@ -258,8 +260,9 @@
   function rowsSummary() {
     if (!S.rows.length) return '';
     if (S.rows.length === 1) {
-      var r = S.rows[0];
-      return (r.mother || '산모') + ' ' + (Number(r.days) || 0) + '일';
+      var r = S.rows[0], d = Number(r.days) || 0;
+      /* 오늘앱에서 일수 없이(0일) 넘어온 줄은 '0일'이 아니라 확인할 거리로 보여 줍니다 */
+      return (r.mother || '산모') + (d ? ' ' + d + '일' : ' 일수 미정');
     }
     return S.rows.length + '명 · ' + rowDays() + '일';
   }
@@ -312,11 +315,15 @@
     var bits = [];
     if (days) bits.push(days + '일 × ' + money(daily) + '원 = ' + won(days * daily));
     if (days && S.autoFull && !S.manual.full) bits.push(days >= (RULES.fullDays || 20) ? '만근 포함' : '만근(' + (RULES.fullDays || 20) + '일) 미달');
+    if (!days && S.rows.length) bits.push('산모별 근무일수를 적으면 기본급이 계산됩니다');
     if (S.manual.base || S.manual.trans || S.manual.full) bits.push('금액 직접 수정됨');
     $('belowsum').textContent = bits.join(' · ');
 
     /* 열려 있는 시트의 합계 줄 */
     if (sheetKind === 'rows') paintSheetSum();
+
+    /* 보낼 때 바로 쓸 수 있게 이미지를 미리 만들어 둡니다(입력이 멈춘 뒤 1.2초) */
+    prewarm();
   }
 
   /* ---------- 인라인 편집 ---------- */
@@ -683,22 +690,32 @@
     if (p.note) { S.note = p.note; S.noteTouched = true; }
 
     var mom = p.mom || p.mother || '';
-    var days = p.days || '';
+    var daysN = Number(digits(p.days)) || 0;
     /* 오늘앱(from=today)에서 온 값은 넘겨받은 그대로 먼저 채웁니다.
        이 달 근무표 전체로 다시 채우려면 [불러오기]를 누르거나 auto=1 로 엽니다. */
     var auto = (p.auto === '1') || (p.auto !== '0' && p.from !== 'today');
     if (!auto) {
       /* 오늘앱이 넘긴 산모·일수로 표를 다시 만들었으니 금액은 표·규칙대로 계산합니다. */
-      if (mom || days) {
+      if (mom || daysN) {
         S.manual = { base: false, full: false, trans: false };
-        addRow(mom, days);
+        addRow(mom, daysN);
       }
       recalc();
-      $('loadState').textContent = '오늘앱 값으로 채웠습니다 · [불러오기]는 이 달 전체';
+      if (mom && !rowDays()) {
+        /* 오늘앱이 '0일'로 넘겨준 경우(종료 탭 이월·예정 산모) — 근무표에서 한 번 찾아 채웁니다 */
+        $('loadState').textContent = '근무표에서 ' + mom + ' 근무일수를 찾는 중…';
+        doPrefill({ mother: mom, days: 0 }).then(function (ok) {
+          if (ok && rowDays()) { toast('근무표에서 ' + rowDays() + '일을 채웠습니다.'); return; }
+          $('loadState').textContent = mom + ' 근무일수를 찾지 못했습니다 · 기본급 칸의 회색 글씨를 눌러 일수를 적어 주세요';
+          toast('근무일수를 찾지 못했습니다. 기본급 칸의 회색 글씨를 눌러 적어 주세요.');
+        });
+      } else {
+        $('loadState').textContent = '오늘앱 값으로 채웠습니다 · [불러오기]는 이 달 전체';
+      }
       return;
     }
-    doPrefill({ mother: mom, days: days, rate: p.rate }).then(function (ok) {
-      if (!ok && (mom || days)) { addRow(mom, days); recalc(); }
+    doPrefill({ mother: mom, days: daysN, rate: p.rate }).then(function (ok) {
+      if (!ok && (mom || daysN)) { addRow(mom, daysN); recalc(); }
       if (p.note) { S.note = p.note; S.noteTouched = true; paint(); }
     });
   }
@@ -846,10 +863,10 @@
     Array.prototype.forEach.call(clone.querySelectorAll('input'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
 
     var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:18px;background:#ffffff;z-index:-1';
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:0;background:#ffffff;z-index:-1';
     box.appendChild(clone);
     document.body.appendChild(box);
-    var w = Math.ceil(box.getBoundingClientRect().width) || 758;
+    var w = Math.ceil(box.getBoundingClientRect().width) || 722;
     var h = Math.ceil(box.getBoundingClientRect().height) || 600;
     return html2canvas(box, {
       scale: 2, width: w, height: h, windowWidth: 820,
@@ -864,46 +881,190 @@
   }
 
   function fileName() {
-    var nm = (S.name || '명세서').trim();
+    var nm = (S.name || '명세서').trim().replace(/[\\/:*?"<>|]/g, '');
     var m = (S.month || thisMonth()).replace('-', '');
     return '급여명세서_' + nm + '_' + m + '.png';
   }
 
-  function savePng() {
-    $('btnPng').disabled = true;
-    toast('이미지를 만드는 중…');
-    snap().then(function (canvas) {
-      canvas.toBlob(function (blob) {
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url; a.download = fileName();
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        $('btnPng').disabled = false;
-        toast('이미지를 저장했습니다. (갤러리 · 다운로드)');
-      }, 'image/png');
-    }).catch(function () {
-      $('btnPng').disabled = false;
-      toast('이미지를 만들지 못했습니다.');
+  function shareTitle() {
+    return '급여명세서 ' + (S.name || '') + ' ' + monthText(S.month || thisMonth());
+  }
+
+  /* ---------- PNG 만들기 (한 번 만들면 같은 내용은 다시 쓰지 않습니다) ---------- */
+  var pngCache = { sig: '', blob: null, busy: null, url: '' };
+  var warmTimer = null;
+
+  function pngSig() { return JSON.stringify(collect()); }
+
+  function toBlob(canvas) {
+    return new Promise(function (res, rej) {
+      canvas.toBlob(function (b) { b ? res(b) : rej(new Error('png')); }, 'image/png');
     });
   }
 
-  function copyPng() {
-    if (!navigator.clipboard || !window.ClipboardItem) {
-      toast('이 브라우저는 복사를 지원하지 않습니다. [PNG 저장]을 써 주세요.'); return;
-    }
-    $('btnCopy').disabled = true;
-    var p = snap().then(function (c) {
-      return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/png'); });
+  function makePng() {
+    if (pngCache.busy) return pngCache.busy;
+    var sig = pngSig();
+    pngCache.busy = snap().then(toBlob).then(function (blob) {
+      pngCache.busy = null; pngCache.sig = sig; pngCache.blob = blob;
+      return blob;
+    }).catch(function (e) {
+      pngCache.busy = null;
+      throw e;
     });
-    var item = new ClipboardItem({ 'image/png': p });
-    navigator.clipboard.write([item]).then(function () {
-      $('btnCopy').disabled = false;
+    return pngCache.busy;
+  }
+
+  function getPng() {
+    if (pngCache.blob && pngCache.sig === pngSig()) return Promise.resolve(pngCache.blob);
+    return makePng().then(function (b) {
+      return pngCache.sig === pngSig() ? b : getPng();
+    });
+  }
+
+  /* 입력이 잠깐 멈추면 미리 만들어 둡니다 — [카톡으로 보내기] 누를 때 바로 공유되도록 */
+  function prewarm() {
+    clearTimeout(warmTimer);
+    warmTimer = setTimeout(function () {
+      if (editingCell) return;
+      if (!S.name && !rowDays() && !totals().pay) return;
+      getPng().catch(function () {});
+    }, 1200);
+  }
+
+  function downloadPng(blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = fileName(); a.rel = 'noopener';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
+  }
+
+  function savePng() {
+    var btn = $('btnPng');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    toast('이미지를 만드는 중…');
+    getPng().then(function (blob) {
+      btn.disabled = false;
+      downloadPng(blob);
+      toast('PNG 파일을 저장했습니다. (다운로드 · 갤러리)');
+    }).catch(function () {
+      btn.disabled = false;
+      toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    });
+  }
+
+  /* ---------- 카톡으로 보내기 (Web Share API) ---------- */
+  function isTouchDevice() {
+    try { return !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches); } catch (e) { return false; }
+  }
+
+  function shareSupported() {
+    try {
+      if (!navigator.share || !navigator.canShare || !window.File) return false;
+      var probe = new File([new Uint8Array([137, 80, 78, 71])], 'p.png', { type: 'image/png' });
+      return !!navigator.canShare({ files: [probe] });
+    } catch (e) { return false; }
+  }
+
+  var sharing = false;
+  function sharePng() {
+    if (sharing) return;
+    var btn = $('btnShare');
+    var cached = !!(pngCache.blob && pngCache.sig === pngSig());
+    sharing = true;
+    if (btn) btn.disabled = true;
+    if (!cached) toast('이미지를 만드는 중…');
+
+    getPng().then(function (blob) {
+      var file = new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() });
+      if (!shareSupported()) {
+        sharing = false; if (btn) btn.disabled = false;
+        openImgSheet(blob, '이 기기는 앱으로 바로 보내기를 지원하지 않습니다. 아래 이미지를 길게 눌러 저장하거나 [PNG로 저장]을 눌러 주세요.');
+        return;
+      }
+      navigator.share({ files: [file], title: shareTitle() }).then(function () {
+        sharing = false; if (btn) btn.disabled = false;
+        toast('보내기를 마쳤습니다.');
+      }).catch(function (err) {
+        sharing = false; if (btn) btn.disabled = false;
+        if (err && err.name === 'AbortError') return;      /* 사용자가 그만두었습니다 */
+        openImgSheet(blob, '카톡으로 바로 보내지 못했습니다. 아래 이미지를 길게 눌러 보내거나 [PNG로 저장]을 눌러 주세요.');
+      });
+    }).catch(function () {
+      sharing = false; if (btn) btn.disabled = false;
+      toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    });
+  }
+
+  /* ---------- 복사 (PC — 이미지 클립보드) ---------- */
+  function canClipboardImage() {
+    /* 휴대폰은 write가 성공으로 떠도 붙여넣기가 안 되는 경우가 많아 클립보드를 쓰지 않습니다 */
+    if (isTouchDevice()) return false;
+    try {
+      if (!(navigator.clipboard && navigator.clipboard.write && window.ClipboardItem)) return false;
+      if (typeof window.ClipboardItem.supports === 'function') return !!window.ClipboardItem.supports('image/png');
+      return true;
+    } catch (e) { return false; }
+  }
+
+  function copyFallback(kind) {
+    toast(kind === 'unsupported'
+      ? '휴대폰에서는 클립보드 이미지 붙여넣기가 잘 안 됩니다. 카톡으로 바로 보냅니다.'
+      : '클립보드 복사가 막혔습니다. 카톡으로 바로 보내거나 PNG로 저장합니다.');
+    if (shareSupported()) { sharePng(); return; }
+    getPng().then(function (blob) {
+      downloadPng(blob);
+      openImgSheet(blob, 'PNG 파일을 저장했습니다. 아래 이미지를 길게 눌러 저장하거나 보낼 수도 있습니다.');
+    }).catch(function () { toast('이미지를 만들지 못했습니다.'); });
+  }
+
+  function copyPng() {
+    var btn = $('btnCopy');
+    if (btn.disabled) return;
+    if (!canClipboardImage()) { copyFallback('unsupported'); return; }
+    btn.disabled = true;
+    toast('이미지를 복사하는 중…');
+    var p = getPng();
+    var write;
+    try {
+      write = navigator.clipboard.write([new ClipboardItem({ 'image/png': p })]);
+    } catch (e) {
+      write = p.then(function (blob) {
+        return navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      });
+    }
+    write.then(function () {
+      btn.disabled = false;
       toast('복사했습니다. 카톡·슬랙에 붙여넣으세요.');
     }).catch(function () {
-      $('btnCopy').disabled = false;
-      toast('복사가 막혔습니다. [PNG 저장]으로 받아 주세요.');
+      btn.disabled = false;
+      copyFallback('fail');
     });
+  }
+
+  /* ---------- 정식 이미지 미리보기 시트 (길게 눌러 저장·공유) ---------- */
+  function openImgSheet(blob, tip) {
+    var wrap = $('imgWrap');
+    if (!wrap) return;
+    if (pngCache.url) { try { URL.revokeObjectURL(pngCache.url); } catch (e) {} pngCache.url = ''; }
+    if (blob) {
+      pngCache.url = URL.createObjectURL(blob);
+      $('imgPreview').src = pngCache.url;
+    }
+    $('imgTip').textContent = tip || '이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다.';
+    $('imgShare').classList.toggle('hidden', !shareSupported());
+    wrap.classList.remove('hidden');
+  }
+
+  function closeImgSheet() {
+    var wrap = $('imgWrap');
+    if (!wrap || wrap.classList.contains('hidden')) return;
+    wrap.classList.add('hidden');
+    var img = $('imgPreview');
+    if (img) img.removeAttribute('src');
+    if (pngCache.url) { try { URL.revokeObjectURL(pngCache.url); } catch (e) {} pngCache.url = ''; }
   }
 
   /* ---------- 목록·규칙 ---------- */
@@ -1195,8 +1356,19 @@
     });
     $('btnLock').addEventListener('click', lock);
     $('btnPng').addEventListener('click', savePng);
+    $('btnShare').addEventListener('click', sharePng);
     $('btnCopy').addEventListener('click', copyPng);
     $('btnSave').addEventListener('click', save);
+    /* 정식 이미지 미리보기 시트 */
+    $('imgShare').addEventListener('click', function () { closeImgSheet(); sharePng(); });
+    $('imgSave').addEventListener('click', function () { closeImgSheet(); savePng(); });
+    document.addEventListener('click', function (e) {
+      var closer = e.target.closest ? e.target.closest('[data-img-close]') : null;
+      if (closer) { e.preventDefault(); closeImgSheet(); }
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeImgSheet(); });
+    /* 이 기기가 앱으로 바로 보내기(Web Share)를 못 하면 [카톡으로 보내기] 대신 [PNG 저장]을 주 버튼으로 */
+    if (!shareSupported()) $('fab').classList.add('noShare');
     $('btnLogin').addEventListener('click', doLogin);
     $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 

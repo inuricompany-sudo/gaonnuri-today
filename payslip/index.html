@@ -6,7 +6,7 @@
 <title>가온누리 급여명세서</title>
 <meta name="theme-color" content="#f7efe9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="payslip.css?v=25">
+<link rel="stylesheet" href="payslip.css?v=26">
 </head>
 <body>
 
@@ -133,10 +133,15 @@
   </main>
 
   <!-- 하단 고정 액션 바 -->
-  <div class="fab">
-    <button id="btnPng" class="primary">PNG 저장</button>
-    <button id="btnCopy" class="secondary">복사</button>
-    <button id="btnSave" class="secondary">이력 저장</button>
+  <div class="fab" id="fab">
+    <div class="fabRow fabMain">
+      <button id="btnShare" class="primary">카톡으로 보내기</button>
+    </div>
+    <div class="fabRow fabSub">
+      <button id="btnPng" class="secondary">PNG 저장</button>
+      <button id="btnCopy" class="secondary">복사</button>
+      <button id="btnSave" class="secondary">이력 저장</button>
+    </div>
   </div>
   <p class="saveState" id="saveState"></p>
 </div>
@@ -172,7 +177,24 @@
 <datalist id="adminList"></datalist>
 <div id="toast" class="toast"></div>
 
+<!-- ─────────────── 정식 이미지 미리보기 (길게 눌러 저장·공유) ─────────────── -->
+<div id="imgWrap" class="imgWrap hidden">
+  <div class="imgBg" data-img-close></div>
+  <div class="imgCard" role="dialog" aria-modal="true" aria-labelledby="imgTitle">
+    <div class="imgHead">
+      <b id="imgTitle">정식 급여명세서</b>
+      <button id="imgClose" class="xbtn" data-img-close aria-label="닫기">✕</button>
+    </div>
+    <p class="imgTip" id="imgTip">이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다. 카톡으로 보내려면 [카톡으로 보내기]를 누르세요.</p>
+    <div class="imgBox"><img id="imgPreview" alt="급여명세서 이미지"></div>
+    <div class="imgBtns">
+      <button id="imgShare" class="primary">카톡으로 보내기</button>
+      <button id="imgSave" class="secondary">PNG로 저장</button>
+    </div>
+  </div>
+</div>
+
 <script src="vendor/html2canvas.min.js"></script>
-<script src="payslip.js?v=25"></script>
+<script src="payslip.js?v=26"></script>
 </body>
 </html>
