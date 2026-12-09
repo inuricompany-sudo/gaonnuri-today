@@ -316,13 +316,14 @@
     var kind = FIELDS[f];
     if (!kind) return;
     if (kind === 'tax') { openTax(); return; }
+    if (kind === 'period') { openPeriod(); return; }
+    if (kind === 'month') { openMonth(); return; }
     if (editingCell && editingCell !== td) endEdit(true);
 
     editingCell = td;
     editingKeep = td.innerHTML;
     td.classList.add('editing');
-
-    if (kind === 'period') { buildPeriodEditor(td); return; }
+    td.removeAttribute('data-empty');
 
     var inp = document.createElement('input');
     inp.className = 'cellIn' + (kind === 'note' ? ' note' : '') + (f === 'name' ? ' nm' : '') + (kind === 'text' ? ' txt' : '');
@@ -383,34 +384,6 @@
     if (!editingCell) return;
     endEdit(true);
     paint();
-  }
-
-  function buildPeriodEditor(td) {
-    td.innerHTML = '';
-    var box = document.createElement('div');
-    box.className = 'dgrp';
-    var a = document.createElement('input'); a.type = 'date'; a.value = S.from || ''; a.setAttribute('aria-label', '근무 시작');
-    var sep = document.createElement('span'); sep.textContent = '~';
-    var b = document.createElement('input'); b.type = 'date'; b.value = S.to || ''; b.setAttribute('aria-label', '근무 종료');
-    box.appendChild(a); box.appendChild(sep); box.appendChild(b);
-    td.appendChild(box);
-    try { a.focus({ preventScroll: true }); } catch (e) { a.focus(); }
-
-    function commit() {
-      S.from = a.value || ''; S.to = b.value || '';
-      if (editingCell === td) { endEdit(true); recalc(); }
-    }
-    var blurTimer = null;
-    box.addEventListener('focusout', function () {
-      clearTimeout(blurTimer);
-      blurTimer = setTimeout(function () {
-        if (editingCell === td && !td.contains(document.activeElement)) commit();
-      }, 160);
-    });
-    box.addEventListener('change', function () {
-      S.from = a.value || ''; S.to = b.value || '';
-      paint();
-    });
   }
 
   /* ---------- 산모별 내역 시트 ---------- */
@@ -523,6 +496,26 @@
     if (!el) return;
     var t = totals();
     el.innerHTML = '지급합계 <b>' + won(t.pay) + '</b> · 공제합계 <b>' + won(t.ded) + '</b> · 실수령액 <b>' + won(t.net) + '</b>';
+  }
+
+  /* ---------- 근무기간·귀속월 시트 ---------- */
+  function openPeriod() {
+    if (editingCell) endEdit(true);
+    var html = '';
+    html += '<div class="shLine">시작 <input id="shFrom" type="date" value="' + (S.from || '') + '" aria-label="근무 시작"></div>';
+    html += '<div class="shLine">종료 <input id="shTo" type="date" value="' + (S.to || '') + '" aria-label="근무 종료"></div>';
+    html += '<p class="histReset">비워 두면 명세표에 기간이 표시되지 않습니다.</p>';
+    html += '<div class="shBtns"><button class="soft" data-sheet-close>취소</button><button class="go" id="shPeriodOk">확인</button></div>';
+    openSheet('period', '근무기간', html);
+  }
+
+  function openMonth() {
+    if (editingCell) endEdit(true);
+    var html = '';
+    html += '<div class="shLine">귀속월 <input id="shMonth" type="month" value="' + (S.month || thisMonth()) + '" aria-label="귀속월"></div>';
+    html += '<div class="shLine"><button class="mini" id="shMonthThis">이번 달</button><button class="mini" id="shMonthPrev">지난 달</button></div>';
+    html += '<div class="shBtns"><button class="soft" data-sheet-close>취소</button><button class="go" id="shMonthOk">확인</button></div>';
+    openSheet('month', '귀속월', html);
   }
 
   /* ---------- 근무표에서 불러오기 ---------- */
@@ -1079,6 +1072,11 @@
         openTax();   /* 선택 표시·직접입력 칸을 다시 그립니다 */
         return;
       }
+      if (sheetKind === 'month' && e.target.id === 'shMonth') {
+        S.month = e.target.value || S.month;
+        paint();
+        return;
+      }
       if (sheetKind === 'tax' && e.target.id === 'shTax') {
         S.tax = num(e.target.value);
         S.taxMode = 'manual';
@@ -1088,6 +1086,33 @@
     });
     $('sheetBody').addEventListener('click', function (e) {
       var t = e.target;
+      if (sheetKind === 'period' && t.id === 'shPeriodOk') {
+        var a = $('shFrom'), b = $('shTo');
+        S.from = (a && a.value) || '';
+        S.to = (b && b.value) || '';
+        closeSheet();
+        recalc();
+        toast(periodText() ? '근무기간을 ' + periodText() + '(으)로 적었습니다.' : '근무기간을 비웠습니다.');
+        return;
+      }
+      if (sheetKind === 'month') {
+        if (t.id === 'shMonthThis' || t.id === 'shMonthPrev') {
+          var d = new Date();
+          if (t.id === 'shMonthPrev') d.setMonth(d.getMonth() - 1);
+          var m = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+          var inp = $('shMonth'); if (inp) inp.value = m;
+          S.month = m;
+          paint();
+          return;
+        }
+        if (t.id === 'shMonthOk') {
+          var mi = $('shMonth'); if (mi && mi.value) S.month = mi.value;
+          closeSheet();
+          paint();
+          saveDraft();
+          return;
+        }
+      }
       if (sheetKind === 'rows') {
         if (t.id === 'shAdd') {
           S.rows.push({ mother: '', days: 0, rate: RULES.transDefault || 5000, cls: '', region: '' });
