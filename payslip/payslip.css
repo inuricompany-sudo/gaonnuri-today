@@ -128,7 +128,7 @@ button[disabled]{opacity:.55;cursor:default}
 .fab #btnSave{flex:1.05 1 0}
 .fab.noShare .fabMain{display:none}
 .fab.noShare #btnPng{background:var(--brand);color:#fff;border:0}
-.saveState{position:fixed;left:12px;right:12px;bottom:calc(118px + env(safe-area-inset-bottom));z-index:34;
+.saveState{position:fixed;left:12px;right:12px;bottom:calc(120px + env(safe-area-inset-bottom));z-index:34;
   margin:0;font-size:11.5px;color:var(--sub);text-align:center;pointer-events:none}
 .saveState:empty{display:none}
 
@@ -208,7 +208,7 @@ button[disabled]{opacity:.55;cursor:default}
 .imgBtns .secondary{border:1px solid #dcc9bc;color:var(--brand);background:#fff}
 
 /* ── 토스트 ── */
-.toast{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateY(14px);margin:0 auto;
+.toast{position:fixed;left:12px;right:12px;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateY(14px);margin:0 auto;
   background:#2b2521;color:#fff;padding:13px 16px;border-radius:12px;font-size:13px;opacity:0;max-width:420px;
   pointer-events:none;transition:.2s cubic-bezier(.2,.8,.2,1);z-index:90;text-align:center;line-height:1.4}
 .toast.show{opacity:.95;transform:translateY(0)}
@@ -223,7 +223,7 @@ button[disabled]{opacity:.55;cursor:default}
   .ps td.foot{font-size:11px}
   .ps td .sub{font-size:10px}
   .fab{left:50%;right:auto;transform:translateX(-50%);width:100%;max-width:760px;border-radius:14px 14px 0 0;border:1px solid var(--line);border-bottom:0}
-  .saveState{bottom:calc(126px + env(safe-area-inset-bottom))}
+  .saveState{bottom:calc(128px + env(safe-area-inset-bottom))}
 }
 
 /* ── 캡처(이미지) 모드: 720px 정식 명세표 ── */
