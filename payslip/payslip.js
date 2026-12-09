@@ -927,9 +927,12 @@
     clearTimeout(warmTimer);
     warmTimer = setTimeout(function () {
       if (editingCell) return;
+      /* 값을 입력하는 중에는 만들지 않습니다(휴대폰에서 입력이 끊기지 않게) */
+      var ae = document.activeElement;
+      if (ae && ae.closest && ae.closest('#slip')) return;
       if (!S.name && !rowDays() && !totals().pay) return;
       getPng().catch(function () {});
-    }, 1200);
+    }, 1500);
   }
 
   function downloadPng(blob) {
