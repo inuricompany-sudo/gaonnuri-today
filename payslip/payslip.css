@@ -212,6 +212,7 @@ button[disabled]{opacity:.55;cursor:default}
 .slip.capture .ps tr.net td .val{font-size:19px;text-align:center}
 .slip.capture .ps td.note{padding:9px 12px}
 .slip.capture .ps td.note .val{font-size:15px}
+.slip.capture .ps td[data-f="period"] .val{font-size:15px;letter-spacing:-.2px}
 .slip.capture .ps td.thanks{font-size:14px;padding:10px}
 .slip.capture .ps td.foot{font-size:13px;letter-spacing:1px;padding:10px}
 .slip.capture .ps td .sub,.slip.capture .ps td .hint,.slip.capture .ps td.ed .val{text-decoration:none}
