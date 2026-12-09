@@ -242,3 +242,8 @@ button[disabled]{opacity:.55;cursor:default}
 
 /* ── 산모 내역 시트: 이월 안내 줄 (2026-12-09 v3.4) ── */
 .shRow .shBrk{grid-column:1 / -1;margin:-2px 2px 2px;font-size:11px;color:#9a8578;line-height:1.35;letter-spacing:-.2px}
+
+/* 휴대폰 폭(≤480px)에서는 만근 힌트가 잘리지 않게 두 줄까지 접어 보여 줍니다 (2026-12-09 v3.4) */
+@media (max-width:480px){
+  .ps td .sub{white-space:normal;word-break:keep-all;line-height:1.2;font-size:9px;padding:1px 3px}
+}
