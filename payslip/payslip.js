@@ -329,7 +329,7 @@
     inp.className = 'cellIn' + (kind === 'note' ? ' note' : '') + (f === 'name' ? ' nm' : '') + (kind === 'text' ? ' txt' : '');
     if (kind === 'money') {
       inp.inputMode = 'numeric';
-      inp.value = S[f] ? String(S[f]) : '';
+      inp.value = S[f] ? Number(S[f]).toLocaleString('ko-KR') : '';
     } else if (kind === 'month') {
       inp.type = 'month';
       inp.value = S[f] || '';
