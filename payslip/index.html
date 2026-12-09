@@ -6,7 +6,7 @@
 <title>가온누리 급여명세서</title>
 <meta name="theme-color" content="#f7efe9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="payslip.css?v=24">
+<link rel="stylesheet" href="payslip.css?v=25">
 </head>
 <body>
 
@@ -37,9 +37,9 @@
     </div>
     <div class="bar2">
       <span id="loadState" class="state"></span>
-      <button id="btnHistory" class="icoBtn" title="발급 이력">📚 이력</button>
-      <button id="btnNew" class="icoBtn icon" title="새로 작성" aria-label="새로 작성">✏️</button>
-      <button id="btnLock" class="icoBtn icon" title="잠그기" aria-label="잠그기">🔒</button>
+      <button id="btnHistory" class="icoBtn" title="발급 이력">이력</button>
+      <button id="btnNew" class="icoBtn" title="새로 작성">새로</button>
+      <button id="btnLock" class="icoBtn" title="줄기기">잠금</button>
     </div>
   </header>
 
@@ -134,9 +134,9 @@
 
   <!-- 하단 고정 액션 바 -->
   <div class="fab">
-    <button id="btnPng" class="primary">🖼 PNG 저장</button>
-    <button id="btnCopy" class="secondary">📋 복사</button>
-    <button id="btnSave" class="secondary">💾 이력 저장</button>
+    <button id="btnPng" class="primary">PNG 저장</button>
+    <button id="btnCopy" class="secondary">복사</button>
+    <button id="btnSave" class="secondary">이력 저장</button>
   </div>
   <p class="saveState" id="saveState"></p>
 </div>
@@ -145,6 +145,7 @@
 <div id="sheetWrap" class="sheetWrap hidden">
   <div class="sheetBg" data-sheet-close></div>
   <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="grip" aria-hidden="true"></div>
     <div class="sheetHead">
       <b id="sheetTitle"></b>
       <button id="sheetClose" class="xbtn" data-sheet-close aria-label="닫기">✕</button>
@@ -172,6 +173,6 @@
 <div id="toast" class="toast"></div>
 
 <script src="vendor/html2canvas.min.js"></script>
-<script src="payslip.js?v=24"></script>
+<script src="payslip.js?v=25"></script>
 </body>
 </html>
