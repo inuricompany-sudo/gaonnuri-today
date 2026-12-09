@@ -189,15 +189,15 @@
   }
 
   function markAuto() {
-    var tag = function (id, on) {
+    var tag = function (id, auto) {
       var el = $(id);
       if (!el) return;
-      el.textContent = on ? '' : '직접 입력';
-      el.classList.toggle('on', !on);
+      el.textContent = auto ? '' : '직접 입력';
+      el.classList.toggle('on', !auto);
     };
-    tag('b-base', ST.manual.base);
-    tag('b-full', ST.manual.full || !$('autoFull').checked);
-    tag('b-trans', ST.manual.trans);
+    tag('b-base', !ST.manual.base);
+    tag('b-full', !(ST.manual.full || !$('autoFull').checked));
+    tag('b-trans', !ST.manual.trans);
   }
 
   /* ---------- 산모별 근무 표 ---------- */
@@ -221,7 +221,7 @@
           '<input class="m-rate num" inputmode="numeric" value="' + money(r.rate) + '"></div>' +
         '<div class="mcell msum"><span class="mlab">금액</span>' +
           '<b>' + money((Number(r.days) || 0) * (Number(r.rate) || 0)) + '</b>' +
-          '<span class="mbase">' + (daily ? money((Number(r.days) || 0) * daily) : '') + '</span></div>' +
+          '<span class="mbase">' + (daily && (Number(r.days) || 0) ? '기본 ' + money((Number(r.days) || 0) * daily) : '') + '</span></div>' +
         '<div class="mcell mdel"><button class="xbtn" data-del-row="' + i + '" title="이 줄 지우기">✕</button></div>' +
         '</div>';
     }).join('');
@@ -802,7 +802,7 @@
         var amt = box.querySelector('.msum b');
         if (amt) amt.textContent = money((ST.rows[i].days || 0) * (ST.rows[i].rate || 0));
         var bamt = box.querySelector('.mbase');
-        if (bamt) bamt.textContent = money((ST.rows[i].days || 0) * (ST.daily || 0));
+        if (bamt) bamt.textContent = (ST.daily && ST.rows[i].days) ? '기본 ' + money((ST.rows[i].days || 0) * (ST.daily || 0)) : '';
         recalc();
       } else if (el.classList.contains('m-rate')) {
         var d = el.value.replace(/[^0-9]/g, '');
