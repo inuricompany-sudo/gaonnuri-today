@@ -254,7 +254,8 @@ function renderList() {
       '<div class="card-target">' + esc(it.target || '(대상자 없음)') + '</div>' +
       '<div class="card-title">' + esc(it.title || '') + '</div>' +
       toLine +
-      (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '');
+      (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '') +
+      dtLine(it);
     if (it.status === '예정') {
       var note = document.createElement('div');
       note.className = 'plan-note';
@@ -268,16 +269,29 @@ function renderList() {
       var acts = document.createElement('div');
       acts.className = 'card-acts';
       acts.innerHTML = (it.status === '예정'
-          ? '<button class="danger" data-act="reject">예정 취소</button>' + (canApprove ? '<button class="primary" data-act="approve">승인·발송</button>' : '')
-          : '<button class="danger" data-act="reject">반려</button><button class="primary" data-act="approve">승인·발송</button>');
+          ? '<button class="danger" data-act="reject">예정 취소</button><button class="soft" data-act="manual">수동 완료</button>' + (canApprove ? '<button class="primary" data-act="approve">승인·발송</button>' : '')
+          : '<button class="danger" data-act="reject">반려</button><button class="soft" data-act="manual">수동 완료</button><button class="primary" data-act="approve">승인·발송</button>');
       card.appendChild(acts);
       var apBtn = acts.querySelector('[data-act="approve"]');
       if (apBtn) apBtn.addEventListener('click', function (e) { e.stopPropagation(); doApprove(it); });
+      acts.querySelector('[data-act="manual"]').addEventListener('click', function (e) { e.stopPropagation(); doManual(it); });
       acts.querySelector('[data-act="reject"]').addEventListener('click', function (e) { e.stopPropagation(); doReject(it); });
     }
     card.addEventListener('click', function () { openModal(it); });
     box.appendChild(card);
   });
+}
+
+/* 완료 건의 발송일시·서명일시 — 처리한 때와 서명한 때를 카드에 함께 적는다 */
+function dtLine(it) {
+  if (!(it.status === '완료' || it.status === '승인' || it.status === '발송중')) return '';
+  var isDoc = (it.type === 'closing_notice' || it.type === 'contract');
+  var sent = it.sent || it.handled || '';
+  var parts = [];
+  if (sent) parts.push('<span>' + (isDoc || it.type === 'health_mail' ? '발송' : '처리') + ' <b>' + esc(shortTime(sent)) + '</b></span>');
+  if (isDoc) parts.push('<span>서명 <b>' + (it.signed ? esc(shortTime(it.signed)) : '—') + '</b></span>');
+  if (!parts.length) return '';
+  return '<div class="card-dt">' + parts.join('<i>·</i>') + '</div>';
 }
 
 function cardReady(it) {
@@ -309,6 +323,16 @@ function openModal(it) {
 
   $('mCopyBox').classList.toggle('hidden', !(isMail && it.copyBody));
   $('mCopyBody').textContent = it.copyBody || '';
+
+  var doneish = (it.status === '완료' || it.status === '승인' || it.status === '발송중');
+  var isDoc = (it.type === 'closing_notice' || it.type === 'contract');
+  var showSent = doneish && !!(it.sent || it.handled);
+  $('mSentDt').classList.toggle('hidden', !showSent);
+  $('mSent').classList.toggle('hidden', !showSent);
+  $('mSent').textContent = showSent ? (it.sent || it.handled) : '';
+  $('mSignedDt').classList.toggle('hidden', !(doneish && isDoc));
+  $('mSigned').classList.toggle('hidden', !(doneish && isDoc));
+  $('mSigned').textContent = (doneish && isDoc) ? (it.signed || '— (아직 서명 전)') : '';
 
   $('mCreated').textContent = it.created || '—';
   $('mHandled').textContent = it.handled || '—';
@@ -477,6 +501,26 @@ function busyApprove(on) {
   $('btnApprove').disabled = on;
   $('btnReject').disabled = on;
   $('btnApprove').textContent = on ? '처리 중…' : '승인·발송';
+}
+
+/* 카톡·메일 등으로 직접 처리한 건 — 아무것도 보내지 않고 `완료`로 기록만 한다 */
+function doManual(it) {
+  var msg = '카톡·메일로 직접 처리한 건으로 [완료] 기록할까요?\n\n' +
+    '대상자: ' + (it.target || '-') + '\n제목: ' + (it.title || '-') +
+    '\n\n이 버튼은 아무것도 보내지 않고 결재함 기록만 완료로 바꿉니다.';
+  if (!confirm(msg)) return;
+  var reason = prompt('처리 방법을 적어 주세요(비워도 됩니다). 예: 카톡으로 직접 발송', '');
+  if (reason === null) return;
+  api({ action: 'manual', session: state.auth.session, id: it.id, reason: reason }).then(function (r) {
+    if (!r.ok) {
+      toast('수동 완료로 바꾸지 못했습니다: ' + (r.memo || r.error || ''));
+      load(false);
+      return;
+    }
+    toast('수동 완료로 기록했습니다.');
+    closeModal();
+    load(false);
+  }).catch(function (e) { toast(String(e.message || e)); });
 }
 
 function doReject(it) {
