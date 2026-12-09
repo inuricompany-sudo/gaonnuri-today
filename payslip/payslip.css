@@ -64,7 +64,7 @@ button[disabled]{opacity:.55;cursor:default}
 .stage{padding-top:8px}
 .tipRow{display:flex;align-items:center;margin:2px 3px 7px;min-height:16px}
 .tip{font-size:10.5px;color:#a58c7a;letter-spacing:-.15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slip{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(120,90,70,.07)}
+.slip{background:#fff;border:1px solid var(--pl);border-radius:14px;overflow:hidden;box-shadow:0 2px 10px rgba(120,90,70,.07)}
 .ps{width:100%;border-collapse:collapse;table-layout:fixed;color:#2a2420}
 .ps th,.ps td{border:1px solid var(--pl);text-align:center;vertical-align:middle;font-weight:400;
   font-size:12.5px;padding:7px 5px;letter-spacing:-.1px;word-break:keep-all;overflow:hidden}
@@ -94,7 +94,7 @@ button[disabled]{opacity:.55;cursor:default}
 /* 편집 힌트 — 화면에서만 */
 .ps td.ed{cursor:pointer;position:relative;background:#fff}
 .ps td.ed:active{background:#fffaf6}
-.ps td.ed .hint{position:absolute;left:3px;top:2px;font-size:8px;color:#e6d5c8;font-style:normal;line-height:1;pointer-events:none}
+.ps td.ed .hint{position:absolute;left:3px;top:2px;font-size:8px;color:#eadbd0;font-style:normal;line-height:1;pointer-events:none}
 .ps td.ed[data-empty] .hint{display:none}
 .ps td.ed.money .val,.ps td.ed.txt .val{text-decoration:underline dotted #dcc9bb;text-underline-offset:3px}
 .ps td.ed.editing{background:#fffdf9;box-shadow:inset 0 0 0 2px var(--brand2)}
@@ -203,8 +203,7 @@ button[disabled]{opacity:.55;cursor:default}
 }
 
 /* ── 캡처(이미지) 모드: 720px 정식 명세표 ── */
-.slip.capture{width:720px;max-width:none;border:1px solid var(--pl);border-radius:10px;box-shadow:none;background:#fff}
-.slip.capture .ps th,.slip.capture .ps td{font-size:15px;padding:8px 9px}
+.slip.capture{width:720px;max-width:none;border:1px solid var(--pl);border-radius:10px;box-shadow:none;background:#fff}.slip.capture .ps th,.slip.capture .ps td{font-size:15px;padding:8px 9px}
 .slip.capture .ps th{font-size:14px}
 .slip.capture .ps td.money .val{font-size:16px;font-weight:600;text-align:center}
 .slip.capture .ps tr.sum .tot .val{font-size:16px;text-align:center}

@@ -294,6 +294,14 @@
     var xSub = cellEl('tax') && cellEl('tax').querySelector('.sub');
     if (xSub) xSub.textContent = S.taxMode === 'manual' ? '직접 입력' : (S.taxMode === 'notextra' ? '3.3% 부가제외' : '3.3% 자동');
 
+    /* 작은 회색 글씨가 있는 칸은 '+' 대신 그 글씨로 눌러 볼 수 있게 합니다 */
+    ['base', 'full', 'trans', 'tax'].forEach(function (f) {
+      var c = cellEl(f);
+      if (!c) return;
+      var s = c.querySelector('.sub');
+      if (s && String(s.textContent || '').trim()) c.removeAttribute('data-empty');
+    });
+
     /* 상단 미니 바 동기화 */
     if ($('f-name').value !== S.name) $('f-name').value = S.name;
     if (S.month && $('f-month').value !== S.month) $('f-month').value = S.month;
