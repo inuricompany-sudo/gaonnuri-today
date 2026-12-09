@@ -386,7 +386,7 @@
     if (opts.mother) {
       var hit = null;
       for (var i = 0; i < ST.rows.length; i++) if (ST.rows[i].mother === opts.mother) { hit = ST.rows[i]; break; }
-      if (!hit) { addRow(opts.mother, opts.days || 1, opts.rate, opts.cls); }
+      if (!hit) { addRow(opts.mother, opts.days || 1, null, opts.cls); }
       else if (opts.days) { hit.days = Number(opts.days); }
     }
 
@@ -491,7 +491,7 @@
        이 달 근무표 전체로 다시 채우려면 [↧ 불러오기]를 누르거나 auto=1 로 엽니다. */
     var auto = (p.auto === '1') || (p.auto !== '0' && p.from !== 'today');
     if (!auto) {
-      if (mom || days) { addRow(mom, days, p.rate); recalc(); }
+      if (mom || days) { addRow(mom, days); recalc(); }
       if (p.note) { $('f-note').value = p.note; ST.noteTouched = true; }
       $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [↧ 불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
       calc();
@@ -499,7 +499,7 @@
     }
     doPrefill({ mother: mom, days: days, rate: p.rate }).then(function (ok) {
       if (!ok && (mom || days)) {
-        addRow(mom, days, p.rate);
+        addRow(mom, days);
         recalc();
       }
       if (p.note) { $('f-note').value = p.note; ST.noteTouched = true; calc(); }
@@ -742,7 +742,7 @@
       if (td.src === 'today') {
         var parsed = rowsFromNote(td.note);
         if (parsed.length) {
-          parsed.forEach(function (r) { addRow(r.mother, r.days, ST.daily); });
+          parsed.forEach(function (r) { addRow(r.mother, r.days); });
           recalc();
           $('f-note').value = td.note || '';
           ST.noteTouched = true;
