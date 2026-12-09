@@ -292,7 +292,7 @@
     var daily = Number(S.daily) || 110000;
     var bits = [];
     if (days) bits.push(days + '일 × ' + money(daily) + '원 = ' + won(days * daily));
-    if (S.autoFull && !S.manual.full) bits.push(days >= (RULES.fullDays || 20) ? '만근 포함' : '만근(' + (RULES.fullDays || 20) + '일) 미달');
+    if (days && S.autoFull && !S.manual.full) bits.push(days >= (RULES.fullDays || 20) ? '만근 포함' : '만근(' + (RULES.fullDays || 20) + '일) 미달');
     if (S.manual.base || S.manual.trans || S.manual.full) bits.push('금액 직접 수정됨');
     $('belowsum').textContent = bits.join(' · ');
 
@@ -670,7 +670,11 @@
        이 달 근무표 전체로 다시 채우려면 [불러오기]를 누르거나 auto=1 로 엽니다. */
     var auto = (p.auto === '1') || (p.auto !== '0' && p.from !== 'today');
     if (!auto) {
-      if (mom || days) addRow(mom, days);
+      /* 오늘앱이 넘긴 산모·일수로 표를 다시 만들었으니 금액은 표·규칙대로 계산합니다. */
+      if (mom || days) {
+        S.manual = { base: false, full: false, trans: false };
+        addRow(mom, days);
+      }
       recalc();
       $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
       return;
