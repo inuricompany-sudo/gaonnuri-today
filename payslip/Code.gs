@@ -1,5 +1,8 @@
 /**
- * 가온누리 급여명세서 API (v2.0.0 · 2026-12-09 · 최선임)
+ * 가온누리 급여명세서 API (v2.1.0 · 2026-12-09 · 최선임)
+ *  - v2.1.0 (예찬 님 지시 21:24): 만근수당은 **그 달 전체 근무일수 합**으로, 기본급·차비는 **산모 기준(이월 포함)** 으로 나눠 계산합니다.
+ *      · `prefill` 이 산모별 `당월 일수 + 전월 일수`를 함께 돌려주고, `monthly` 가 그 달 총 근무일수를 알려 줍니다(오늘앱 단일 산모 진입용).
+ *      · 이월은 직전 1~2개월 근무표에서 같은 산모의 근무일을 그 산모의 사례 기간(관리현황 시작~종료) 안에서만 더합니다.
  *  - 급여명세서 웹앱(https://inuricompany-sudo.github.io/gaonnuri-today/payslip/)의 서버입니다.
  *  - v1(탄야깐, 2026-12-08)의 로그인·이력 기능을 그대로 두고, 시트를 보고 자동 작성하는 기능을 더했습니다.
  *      · 근무표(`{M}월근무표`, 탄야깐 협업 파일)에서 관리사별 근무일수·산모를 읽습니다.
@@ -12,7 +15,7 @@ var SHEET_ID = '1KIsVvsgzZJjvQIdK_kzv8mP-Ll-6ijGI_e9m-vRYD5A';   // 가온누리
 var WORK_SS = '1b-sqwi56j6zYC_ACx94xZA0Qdh7W2T4vMoZKV1P8ZNg';   // 탄야깐 협업 파일 (근무표)
 var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리관리시트(메인) (관리현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.0.0';
+var VER = '2.1.0';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -47,6 +50,9 @@ var DEF = {
 /* 근무표 칸에 산모 이름 대신 들어갈 수 있는 표시 — 근무일수로 세지 않습니다. */
 var NOT_MOTHER = ['휴', '휴무', '휴가', '연차', '반차', '병가', '결근', 'x', 'X', '-', '–', 'o', 'O', '0'];
 
+/* 이월(산모 기준 급여)을 거슬러 볼 달 수 — 직전 1~2개월 근무표까지 합칩니다. */
+var CARRY_MONTHS = 2;
+
 /* ------------------------------ 입구 ------------------------------ */
 function doGet(e) {
   return out_({ ok: true, service: 'gaonnuri-payslip', version: VER, time: now_() });
@@ -79,6 +85,7 @@ function route_(r) {
   if (a === 'rules') return { ok: true, rules: rules_() };
   if (a === 'mothers') return { ok: true, mothers: mothers_() };
   if (a === 'prefill') return prefill_(r);
+  if (a === 'monthly') return monthly_(r);
   if (a === 'history.list') return list_(r);
   if (a === 'history.get') return get_(r.id);
   if (a === 'history.save') return save_(r.id, r.data || {}, role);
@@ -380,19 +387,20 @@ function schedule_(name, month) {
   if (row < 0) return { ok: false, error: 'no_caregiver', sheet: sh.getName(), name: nameT };
 
   var careRegion = str_(rows[row][1]);
-  var byMother = {}, order = [], firstDay = 0, lastDay = 0;
+  var byMother = {}, datesByMother = {}, order = [], firstDay = 0, lastDay = 0;
   for (var k = 0; k < dayCols.length; k++) {
     var cell = str_(rows[row][dayCols[k].col - 1]);
     if (!cell) continue;
     if (NOT_MOTHER.indexOf(cell) >= 0) continue;
-    if (!byMother[cell]) { byMother[cell] = 0; order.push(cell); }
+    if (!byMother[cell]) { byMother[cell] = 0; datesByMother[cell] = []; order.push(cell); }
     byMother[cell]++;
+    datesByMother[cell].push(dayCols[k].day);
     if (!firstDay || dayCols[k].day < firstDay) firstDay = dayCols[k].day;
     if (dayCols[k].day > lastDay) lastDay = dayCols[k].day;
   }
   return {
     ok: true, sheet: sh.getName(), month: m, year: y, careRegion: careRegion,
-    byMother: byMother, order: order,
+    byMother: byMother, datesByMother: datesByMother, order: order,
     firstDate: firstDay ? y + '-' + pad2_(m) + '-' + pad2_(firstDay) : '',
     lastDate: lastDay ? y + '-' + pad2_(m) + '-' + pad2_(lastDay) : '',
     total: Number(str_(rows[row][lastCol - 1]).replace(/[^0-9]/g, '')) || 0
@@ -400,14 +408,77 @@ function schedule_(name, month) {
 }
 
 /* ------------------------------ 자동 작성 ------------------------------ */
+/* 귀속월 문자열(`2026-12`)을 확인하고 맞춥니다. */
+function monthYm_(month) {
+  var s = str_(month);
+  var y = Number(s.slice(0, 4)), m = Number(s.slice(5, 7));
+  if (y > 2000 && m >= 1 && m <= 12) return { y: y, m: m, ym: y + '-' + pad2_(m) };
+  var now = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM');
+  return { y: Number(now.slice(0, 4)), m: Number(now.slice(5, 7)), ym: now };
+}
+
+/* 직전 1~2개월 근무표를 **관리사 한 명당 한 번씩만** 읽어 둡니다. */
+function prevSchedules_(name, month, monthsBack) {
+  var mm = monthYm_(month), out = [];
+  var n = monthsBack || CARRY_MONTHS;
+  for (var b = 1; b <= n; b++) {
+    var d = new Date(mm.y, mm.m - 1 - b, 1);
+    var ym = d.getFullYear() + '-' + pad2_(d.getMonth() + 1);
+    var sch = schedule_(name, ym);
+    if (sch.ok && sch.datesByMother) out.push({ ym: ym, days: sch.datesByMother });
+  }
+  return out;
+}
+
+/* 그 산모의 사례 기간(관리현황 시작~종료) 안에서 직전 달 근무일수를 더합니다.
+ *  - 사례 기록이 없으면 0 (엉뚤하게 더하지 않도록 관리현황에 없는 산모는 미포함).
+ *  - 같은 이름의 다른 사례(끝난 건)는 기간 밖이라 걸러집니다. */
+function carryDays_(prev, mom, rec) {
+  if (!rec || !rec.start) return { days: 0, parts: [] };
+  var parts = [], total = 0;
+  for (var i = 0; i < prev.length; i++) {
+    var ds = prev[i].days[mom];
+    if (!ds || !ds.length) continue;
+    var n = 0;
+    for (var j = 0; j < ds.length; j++) {
+      var day = prev[i].ym + '-' + pad2_(ds[j]);
+      if (rec.start && day < rec.start) continue;
+      if (rec.end && day > rec.end) continue;
+      n++;
+    }
+    if (n) { parts.push({ month: prev[i].ym, days: n }); total += n; }
+  }
+  parts.sort(function (a, b) { return a.month < b.month ? -1 : 1; });   /* 오래된 달 먼저 */
+  return { days: total, parts: parts };
+}
+
+/* 그 달 총 근무일수(산모 전부 합)와 만근 판정 — 오늘앱 단일 산모 진입에 씁니다. */
+function monthly_(r) {
+  var name = str_(r.name);
+  if (!name) return { ok: false, error: 'name_required' };
+  var mm = monthYm_(r.month);
+  var set = settings_();
+  var fullDay = Number(set['만근기준일수'] || DEF['만근기준일수']);
+  var fullAmt = Number(set['만근수당'] || DEF['만근수당']);
+  var sch = schedule_(name, mm.ym);
+  if (!sch.ok) {
+    return { ok: false, error: sch.error, sheet: sch.sheet || '', month: mm.ym, name: name };
+  }
+  var byMother = sch.byMother, total = 0;
+  for (var k in byMother) total += Number(byMother[k]) || 0;
+  return {
+    ok: true, name: name, month: mm.ym, sheet: sch.sheet, careRegion: sch.careRegion,
+    monthlyDays: total, byMother: byMother, order: sch.order,
+    fullDays: fullDay, fullAmount: fullAmt, full: total >= fullDay
+  };
+}
+
 function prefill_(r) {
   var name = str_(r.name);
   var month = str_(r.month) || Utilities.formatDate(new Date(), tz_(), 'yyyy-MM');
   if (!name) return { ok: false, error: 'name_required' };
-  var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
-  if (!(y > 2000) || !(m >= 1 && m <= 12)) {
-    month = Utilities.formatDate(new Date(), tz_(), 'yyyy-MM'); y = Number(month.slice(0, 4)); m = Number(month.slice(5, 7));
-  }
+  var mm = monthYm_(month);
+  var y = mm.y, m = mm.m, month = mm.ym;
 
   var set = settings_();
   var pref = wagePrefs_(name) || {};
@@ -418,53 +489,69 @@ function prefill_(r) {
 
   var sch = schedule_(name, month);
   var mgmt = mgmtMap_();
-  var rows = [], noteParts = [], days = 0, trans = 0, unmatched = [];
+  var rows = [], noteParts = [], unmatched = [];
+  var days = 0;            /* 산모 기준 총 일수(이월 포함) */
+  var daysMonth = 0;       /* 이 귀속월 안의 근무일수 — 만근 판정용 */
+  var daysPrev = 0;        /* 이월로 더한 일수 */
+  var trans = 0;
+  var prev = [];
 
   if (sch.ok) {
+    prev = prevSchedules_(name, month);
     for (var i = 0; i < sch.order.length; i++) {
       var mom = sch.order[i], cnt = sch.byMother[mom];
       var rec = pickMgmt_(mgmt[mom], y, m) || null;
       var mRegion = rec ? rec.region : '';
       var rate = transRate_(sch.careRegion, mRegion);
-      var amount = cnt * rate.amount;
+      var car = carryDays_(prev, mom, rec);
+      var tot = cnt + car.days;
+      var amount = tot * rate.amount;
       rows.push({
-        mother: mom, days: cnt,
+        mother: mom, days: tot, daysMonth: cnt, daysPrev: car.days, prev: car.parts,
         region: mRegion, regionClass: regionClass_(mRegion),
         careRegion: sch.careRegion, careClass: regionClass_(sch.careRegion),
         transRate: rate.amount, trans: amount, transMatched: !!rate.matched,
         start: rec ? rec.start : '', end: rec ? rec.end : ''
       });
-      days += cnt; trans += amount;
-      noteParts.push(mom + '산모님 ' + cnt + '일근무 ' + daily + '*' + cnt +
-        (rate.amount > 0 ? ' + 차비지원 ' + rate.amount + '*' + cnt : ''));
+      days += tot; daysMonth += cnt; daysPrev += car.days; trans += amount;
+      noteParts.push(mom + '산모님 ' + tot + '일근무 ' + daily + '*' + tot +
+        (rate.amount > 0 ? ' + 차비지원 ' + rate.amount + '*' + tot : ''));
       if (!rec) unmatched.push(mom);
     }
   }
 
   var base = days * daily;
-  var full = (days >= fullDay) ? fullAmt : 0;
+  /* 만근수당은 산모가 달라져도 **그 달 총 근무일수**가 기준입니다(이월 일수는 빼고 셈). */
+  var full = (daysMonth >= fullDay) ? fullAmt : 0;
   var annual = Number(pref.annual || 0);
   var extra = 0;
   var pay = base + full + trans + annual + extra;
   var tax = Math.round(pay * taxRate);
   var ded = tax;
   var from = (sch.ok && sch.firstDate) || (y + '-' + pad2_(m) + '-01');
-  var to = (sch.ok && sch.lastDate) || (function (yy, mm) { var d = new Date(yy, mm, 0); return yy + '-' + pad2_(mm) + '-' + pad2_(d.getDate()); })(y, m);
+  var to = (sch.ok && sch.lastDate) || (function (yy, mmm) { var d = new Date(yy, mmm, 0); return yy + '-' + pad2_(mmm) + '-' + pad2_(d.getDate()); })(y, m);
 
   return {
     ok: true, name: name, month: month,
     careRegion: sch.ok ? sch.careRegion : '', careClass: regionClass_(sch.ok ? sch.careRegion : ''),
     schedule: {
       ok: !!sch.ok, sheet: sch.sheet || '', error: sch.error || '',
-      total: sch.ok ? (sch.total || days) : 0
+      total: sch.ok ? daysMonth : 0, days: days, daysMonth: daysMonth, daysPrev: daysPrev
     },
+    monthlyDays: daysMonth,
+    monthly: {
+      days: daysMonth, fullDays: fullDay, fullAmount: fullAmt, full: daysMonth >= fullDay,
+      byMother: sch.ok ? sch.byMother : {}
+    },
+    carry: { months: CARRY_MONTHS, days: daysPrev },
     rules: {
       daily: daily, fullDays: fullDay, fullAmount: fullAmt, taxRate: taxRate,
       transDefault: Number(set['교통비기본'] || DEF['교통비기본']),
       annualPref: annual, wageMemo: pref.memo || ''
     },
     rows: rows, unmatched: unmatched,
-    totals: { days: days, base: base, full: full, trans: trans, annual: annual, extra: extra, pay: pay, tax: tax, ded: ded, net: pay - ded },
+    totals: { days: days, daysMonth: daysMonth, daysPrev: daysPrev,
+      base: base, full: full, trans: trans, annual: annual, extra: extra, pay: pay, tax: tax, ded: ded, net: pay - ded },
     from: from, to: to,
     note: noteParts.join(' / ')
   };

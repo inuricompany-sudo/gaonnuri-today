@@ -1,10 +1,11 @@
-/* 가온누리 급여명세서 — v3.3 (2026-12-09 · 최선임)
+/* 가온누리 급여명세서 — v3.4 (2026-12-09 · 최선임)
  *  모바일 인라인 편집: 화면에 급여명세표 한 장만 두고, 표의 값을 눌러 그 자리에서 고칩니다.
  *  - 근무표(`{M}월근무표`)·관리현황을 서버가 읽어 산모별 근무를 채워 줍니다.
+ *  - **만근수당은 그 달 전체 근무일수 합**(산모가 달라도 20일↑), **기본급·차비는 산모 기준**(전달 이월 포함)으로 계산합니다.
  *  - 기본급·차비지원·소득세·만근수당은 표/규칙대로 자동 계산되고, 직접 고칠 수도 있습니다.
  *  - 이미지(PNG)로 저장할 때는 편집 힌트를 지운 깨끗한 정식 명세표만 담습니다.
- *  - 모바일에서는 정식 PNG 파일을 [카톡으로 보내기](Web Share API)로 바로 넘깁니다.
- *    클립보드 이미지 복사는 휴대폰에서 붙여넣기가 안 되는 경우가 많아 PC에서만 씁니다.
+ *  - 모바일에서는 `blob:`·`data:` 주소로 이동하지 않고 화면 안 미리보기(길게 눌러 저장)·[카톡으로 보내기](Web Share)만 씁니다.
+ *    (Android WebView·인앱 브라우저에서 "열 수 있는 앱이 없습니다"가 뜨던 문제)
  *  - 오늘앱 연동 규격 그대로: `?from=today&name=…&mom=…&days=…` · `localStorage['gn_ps_draft']`
  */
 (function () {
@@ -12,7 +13,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.3';
+  var VER = 'v3.4';
 
   /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
   var PASS_SHA = {
@@ -36,7 +37,8 @@
     pension: 0, health: 0, care: 0, employ: 0, tax: 0,
     note: '',
     daily: 110000,
-    rows: [],                       /* [{mother, days, rate, cls, region, start, end}] */
+    rows: [],                       /* [{mother, days, daysMonth, daysPrev, prev, rate, cls, region, start, end}] */
+    monthlyDays: null,              /* 서버가 알려 준 그 달 총 근무일수(산모 전부 합) — 만근 판정용. null이면 표 일수로 */
     autoFull: true,
     taxMode: 'total',               /* total | notextra | manual */
     manual: { base: false, full: false, trans: false },
@@ -185,6 +187,8 @@
     if (!OFFLINE) { loadAdmins(); loadRules(); loadMothers(); }
     paint();
     afterLogin();
+    /* 오늘앱 초안·이력으로 채운 화면도 만근은 그 달 전체 근무일수로 판정합니다 */
+    if (!OFFLINE && S.name && S.monthlyDays === null && S.rows.length && !prefillBusy) syncMonthly();
   }
 
   function lock() {
@@ -216,12 +220,23 @@
     return { pay: pay, ded: ded, net: pay - ded };
   }
 
+  /* 만근 판정에 쓰는 "그 달 총 근무일수"
+   *  - 서버(`monthly`·`prefill`)가 그 달 근무표의 산모별 일수를 모두 더해 알려 줍니다.
+   *  - 서버 값이 없으면(수동 작성·서버 미응답) 표에 적힌 일수 합으로 판정합니다. */
+  function monthTotal() {
+    if (S.monthlyDays === null || S.monthlyDays === undefined || isNaN(Number(S.monthlyDays))) return rowDays();
+    return Math.max(0, Number(S.monthlyDays) || 0);
+  }
+  function monthNo() { return Number(String(S.month || '').slice(5, 7)) || 0; }
+
   function recalc(opts) {
     opts = opts || {};
     var days = rowDays();
     var daily = Number(S.daily) || RULES.daily || 110000;
+    var fd = RULES.fullDays || 20;
     if (!S.manual.base) S.base = days * daily;
-    if (!S.manual.full) S.full = (S.autoFull && days >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
+    /* 만근수당은 산모가 달라져도 그 달 총 근무일수로 판단합니다(이월 일수는 빼고). */
+    if (!S.manual.full) S.full = (S.autoFull && monthTotal() >= fd) ? (RULES.fullAmount || 50000) : 0;
     if (!S.manual.trans) S.trans = rowTrans();
     var pay = S.base + S.full + S.trans + S.annual + S.extra;
     if (S.taxMode !== 'manual') {
@@ -259,12 +274,26 @@
 
   function rowsSummary() {
     if (!S.rows.length) return '';
+    var prevSum = 0;
+    S.rows.forEach(function (r) { prevSum += Number(r.daysPrev) || 0; });
     if (S.rows.length === 1) {
       var r = S.rows[0], d = Number(r.days) || 0;
       /* 오늘앱에서 일수 없이(0일) 넘어온 줄은 '0일'이 아니라 확인할 거리로 보여 줍니다 */
-      return (r.mother || '산모') + (d ? ' ' + d + '일' : ' 일수 미정');
+      var one = (r.mother || '산모') + (d ? ' ' + d + '일' : ' 일수 미정');
+      if (d && Number(r.daysPrev)) one += ' · 이월 ' + r.daysPrev + '일 포함';
+      return one;
     }
-    return S.rows.length + '명 · ' + rowDays() + '일';
+    return S.rows.length + '명 · ' + rowDays() + '일' + (prevSum ? ' (이월 ' + prevSum + '일)' : '');
+  }
+
+  /* 만근수당 칸 아래 작은 글씨 — 왜 켜졌는지/꺼졌는지 한눈에 (화면에만, 이미지에는 안 들어감) */
+  function fullHint() {
+    var fd = RULES.fullDays || 20, mt = monthTotal();
+    var label = (monthNo() ? monthNo() + '월 ' : '') + '총 ' + mt + '일';
+    if (S.manual.full) return '직접 입력 · ' + label;
+    if (!S.autoFull) return label + ' · 자동 끔';
+    if (mt >= fd) return label + ' · ' + fd + '일↑ 자동';
+    return label + ' · ' + fd + '일 미달';
   }
 
   function paint() {
@@ -293,7 +322,7 @@
     var tSub = cellEl('trans') && cellEl('trans').querySelector('.sub');
     if (tSub) tSub.textContent = rowDays() ? (money(S.rows[0] && S.rows[0].rate) || '0') + '×' + rowDays() + '일' : '';
     var fSub = cellEl('full') && cellEl('full').querySelector('.sub');
-    if (fSub) fSub.textContent = S.manual.full ? '직접 입력' : (S.autoFull ? (RULES.fullDays || 20) + '일↑ 자동' : '자동 끔');
+    if (fSub) fSub.textContent = fullHint();
     var xSub = cellEl('tax') && cellEl('tax').querySelector('.sub');
     if (xSub) xSub.textContent = S.taxMode === 'manual' ? '직접 입력' : (S.taxMode === 'notextra' ? '3.3% 부가제외' : '3.3% 자동');
 
@@ -314,7 +343,12 @@
     var daily = Number(S.daily) || 110000;
     var bits = [];
     if (days) bits.push(days + '일 × ' + money(daily) + '원 = ' + won(days * daily));
-    if (days && S.autoFull && !S.manual.full) bits.push(days >= (RULES.fullDays || 20) ? '만근 포함' : '만근(' + (RULES.fullDays || 20) + '일) 미달');
+    if (S.autoFull && !S.manual.full) {
+      var fd0 = RULES.fullDays || 20, mt0 = monthTotal();
+      bits.push((monthNo() ? monthNo() + '월 ' : '') + '총 ' + mt0 + '일' +
+        (mt0 >= fd0 ? ' — 만근 포함' : ' — 만근(' + fd0 + '일) 미달'));
+    }
+    if (S.manual.full) bits.push('만근수당 직접 입력');
     if (!days && S.rows.length) bits.push('산모별 근무일수를 적으면 기본급이 계산됩니다');
     if (S.manual.base || S.manual.trans || S.manual.full) bits.push('금액 직접 수정됨');
     $('belowsum').textContent = bits.join(' · ');
@@ -395,6 +429,7 @@
       if (f === 'base' || f === 'trans' || f === 'full') S.manual[f] = true;
     } else if (kind === 'month') {
       S.month = raw || '';
+      S.monthlyDays = null;      /* 달이 바뀌면 그 달 근무일수를 다시 불러와야 합니다 */
     } else if (f === 'note') {
       S.note = String(raw);
       S.noteTouched = true;
@@ -433,7 +468,7 @@
     var html = '';
     html += '<div class="shLine">일당 <input id="shDaily" class="num" inputmode="numeric" value="' + inMoney(S.daily) + '" aria-label="일당"> 원</div>';
     html += '<label class="shChk"><input type="checkbox" id="shAutoFull"' + (S.autoFull ? ' checked' : '') +
-      '><span>만근수당 자동<small>' + (RULES.fullDays || 20) + '일 이상이면 ' + won(RULES.fullAmount || 50000) + '</small></span></label>';
+      '><span>만근수당 자동 (그 달 총 ' + (RULES.fullDays || 20) + '일 이상)<small>' + monthTotalLine() + '</small></span></label>';
     html += '<div class="shHead"><span>산모</span><span>일수</span><span>차비단가</span><span></span></div>';
     html += '<div id="shRows"></div>';
     html += '<button class="shAdd" id="shAdd">+ 산모 추가</button>';
@@ -442,6 +477,15 @@
     html += '<div class="shBtns"><button class="go" data-sheet-close>명세표로 돌아가기</button></div>';
     openSheet('rows', '산모별 근무 내역', html);
     paintSheetRows();
+  }
+
+  /* 만근 판정에 쓰는 그 달 총 근무일수 안내 (산모별 내역 시트 상단) */
+  function monthTotalLine() {
+    var fd = RULES.fullDays || 20, mt = monthTotal();
+    var who = (monthNo() ? monthNo() + '월 ' : '이 달 ') + '총 ' + mt + '일';
+    if (S.manual.full) return who + ' · 만근수당 직접 입력';
+    if (!S.autoFull) return who + ' · 만근 자동 끔';
+    return who + (mt >= fd ? ' → 만근수당 ' + won(RULES.fullAmount || 50000) + ' 지급' : ' → 만근 ' + fd + '일 미달');
   }
 
   function paintSheetRows() {
@@ -455,17 +499,33 @@
           '<input class="m-mother" list="motherList" value="' + esc(r.mother) + '" placeholder="산모 이름" autocomplete="off">' +
           '<input class="m-days num" inputmode="numeric" value="' + (Number(r.days) || '') + '" placeholder="일수" aria-label="일수">' +
           '<input class="m-rate num" inputmode="numeric" value="' + inMoney(r.rate) + '" placeholder="차비" aria-label="차비단가">' +
-          '<button class="del" data-del="' + i + '" aria-label="줄 지우기">✕</button></div>';
+          '<button class="del" data-del="' + i + '" aria-label="줄 지우기">✕</button>' +
+          carryLine(r) + '</div>';
       }).join('');
     }
     paintSheetSum();
+  }
+
+  /* 줄 아래 이월 안내 — `이월 11월 8일 + 12월 6일 = 14일` */
+  function carryLine(r) {
+    if (!Number(r.daysPrev) || !r.prev || !r.prev.length) return '';
+    if (r.touched) return '<span class="shBrk">일수 직접 수정 (' + (Number(r.days) || 0) + '일)</span>';
+    var parts = [];
+    r.prev.forEach(function (p) {
+      parts.push(Number(String(p.month).slice(5, 7)) + '월 ' + p.days + '일');
+    });
+    var mn = Number(String(S.month || '').slice(5, 7));
+    if (mn) parts.push(mn + '월 ' + (Number(r.daysMonth) || 0) + '일');
+    return '<span class="shBrk">이월 ' + parts.join(' + ') + ' = ' + (Number(r.days) || 0) + '일</span>';
   }
 
   function paintSheetSum() {
     var el = $('shSum');
     if (!el) return;
     var days = rowDays(), tr = rowTrans();
-    var bits = ['<b>' + days + '일</b>'];
+    var prevSum = 0;
+    S.rows.forEach(function (r) { prevSum += Number(r.daysPrev) || 0; });
+    var bits = ['<b>' + days + '일</b>' + (prevSum ? ' (이월 ' + prevSum + '일 포함)' : '')];
     if (S.rows.length) bits.push('산모 <b>' + S.rows.length + '명</b>');
     bits.push('기본급 <b>' + won(S.base) + '</b>');
     bits.push('차비 <b>' + won(tr) + '</b>');
@@ -474,7 +534,7 @@
     el.innerHTML = bits.join(' · ');
   }
 
-  function addRow(mother, days, rate, cls, region, start, end) {
+  function addRow(mother, days, rate, cls, region, start, end, daysMonth, daysPrev, prev) {
     var nm = String(mother || '').trim();
     /* 같은 산모가 이미 있으면 줄을 더 만들지 않고 일수만 맞춥니다
        (오늘앱은 초안과 링크를 함께 넘기므로 두 번 들어올 수 있습니다). */
@@ -490,6 +550,8 @@
     }
     var row = {
       mother: mother || '', days: Number(days) || 0,
+      daysMonth: Number(daysMonth) || 0, daysPrev: Number(daysPrev) || 0, prev: prev || [],
+      touched: false,
       rate: (rate === undefined || rate === null || rate === '') ? (RULES.transDefault || 5000) : Number(rate),
       cls: cls || '', region: region || '', start: start || '', end: end || ''
     };
@@ -594,10 +656,16 @@
     S.rows = (r.rows || []).map(function (x) {
       return {
         mother: x.mother, days: Number(x.days) || 0, rate: Number(x.transRate) || 0,
+        daysMonth: Number(x.daysMonth) || 0, daysPrev: Number(x.daysPrev) || 0, prev: x.prev || [],
+        touched: false,
         cls: [x.regionClass, x.careClass ? '관리사 ' + x.careClass : ''].filter(Boolean).join(' · '),
         region: x.region || '', start: x.start || '', end: x.end || ''
       };
     });
+
+    /* 만근 판정용 그 달 총 근무일수 — 서버가 알려 준 값(없으면 표 일수로 판정) */
+    S.monthlyDays = (r.monthlyDays === undefined || r.monthlyDays === null || isNaN(Number(r.monthlyDays)))
+      ? null : Number(r.monthlyDays);
 
     /* 링크로 넘어온 산모·일수는 표에서 그 줄을 고칩니다. */
     if (opts.mother) {
@@ -619,10 +687,36 @@
     var msg = r.schedule && r.schedule.sheet
       ? r.schedule.sheet + ' · ' + days + '일 · 산모 ' + S.rows.length + '명'
       : '근무 기록이 없습니다. 표에 직접 적어 주세요.';
+    if (r.carry && r.carry.days) msg += ' · 이월 ' + r.carry.days + '일 포함';
+    if (r.monthlyDays !== undefined) msg += ' · ' + (monthNo() ? monthNo() + '월' : '이 달') + ' 총 ' + monthTotal() + '일';
     if (r.unmatched && r.unmatched.length) msg += ' · 관리현황에 없는 산모: ' + r.unmatched.join(', ');
     $('loadState').textContent = msg;
     toast(days ? '근무표에서 ' + days + '일을 채웠습니다.' : '근무 기록이 없습니다.');
     if (sheetKind === 'rows') paintSheetRows();
+  }
+
+  /* 오늘앱에서 단일 산모로 들어온 경우 — 기본급은 넘겨받은 일수, 만근은 그 달 전체 일수로 판정합니다. */
+  var monthlyBusy = false;
+  function syncMonthly() {
+    var name = String(S.name || '').trim(), month = S.month || thisMonth();
+    if (!name || OFFLINE || !SESS) return Promise.resolve(false);
+    if (monthlyBusy) return Promise.resolve(false);
+    monthlyBusy = true;
+    return api('monthly', { name: name, month: month }).then(function (r) {
+      monthlyBusy = false;
+      if (!r || !r.ok) return false;
+      if (String(r.month || '') !== String(month)) return false;   /* 그새 달이 바뀌었으면 버립니다 */
+      S.monthlyDays = Number(r.monthlyDays) || 0;
+      var by = r.byMother || {};
+      S.rows.forEach(function (x) {
+        if (x.daysMonth === undefined || x.daysMonth === null || !x.daysMonth) {
+          var inc = Number(by[x.mother]) || 0;
+          if (inc) x.daysMonth = inc;
+        }
+      });
+      recalc({ silent: true });
+      return true;
+    }).catch(function () { monthlyBusy = false; return false; });
   }
 
   /* ---------- 오늘앱에서 넘어오는 값 (링크 쿼리 · localStorage 초안) ----------
@@ -711,6 +805,12 @@
         });
       } else {
         $('loadState').textContent = '오늘앱 값으로 채웠습니다 · [불러오기]는 이 달 전체';
+        /* 만근수당은 넘겨받은 일수가 아니라 **그 달 전체 근무일수**로 판정합니다 */
+        syncMonthly().then(function (ok) {
+          if (!ok) return;
+          $('loadState').textContent = '오늘앱 값으로 채웠습니다 · ' +
+            (monthNo() ? monthNo() + '월' : '이 달') + ' 총 ' + monthTotal() + '일';
+        });
       }
       return;
     }
@@ -729,10 +829,12 @@
       pension: S.pension, health: S.health, care: S.care, employ: S.employ, tax: S.tax,
       taxAuto: S.taxMode !== 'manual', taxBase: S.taxMode === 'notextra' ? 'notextra' : 'total',
       note: S.note, daily: S.daily, days: rowDays(),
+      monthlyDays: (S.monthlyDays === null || S.monthlyDays === undefined) ? null : Number(S.monthlyDays),
       rows: S.rows.map(function (r) {
         return {
           mother: r.mother, days: Number(r.days) || 0, transRate: Number(r.rate) || 0,
-          trans: (Number(r.days) || 0) * (Number(r.rate) || 0), region: r.region || '', cls: r.cls || ''
+          trans: (Number(r.days) || 0) * (Number(r.rate) || 0), region: r.region || '', cls: r.cls || '',
+          daysMonth: Number(r.daysMonth) || 0, daysPrev: Number(r.daysPrev) || 0, prev: r.prev || []
         };
       }),
       ui: 'v3', noteTouched: !!S.noteTouched, autoFull: !!S.autoFull
@@ -763,6 +865,15 @@
       });
     }
     if (d.autoFull === false) S.autoFull = false;
+    if (d.monthlyDays !== undefined && d.monthlyDays !== null) S.monthlyDays = Number(d.monthlyDays) || 0;
+    if (d.rows && d.rows.length) {
+      S.rows.forEach(function (r, i) {
+        var x = d.rows[i] || {};
+        if (x.daysMonth !== undefined) r.daysMonth = Number(x.daysMonth) || 0;
+        if (x.daysPrev !== undefined) r.daysPrev = Number(x.daysPrev) || 0;
+        if (x.prev) r.prev = x.prev;
+      });
+    }
     S.noteTouched = !!(S.note && S.note !== buildNote());
     syncManualFlags();
     paint();
@@ -771,7 +882,7 @@
   /* 저장된 금액이 표·규칙대로 계산한 값과 같으면 자동 상태로 둡니다(다시 계산해도 그대로). */
   function syncManualFlags() {
     var days = rowDays(), daily = Number(S.daily) || 110000;
-    var autoFull = (S.autoFull && days >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
+    var autoFull = (S.autoFull && monthTotal() >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
     S.manual = {
       base: Number(S.base) !== days * daily,
       full: Number(S.full) !== autoFull,
@@ -935,11 +1046,15 @@
     }, 1500);
   }
 
+  /* PC(마우스)에서만 파일로 내려받습니다.
+   *  휴대폰·WebView에서는 `<a download>`가 "열 수 있는 앱이 없습니다"를 띄우거나 아무 일도 일어나지 않아 쓰지 않습니다. */
   function downloadPng(blob) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url; a.download = fileName(); a.rel = 'noopener';
-    document.body.appendChild(a); a.click(); a.remove();
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) {}
+    a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
   }
 
@@ -947,9 +1062,14 @@
     var btn = $('btnPng');
     if (btn.disabled) return;
     btn.disabled = true;
-    toast('이미지를 만드는 중…');
+    if (!isTouchDevice()) toast('이미지를 만드는 중…');
     getPng().then(function (blob) {
       btn.disabled = false;
+      if (isTouchDevice()) {
+        /* 휴대폰: 다운로드 대신 화면 안에 띄워 길게 눌러 저장하게 합니다 */
+        openImgSheet(blob, '아래 이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다. 카톡으로 보내려면 [카톡으로 보내기]를 누르세요.');
+        return;
+      }
       downloadPng(blob);
       toast('PNG 파일을 저장했습니다. (다운로드 · 갤러리)');
     }).catch(function () {
@@ -1015,11 +1135,10 @@
   function copyFallback(kind) {
     toast(kind === 'unsupported'
       ? '휴대폰에서는 클립보드 이미지 붙여넣기가 잘 안 됩니다. 카톡으로 바로 보냅니다.'
-      : '클립보드 복사가 막혔습니다. 카톡으로 바로 보내거나 PNG로 저장합니다.');
+      : '클립보드 복사가 막혔습니다. 카톡으로 바로 보내거나 미리보기에서 길게 눌러 저장합니다.');
     if (shareSupported()) { sharePng(true); return; }
     getPng().then(function (blob) {
-      downloadPng(blob);
-      openImgSheet(blob, 'PNG 파일을 저장했습니다. 아래 이미지를 길게 눌러 저장하거나 보낼 수도 있습니다.');
+      openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓸 수 있습니다. 카톡으로 보내려면 [카톡으로 보내기]를 누르세요.');
     }).catch(function () { toast('이미지를 만들지 못했습니다.'); });
   }
 
@@ -1047,18 +1166,36 @@
     });
   }
 
-  /* ---------- 정식 이미지 미리보기 시트 (길게 눌러 저장·공유) ---------- */
+  /* ---------- 정식 이미지 미리보기 시트 (화면 안 <img> · 길게 눌러 저장/공유) ----------
+   *  blob:/data: 주소를 window.open·location.href 로 **열지 않습니다**.
+   *  (그렇게 넘기면 Android WebView·인앱 브라우저가 "열 수 있는 앱이 없습니다"를 띄웁니다) */
+  function blobToDataUrl(blob) {
+    return new Promise(function (res, rej) {
+      var fr = new FileReader();
+      fr.onload = function () { res(String(fr.result || '')); };
+      fr.onerror = function () { rej(new Error('read')); };
+      fr.readAsDataURL(blob);
+    });
+  }
+
   function openImgSheet(blob, tip) {
     var wrap = $('imgWrap');
     if (!wrap) return;
-    if (pngCache.url) { try { URL.revokeObjectURL(pngCache.url); } catch (e) {} pngCache.url = ''; }
-    if (blob) {
-      pngCache.url = URL.createObjectURL(blob);
-      $('imgPreview').src = pngCache.url;
+    var show = function (dataUrl) {
+      var img = $('imgPreview');
+      if (img && dataUrl) img.src = dataUrl;
+      $('imgTip').textContent = tip || '이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다.';
+      $('imgShare').classList.toggle('hidden', !shareSupported());
+      $('imgSave').classList.toggle('hidden', isTouchDevice());   /* 휴대폰은 길게 눌러 저장 */
+      wrap.classList.remove('hidden');
+    };
+    if (!blob) { show(''); return; }
+    if (isTouchDevice()) {
+      /* 화면 안 <img>는 data: 주소가 WebView에서도 가장 잘 보입니다 */
+      blobToDataUrl(blob).then(show).catch(function () { show(''); });
+      return;
     }
-    $('imgTip').textContent = tip || '이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다.';
-    $('imgShare').classList.toggle('hidden', !shareSupported());
-    wrap.classList.remove('hidden');
+    show(URL.createObjectURL(blob));
   }
 
   function closeImgSheet() {
@@ -1066,8 +1203,8 @@
     if (!wrap || wrap.classList.contains('hidden')) return;
     wrap.classList.add('hidden');
     var img = $('imgPreview');
+    if (img && /^blob:/.test(img.src || '')) { try { URL.revokeObjectURL(img.src); } catch (e) {} }
     if (img) img.removeAttribute('src');
-    if (pngCache.url) { try { URL.revokeObjectURL(pngCache.url); } catch (e) {} pngCache.url = ''; }
   }
 
   /* ---------- 목록·규칙 ---------- */
@@ -1158,6 +1295,7 @@
     S.pension = 0; S.health = 0; S.care = 0; S.employ = 0; S.tax = 0;
     S.note = '';
     S.rows = [];
+    S.monthlyDays = null;
     S.daily = RULES.daily || 110000;
     S.autoFull = true;
     S.taxMode = 'total';
@@ -1240,6 +1378,9 @@
           else if (t.classList.contains('m-days')) {
             t.value = t.value.replace(/[^0-9]/g, '');
             S.rows[i].days = Number(t.value) || 0;
+            S.rows[i].touched = true;
+            var brk = row.querySelector('.shBrk');
+            if (brk) brk.textContent = '일수 직접 수정 (' + S.rows[i].days + '일)';
           } else if (t.classList.contains('m-rate')) {
             var rd = digits(t.value);
             t.value = rd ? Number(rd).toLocaleString('ko-KR') : '';
@@ -1265,6 +1406,7 @@
       }
       if (sheetKind === 'month' && e.target.id === 'shMonth') {
         S.month = e.target.value || S.month;
+        S.monthlyDays = null;
         paint();
         return;
       }
@@ -1297,10 +1439,12 @@
           return;
         }
         if (t.id === 'shMonthOk') {
-          var mi = $('shMonth'); if (mi && mi.value) S.month = mi.value;
+          var mi = $('shMonth');
+          if (mi && mi.value && mi.value !== S.month) { S.month = mi.value; S.monthlyDays = null; }
           closeSheet();
           paint();
           saveDraft();
+          if (S.name) toast('귀속월을 ' + S.month + '(으)로 바꿨습니다. [불러오기]를 누르면 그 달 근무표로 다시 채웁니다.');
           return;
         }
       }
@@ -1364,7 +1508,10 @@
     $('btnSave').addEventListener('click', save);
     /* 정식 이미지 미리보기 시트 */
     $('imgShare').addEventListener('click', function () { closeImgSheet(); sharePng(); });
-    $('imgSave').addEventListener('click', function () { closeImgSheet(); savePng(); });
+    $('imgSave').addEventListener('click', function () {
+      if (isTouchDevice()) { toast('이미지를 길게 눌러 [이미지 저장]을 눌러 주세요.'); return; }
+      closeImgSheet(); savePng();
+    });
     document.addEventListener('click', function (e) {
       var closer = e.target.closest ? e.target.closest('[data-img-close]') : null;
       if (closer) { e.preventDefault(); closeImgSheet(); }

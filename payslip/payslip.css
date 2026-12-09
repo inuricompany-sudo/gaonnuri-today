@@ -239,3 +239,6 @@ button[disabled]{opacity:.55;cursor:default}
 .slip.capture .ps td.thanks{font-size:14px;padding:10px}
 .slip.capture .ps td.foot{font-size:13px;letter-spacing:1px;padding:10px}
 .slip.capture .ps td .sub,.slip.capture .ps td .hint,.slip.capture .ps td.ed .val{text-decoration:none}
+
+/* ── 산모 내역 시트: 이월 안내 줄 (2026-12-09 v3.4) ── */
+.shRow .shBrk{grid-column:1 / -1;margin:-2px 2px 2px;font-size:11px;color:#9a8578;line-height:1.35;letter-spacing:-.2px}
