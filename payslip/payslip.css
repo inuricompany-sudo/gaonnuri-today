@@ -47,9 +47,9 @@ button[disabled]{opacity:.55;cursor:default}
 .nameIn{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px;font-weight:700;color:var(--ink);background:#fff}
 .nameIn::placeholder{font-weight:500;color:#b6a598}
 .nameIn:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(176,121,95,.12)}
-.monthIn{flex:0 0 126px;width:126px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;font-size:13px;color:var(--ink);background:#fff;font-weight:600}
+.monthIn{flex:0 0 112px;width:112px;border:1px solid var(--line);border-radius:10px;padding:9px 5px;font-size:12.5px;color:var(--ink);background:#fff;font-weight:600}
 .monthIn:focus{outline:none;border-color:var(--brand2)}
-.goBtn{flex:0 0 auto;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 13px;font-size:14px;font-weight:700;letter-spacing:-.2px}
+.goBtn{flex:0 0 auto;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 14px;font-size:13.5px;font-weight:700;letter-spacing:-.2px}
 .goBtn:active{transform:translateY(1px)}
 .state{flex:1 1 auto;min-width:0;font-size:11px;color:#96735c;line-height:1.3;letter-spacing:-.1px;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -78,7 +78,7 @@ button[disabled]{opacity:.55;cursor:default}
 .ps td.txt .val{font-weight:500}
 .ps td.nm .val{font-weight:700}
 .ps tr.cap th{background:var(--peach);height:30px;letter-spacing:1.5px;font-size:12px;color:#5a4b41}
-.ps tr.sum th{background:var(--peach2);font-size:11.5px}
+.ps tr.sum th{background:var(--peach2);font-size:12px;font-weight:600}
 .ps tr.sum .tot .val{text-align:right;font-weight:700;font-size:13px;padding-right:2px;font-variant-numeric:tabular-nums}
 .ps td.note{padding:8px 9px;text-align:left}
 .ps td.note .val{font-weight:600;font-size:12.5px;word-break:keep-all;line-height:1.45}
