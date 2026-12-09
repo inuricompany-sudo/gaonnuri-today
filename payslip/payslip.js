@@ -694,7 +694,7 @@
         addRow(mom, days);
       }
       recalc();
-      $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
+      $('loadState').textContent = '오늘앱 값으로 채웠습니다 · [불러오기]는 이 달 전체';
       return;
     }
     doPrefill({ mother: mom, days: days, rate: p.rate }).then(function (ok) {
@@ -967,7 +967,7 @@
           S.noteTouched = true;
           recalc();
         }
-        $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
+        $('loadState').textContent = '오늘앱 값으로 채웠습니다 · [불러오기]는 이 달 전체';
       }
       return true;
     }
