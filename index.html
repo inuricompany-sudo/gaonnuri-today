@@ -320,6 +320,37 @@
     .bg.miss{background:#fdecea;color:#B3261E}
     .bg.wait{background:#fdf3e0;color:#8a5300}   /* v33: 전자서명 앱 링크를 보내고 서명을 기다림 */
     .cdnote{margin-top:5px;font-size:10.5px;color:#9aa09a;line-height:1.45}
+    /* ── v62 (2026-12-09): [종료] 화면도 근무쌍(산모─관리사) 한 줄 + 종료일·서류 배지 한 줄 ──
+       관리사 이름은 누르면 급여명세서 기본사항이 뜹니다. (예정 화면과 같은 동작) */
+    .cdws{display:grid;grid-template-columns:minmax(0,33%) minmax(8px,1fr) minmax(0,1fr);
+      align-items:center;column-gap:7px;min-width:0}
+    .cdws .cm{text-align:right;font-size:13.5px;font-weight:700;color:#202124;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .cdws .cdline{height:2px;background:#ccd1cb;border-radius:2px;min-width:8px}
+    .cdws .cdcwrap{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+    .cdws .cdcare{flex:0 1 auto;min-width:0;font-family:inherit;font-size:13px;font-weight:600;color:#3c4043;
+      background:none;border:0;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      cursor:pointer;display:inline-flex;align-items:center;gap:2px;text-align:left}
+    .cdws .cdcare:active{opacity:.5}
+    .cdws .cdcare.cardonly{color:#b0b6b0}
+    .cdws .cdcare.none{color:#9aa0a6;font-size:12px;font-weight:600;cursor:default}
+    .cdmeta{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:6px}
+    .cdmeta .cdt{font-size:11px;color:#8a8f8a}
+    .cdmeta .cdbs{display:flex;flex-wrap:wrap;gap:5px;margin-left:auto}
+    /* ── v62: 관리사를 누르면 뜨는 급여명세서 기본사항 시트 ── */
+    .paybox{border:1px solid #e4eae2;background:#f8fbf7;border-radius:12px;padding:9px 12px;margin:4px 0 9px}
+    .payrow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:5px 0;
+      font-size:13px;color:#3c4043;border-top:1px solid #edf2ea}
+    .payrow:first-child{border-top:0}
+    .payrow .k{flex:0 0 auto;color:#70757a;font-size:12px;white-space:nowrap}
+    .payrow .v{flex:1 1 auto;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+    .payrow .v small{font-weight:400;color:#8a8f8a;font-size:11px}
+    .payhint{font-size:10.5px;color:#9aa09a;line-height:1.5;margin:0 0 10px;word-break:keep-all}
+    /* 기본사항 시트의 단추 — [명세서 열기]는 한 줄 전체, 아래에 [복사]·[닫기] */
+    .actions.payacts{flex-direction:column;gap:8px;margin-top:14px}
+    .actions.payacts .btn{width:100%}
+    .payacts .two{display:flex;gap:8px}
+    .payacts .two .btn{flex:1 1 0}
 
     /* ── v30: 종료·예정 화면 — 인원 요약 카드 ── */
     .sumwrap{padding:2px 0 6px}
@@ -343,21 +374,35 @@
     /* ── v31: 예정 화면 — 폴라리스 통합시트 예정 산모 (한 줄 요약) ── */
     .thead .ttl.polaris{color:#5b4a8f}
     .pcard{background:#fff;border:1px solid #e8eae6;border-radius:11px;padding:7px 9px;margin:0 10px 5px}
-    .pcard .pmain{display:flex;align-items:baseline;gap:6px;min-width:0}
-    .pcard .pname{font-size:13.5px;font-weight:700;color:#202124;white-space:nowrap;overflow:hidden;
-      text-overflow:ellipsis;flex:0 1 auto;min-width:0}
-    .pcard .pterm{font-size:11px;font-weight:700;color:#5f6368;white-space:nowrap;flex:0 0 auto}
-    .pcard .pdate{margin-left:auto;flex:0 0 auto;font-size:12px;font-weight:800;color:#2f4f8f;
-      font-variant-numeric:tabular-nums;white-space:nowrap}
-    .pcard .psub{display:flex;align-items:center;gap:5px;margin-top:4px;min-width:0}
+    /* ── v62 (2026-12-09 예찬님 슬랙 지시): 예정 화면도 [오늘] 화면처럼 '산모 — 관리사' 근무쌍 한 줄 ──
+       "예정과 종료 페이지에서도 오늘 페이지처럼 근무쌍을 알아보기 쉽게 만들어줘"
+       첫 줄: 산모(오른쪽) ─ 연결선 ─ 관리사(왼쪽 · 누르면 급여명세서 기본사항)
+       둘째 줄: 시작일·기간 + 바우처·계약서·예약금·자부담 배지
+       (v31 의 두 줄 구성에서 관리사를 이름 밑 작은 글씨에서 연결선 건너편으로 옮겨,
+        [오늘] 탭과 같은 눈으로 읽히게 했습니다.) */
+    .pcard .pws{display:grid;grid-template-columns:minmax(0,33%) minmax(8px,1fr) minmax(0,1fr);
+      align-items:center;column-gap:7px;min-width:0}
+    .pcard .pname{text-align:right;font-size:13.5px;font-weight:700;color:#202124;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis;min-width:0}
+    .pcard .pline{height:2px;background:#ccd1cb;border-radius:2px;min-width:8px}
+    .pcard .pcarewrap{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+    .pcard .pcare{flex:0 1 auto;min-width:0;font-family:inherit;font-size:13px;font-weight:600;color:#3c4043;
+      background:none;border:0;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+      cursor:pointer;display:inline-flex;align-items:center;gap:2px;text-align:left}
+    .pcard .pcare:active{opacity:.5}
     .pcard .pcare.cardonly{color:#b0b6b0}
-    .pcard .pcare{flex:1 1 auto;min-width:0;font-size:10.5px;color:#8a8f8a;white-space:nowrap;overflow:hidden;
-      text-overflow:ellipsis}
+    .pcard .pcare.none{color:#9aa0a6;font-size:12px;font-weight:600;cursor:default}
+    .pcard .pmeta{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin-top:5px;min-width:0}
+    .pcard .pterm{flex:1 1 auto;min-width:0;font-size:10px;letter-spacing:-.01em;color:#8a8f8a;white-space:nowrap;
+      overflow:hidden;text-overflow:ellipsis}
+    .pcard .pterm b{color:#2f4f8f;font-weight:800;font-size:11.5px;font-variant-numeric:tabular-nums}
+    .payico{font-size:10px;line-height:1;opacity:.7;flex:0 0 auto}
+    .psep{flex:0 0 auto;font-size:11px;color:#b0b6b0}
     /* v31.3: 배지 4개는 항상 한 줄(고정폭 58px·가운데 정렬) — 관리사명이 길면 그쪽만 말줄임.
        배지 최대 글자(예 '바우처 대기') 자연 폭 54px → 58px 로 여유를 두고,
        4개 232px + 간격 9px = 241px, 나머지가 관리사 영역이라 폰 폭에서 같이 들어갑니다.
        모든 카드에서 바우처·계약서·예약금·자부담 위치가 세로 일렬로 맞습니다. */
-    .pcard .pbadges{display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:3px}
+    .pcard .pbadges{display:flex;flex:0 0 auto;flex-wrap:nowrap;gap:3px;margin-left:auto}
     .pbadge{flex:0 0 58px;width:58px;font-size:10px;font-weight:700;border-radius:6px;padding:1px 2px;
       line-height:1.5;white-space:nowrap;text-align:center}
     .pbadge.ok{background:#e8f3e6;color:#2e6b2e}
@@ -1108,6 +1153,8 @@
       setRole_(data && data.role);
       // v19: 가벼운 load 응답에는 일수 집계가 없습니다. 직전에 받아 둔 집계는 유지합니다.
       if ((!data.motherStats || !Object.keys(data.motherStats).length) && DATA.motherStats) data.motherStats = DATA.motherStats;
+      // v62: [배정정보](관리사·기간·일수)도 탭을 바꿔도 유지합니다 — 예정·종료 근무쌍에 씁니다.
+      if (!data.motherAssign && DATA.motherAssign) data.motherAssign = DATA.motherAssign;
       DATA = data;
       LAST_LOAD = Date.now();
       VIEW = data.view || { date: '', isToday: true, isPast: false, isFuture: false, offset: 0, short: '' };
@@ -1329,17 +1376,205 @@
       if (isCardText_(s)) return ' title="카드 건 — 관리사 배정 없이 진행 (배정 완료로 봄)"';
       return '';
     }
+
+    /* ══ v62 (2026-12-09 예찬님 슬랙 지시): 관리사 → 급여명세서 기본사항 ══════════
+       "예정페이지의 관리사를 누르면 기본사항이 미리작성 된 급여명세서를 다운받을 수 있는 형식이고
+        모바일 인터페이스에 맞춰 수정이 쉽게 만들어줘"
+
+       급여명세서 웹앱(payslip/)은 최선임 측 담당이라 파일은 건드리지 않고, 두 가지 길로 기본사항을 넘깁니다.
+         ① 주소 파라미터 (?from=today&name=…&mom=…&start=…&end=…&days=…&rate=…&note=…) — 최선임 측이 읽을 규격
+         ② 같은 주소(같은 오리진)의 임시저장 키 gn_ps_draft — 지금 배포된 payslip v1.4 가 화면을 열 때
+            그대로 복원하므로, 최선임 측 수정 전에도 이름·산모·기간·일수·기본급이 채워진 명세서가 뜹니다.
+       금액은 시트에서 아는 만큼만 채웁니다 — 일당 11만원, 만근수당 20일 이상 5만원(예찬님 2026-12-08 지시).
+       연차수당·교통비는 거리·면/읍 여부에 따라 달라서 앱에서 채우지 않고 명세서 앱에 맡깁니다. */
+    var PAY_RATE = 110000;          // 일당
+    var PAY_FULL = 50000;           // 만근수당
+    var PAY_FULL_MIN = 20;          // 만근 기준 일수
+    var PAYSLIP_URL = 'payslip/';      // 이 앱과 같은 저장소 안의 급여명세서 웹앱
+    var PAYSLIP_DRAFT = 'gn_ps_draft';
+    var PAY_LAST = null;            // 지금 열린 기본사항 시트의 값
+
+    /* '김순희 · 박영자' 처럼 여러 명이 적힌 칸을 이름 배열로 */
+    function payCareNames_(care) {
+      var s = String(care == null ? '' : care).trim(), parts, out = [], i, v;
+      if (!s) return out;
+      parts = s.split(/\s*·\s*/);
+      for (i = 0; i < parts.length; i++) {
+        v = parts[i].trim();
+        if (v && out.indexOf(v) < 0) out.push(v);
+      }
+      return out;
+    }
+    function payAssign_(mother) { return (DATA.motherAssign || {})[mother] || null; }
+    /* 명세서 대상이 되는 이름인가 — '카드만' 명의자·'미정' 같은 글자는 실제 근무 관리사가 아닙니다. */
+    function payIsWorker_(mother, name) {
+      var s = String(name == null ? '' : name).trim();
+      if (!s) return false;
+      if (cardOnly_(mother, s)) return false;
+      if (/미정|미배정|없음|대기/.test(s)) return false;
+      return true;
+    }
+    /* [배정정보] 관리사별 근무일수 (관리사1 → days1, 관리사2 → days2) */
+    function payDaysFor_(mother, care) {
+      var as = payAssign_(mother), b = bareName_(care);
+      if (!as) return 0;
+      if (as.care1 && bareName_(as.care1) === b && Number(as.days1)) return Number(as.days1);
+      if (as.care2 && bareName_(as.care2) === b && Number(as.days2)) return Number(as.days2);
+      return 0;
+    }
+    function payMonth_(iso) {
+      var s = String(iso == null ? '' : iso);
+      return /^\d{4}-\d{2}/.test(s) ? s.slice(0, 7) : '';
+    }
+    /* 예정 카드 둘째 줄 용 — 같은 해가 대부분이라 연도 없이 '12.15' */
+    function payDateShort_(iso) { return pDate_(iso).replace(/^\d{2}\./, ''); }
+    function won_(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+
+    /* 기본사항 — 입력 o 의 값이 우선, 없으면 [배정정보]·카드체크 집계에서 */
+    function payInfo_(o) {
+      var as = payAssign_(o.mother) || {};
+      var start = o.start || as.start || '';
+      var end = o.end || as.end || '';
+      var days = Number(o.days || 0) || payDaysFor_(o.mother, o.care);
+      var term = String(o.term == null ? '' : o.term).trim();
+      if (!days && /^\d+$/.test(term)) days = Number(term);
+      if (!days) {
+        var st = (DATA.motherStats || {})[o.mother];
+        if (st && st.totalDays) days = Number(st.totalDays);
+      }
+      var month = payMonth_(end) || payMonth_(start) || payMonth_((DATA.today || {}).date) || payMonth_(VIEW.date) || '';
+      return {
+        name: String(o.care || '').trim(), mother: String(o.mother || '').trim(),
+        start: start, end: end, days: days, term: term, month: month,
+        base: days ? days * PAY_RATE : 0,
+        full: days >= PAY_FULL_MIN ? PAY_FULL : 0,
+        note: String(o.mother || '') + '산모님' + (days ? (' ' + days + '일근무 ' + PAY_RATE + '*' + days) : '')
+      };
+    }
+    /* payslip 의 임시저장(gn_ps_draft)과 같은 모양 — collect() 가 만드는 24개 칸 */
+    function payRecord_(p) {
+      return {
+        name: p.name, dept: '가온누리', position: '산모신생아건강관리사',
+        month: p.month || '', from: p.start || '', to: p.end || '', hours: '',
+        base: String(p.base || ''), full: String(p.full || ''),
+        trans: '', annual: '', extra: '',
+        pension: '', health: '', care: '', employ: '', tax: '',
+        taxAuto: true, taxBase: 'total', note: p.note || '',
+        src: 'today'            // 오늘 앱이 넣은 초안 표시 (다음에 덮어쓸 때 확인 없이)
+      };
+    }
+    function payHref_(p) {
+      var q = [], add = function (k, v) {
+        if (v === '' || v == null) return;
+        q.push(k + '=' + encodeURIComponent(v));
+      };
+      add('from', 'today');
+      add('name', p.name);
+      add('month', p.month);
+      add('start', p.start);
+      add('end', p.end);
+      add('days', p.days || '');
+      add('rate', PAY_RATE);
+      add('mom', p.mother);
+      add('note', p.note);
+      return PAYSLIP_URL + '?' + q.join('&');
+    }
+    /* payslip 이 열릴 때 복원할 초안을 넣어 둡니다. 사용자가 앱에서 쓰던 초안이 있으면 먼저 물어봅니다. */
+    function payslipHandoff_(rec) {
+      try {
+        var ls = window.localStorage;
+        if (!ls || !rec) return true;
+        var raw = ls.getItem(PAYSLIP_DRAFT);
+        if (raw) {
+          var mine = false;
+          try { var o = JSON.parse(raw); mine = !!(o && o.src === 'today'); } catch (e2) {}
+          if (!mine && !window.confirm('급여명세서 앱에 아직 저장하지 않은 초안이 있습니다.\n' +
+              '이번 명세서 기본사항으로 바꿀까요?\n\n[취소]를 누르면 기존 초안 그대로 열립니다.')) return false;
+        }
+        ls.setItem(PAYSLIP_DRAFT, JSON.stringify(rec));
+        return true;
+      } catch (e) { return true; }
+    }
+    function openPay(o) {
+      var p = payInfo_(o);
+      PAY_LAST = p;
+      MODAL = { kind: 'pay', key: p.mother };
+      var term = [];
+      if (p.start) term.push(pDate_(p.start) + ' 시작');
+      if (p.end) term.push(pDate_(p.end) + ' 종료');
+      if (p.days) term.push(p.days + '일');
+      else if (p.term) term.push(pTerm_(p.term));
+      var rows = '<div class="payrow"><span class="k">산모</span><span class="v">' + esc(p.mother || '—') + '</span></div>' +
+        '<div class="payrow"><span class="k">근무</span><span class="v">' + esc(term.join(' · ') || '시트에서 확인') + '</span></div>';
+      if (p.days) {
+        rows += '<div class="payrow"><span class="k">기본급</span><span class="v">' + won_(p.base) + '원 ' +
+          '<small>(' + won_(PAY_RATE) + '×' + p.days + '일)</small></span></div>';
+      }
+      if (p.full) rows += '<div class="payrow"><span class="k">만근수당</span><span class="v">' + won_(p.full) + '원</span></div>';
+      document.getElementById('sheetbox').innerHTML =
+        '<h2>' + esc(p.name || '관리사') + ' <span class="nbadge">급여명세서</span></h2>' +
+        '<div class="meta">' + esc(p.month || '이번 달') + ' · 급여명세서 앱에 그대로 넘길 기본사항</div>' +
+        '<div class="paybox">' + rows + '</div>' +
+        '<div class="payhint">연차수당·교통비는 산모·관리사의 거리와 시·면·읍 여부에 따라 달라서 명세서 앱에서 채웁니다. ' +
+          '명세서 앱에서 [🖼 이미지 저장 (PNG)]을 누르면 휴대폰에 내려받습니다.</div>' +
+        '<div class="actions payacts">' +
+          '<a class="btn primary" id="payOpen" href="' + esc(payHref_(p)) + '" target="_top">🧾 명세서 열기 (기본사항 채움)</a>' +
+          '<div class="two">' +
+            '<button class="btn" id="payCopy">📋 기본사항 복사</button>' +
+            '<button class="btn" id="closeModal">닫기</button>' +
+          '</div>' +
+        '</div>';
+      document.getElementById('modal').classList.add('open');
+    }
+    function payCopy_() {
+      var p = PAY_LAST;
+      if (!p) return;
+      var lines = [];
+      lines.push('관리사: ' + (p.name || ''));
+      lines.push('산모: ' + (p.mother || ''));
+      if (p.start || p.end) lines.push('근무기간: ' + (p.start || '?') + ' ~ ' + (p.end || '진행 중'));
+      if (p.days) lines.push('근무일수: ' + p.days + '일');
+      if (p.base) lines.push('기본급: ' + won_(p.base) + '원 (' + won_(PAY_RATE) + '×' + p.days + '일)');
+      if (p.full) lines.push('만근수당: ' + won_(p.full) + '원');
+      lines.push('비고: ' + (p.note || ''));
+      copyText(lines.join('\n'));
+    }
+
     function polarisRowHtml(p) {
       var care = String(p.care == null ? '' : p.care).trim();
+      var names = payCareNames_(care);
       var term = pTerm_(p.months);
+      var termHtml = '', termTxt = '';
+      if (p.start) { termHtml += '<b>' + esc(payDateShort_(p.start)) + '</b> 시작'; termTxt += payDateShort_(p.start) + ' 시작'; }
+      if (term) { termHtml += (termHtml ? ' · ' : '') + esc(term); termTxt += (termTxt ? ' · ' : '') + term; }
+      var chips = '', i, nm;
+      if (!names.length) {
+        chips = '<span class="pcare none"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>';
+      } else {
+        for (i = 0; i < names.length; i++) {
+          nm = names[i];
+          /* v62: '카드만'·'카드'·'미정' 건은 실근무 관리사가 아니라 명세서 대상이 아니므로 누를 수 없게 그립니다. */
+          if (!payIsWorker_(p.name, nm)) {
+            chips += '<span class="pcare cardonly" title="카드 건 — 실근무 관리사가 아니라 급여명세서 대상이 아닙니다">' + esc(nm) + '</span>' +
+              (i < names.length - 1 ? '<span class="psep">·</span>' : '');
+            continue;
+          }
+          chips += '<button type="button" class="pcare"' +
+            ' data-pay="1" data-pm="' + esc(p.name) + '" data-pc="' + esc(nm) + '"' +
+            ' data-ps="' + esc(p.start || '') + '" data-pt="' + esc(p.months == null ? '' : p.months) + '"' +
+            ' title="' + esc(nm + ' 급여명세서 — 기본사항이 채워진 채로 열립니다') + '">' +
+            esc(nm) + '<span class="payico">🧾</span></button>' +
+            (i < names.length - 1 ? '<span class="psep">·</span>' : '');
+        }
+      }
       return '<div class="pcard">' +
-        '<div class="pmain">' +
+        '<div class="pws">' +
           '<span class="pname">' + esc(p.name) + '</span>' +
-          (term ? '<span class="pterm">' + esc(term) + '</span>' : '') +
-          '<span class="pdate">' + esc(pDate_(p.start)) + '</span>' +
+          '<span class="pline"></span>' +
+          '<span class="pcarewrap">' + chips + '</span>' +
         '</div>' +
-        '<div class="psub">' +
-          '<span class="pcare' + (cardOnly_(p.name, care) ? ' cardonly' : '') + '"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>' +
+        '<div class="pmeta">' +
+          '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
           '<span class="pbadges">' +
             pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
@@ -1810,12 +2045,52 @@
         var isTodayEnd = !!(td && c.end === td);
         var due = '';
         if (isTodayEnd) due = '<span class="cdue">오늘 종료</span>';
+        /* v62: 근무쌍(산모─관리사). 서버가 closeDocs 에 관리사를 실어 주면 그것을,
+           아니면 [배정정보](motherAssign)의 관리사1·2 를 씁니다. */
+        var as1 = payAssign_(c.mother) || {};
+        var cNames = payCareNames_(c.caregiver || c.care || '');
+        if (!cNames.length) {
+          if (as1.care1) cNames.push(as1.care1);
+          if (as1.care2) cNames.push(as1.care2);
+        }
+        var cChips = '', j2, cnm;
+        for (j2 = 0; j2 < cNames.length; j2++) {
+          cnm = cNames[j2];
+          if (!payIsWorker_(c.mother, cnm)) {          // v62: 카드 명의자·미정 — 명세서 대상 아님
+            cChips += '<span class="cdcare cardonly" title="카드 건 — 실근무 관리사가 아니라 급여명세서 대상이 아닙니다">' + esc(cnm) + '</span>' +
+              (j2 < cNames.length - 1 ? '<span class="psep">·</span>' : '');
+            continue;
+          }
+          cChips += '<button type="button" class="cdcare"' +
+            ' data-pay="1" data-pm="' + esc(c.mother) + '" data-pc="' + esc(cnm) + '"' +
+            ' data-ps="' + esc(as1.start || '') + '" data-pe="' + esc(c.end || '') + '"' +
+            ' data-pd="' + esc(payDaysFor_(c.mother, cnm) || '') + '"' +
+            ' title="' + esc(cnm + ' 급여명세서 — 기본사항이 채워진 채로 열립니다') + '">' +
+            esc(cnm) + '<span class="payico">🧾</span></button>' +
+            (j2 < cNames.length - 1 ? '<span class="psep">·</span>' : '');
+        }
+        if (!cChips) {
+          /* 관리사를 알 수 없으면(서버가 안 실어 주고 [배정정보]도 아직 없을 때) 예전처럼 산모·종료일 한 줄로 그립니다. */
+          h += '<div class="cdrow' + (isTodayEnd ? ' today' : '') + '">' +
+            '<div class="cdtop">' +
+              '<span class="cm">' + esc(c.mother) + '</span>' +
+              '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
+            '</div>' +
+            '<div class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</div>' +
+            (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
+          '</div>';
+          continue;
+        }
         h += '<div class="cdrow' + (isTodayEnd ? ' today' : '') + '">' +
-          '<div class="cdtop">' +
+          '<div class="cdws">' +
             '<span class="cm">' + esc(c.mother) + '</span>' +
-            '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
+            '<span class="cdline"></span>' +
+            '<span class="cdcwrap">' + cChips + '</span>' +
           '</div>' +
-          '<div class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</div>' +
+          '<div class="cdmeta">' +
+            '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
+            '<span class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</span>' +
+          '</div>' +
           (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
@@ -1828,24 +2103,55 @@
        · 2분 안에 이미 받았으면 건너뜀 (30초 자동 동기화에서 매번 부르지 않음)
        · 산모 이름을 눌렀는데 아직 없으면 force=true 로 즉시 요청 */
     var STATS_BUSY = false, STATS_AT = 0, STATS_GAP = 120000;
-    function loadStats(force) {
-      if (!PIN || STATS_BUSY) return;
-      if (!force && STATS_AT && Date.now() - STATS_AT < STATS_GAP) return;
-      var names = [], i, rows = DATA.items || [];
+    /* v62: 예정·종료 화면도 근무쌍(산모─관리사)을 그리려면 [배정정보]가 필요합니다.
+       탭마다 대상 산모가 달라서, 탭별로 마지막 요청(이름 목록)을 기억해 두고
+       같은 탭을 2분 안에 다시 열면 서버를 부르지 않습니다. */
+    var STATS_DONE = {}, STATS_QUEUE = false;
+    function statsNames_(data) {
+      data = data || {};
+      var names = [], i, rows = data.items || [];
       for (i = 0; i < rows.length; i++) if (rows[i].mother && names.indexOf(rows[i].mother) < 0) names.push(rows[i].mother);
-      var ts = DATA.tomorrowStarts || [];
+      var ts = data.tomorrowStarts || [];
       for (i = 0; i < ts.length; i++) if (ts[i].mother && names.indexOf(ts[i].mother) < 0) names.push(ts[i].mother);
+      var v = data.view || {};
+      if (v.isPast) {
+        /* v62: [종료] 화면은 근무쌍을 그릴 관리사 이름이 응답에 없어서 [배정정보]를 함께 받아 옵니다.
+           [예정] 은 통합시트 줄에 관리사(care)가 이미 있어 서버를 더 부르지 않습니다. */
+        var extra = data.closeDocs || [];
+        for (i = 0; i < extra.length; i++) {
+          var m = extra[i] && extra[i].mother;
+          if (m && names.indexOf(m) < 0) names.push(m);
+        }
+      }
+      return names;
+    }
+    function loadStats(force) {
+      if (!PIN) return;
+      var names = statsNames_(DATA || {});
       if (!names.length) return;
+      var tab = viewKey_(), sig = names.join('|'), done = STATS_DONE[tab];
+      if (!force && done && done.sig === sig && Date.now() - done.at < STATS_GAP) return;
+      if (STATS_BUSY) { STATS_QUEUE = true; return; }
       STATS_BUSY = true;
       callApi({ action: 'motherStats', pin: PIN, mothers: names }).then(function (r) {
         STATS_BUSY = false;
-        if (!r || r.ok === false) return;
+        if (!r || r.ok === false) { STATS_QUEUE = false; return; }
         DATA.motherStats = r.motherStats || {};
         if (r.motherAssign) DATA.motherAssign = r.motherAssign;
         STATS_AT = Date.now();
+        STATS_DONE[tab] = { sig: sig, at: STATS_AT };
         saveCache();
-        refreshModal();
-      }, function () { STATS_BUSY = false; });
+        if (VIEW.isToday) refreshModal(); else repaintList_();   // v62: 예정·종료는 관리사가 늦게 옵니다
+        if (STATS_QUEUE) { STATS_QUEUE = false; loadStats(true); }
+      }, function () { STATS_BUSY = false; STATS_QUEUE = false; });
+    }
+    /* v62: [배정정보]가 도착하면 지금 보는 탭 목록만 다시 그립니다. (스크롤 위치 유지) */
+    function repaintList_() {
+      var y = 0;
+      try { y = window.scrollY || window.pageYOffset || 0; } catch (e) {}
+      renderPayload(viewKey_());
+      try { window.scrollTo(0, y); } catch (e2) {}
+      refreshModal();
     }
 
     function load() {
@@ -1899,6 +2205,8 @@
       if (!MODAL) return;
       // v49: 교육·문의 공용 모달은 스스로 값을 유지합니다. (다시 그리지 않음)
       if (MODAL.kind === 'edu') return;
+      // v62: 급여명세서 기본사항 시트도 화면 값만 보여 주므로 다시 그리지 않습니다.
+      if (MODAL.kind === 'pay') return;
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -2128,6 +2436,27 @@
       // v53: 목록 5명 더보기 ↔ 접기
       if (ev.target.closest && ev.target.closest('#polarisMore')) { togglePolarisMore(); return; }
       if (ev.target.closest && ev.target.closest('#eduMore')) { toggleEduMore(); return; }
+      // v62: 예정·종료 화면의 관리사 → 급여명세서 기본사항 시트 / 시트의 [명세서 열기]·[기본사항 복사]
+      var pbtn = ev.target.closest ? ev.target.closest('[data-pay]') : null;
+      if (pbtn) {
+        ev.preventDefault();
+        openPay({
+          mother: pbtn.getAttribute('data-pm') || '',
+          care: pbtn.getAttribute('data-pc') || '',
+          start: pbtn.getAttribute('data-ps') || '',
+          end: pbtn.getAttribute('data-pe') || '',
+          days: Number(pbtn.getAttribute('data-pd') || 0) || 0,
+          term: pbtn.getAttribute('data-pt') || ''
+        });
+        return;
+      }
+      if (ev.target.id === 'payCopy') { payCopy_(); return; }
+      var popen = ev.target.closest ? ev.target.closest('#payOpen') : null;
+      if (popen) {
+        // 길을 열기 전에 payslip 이 복원할 초안을 넣어 둡니다. (사용자가 덮어쓰기를 취소하면 그대로 둠)
+        if (!payslipHandoff_(PAY_LAST ? payRecord_(PAY_LAST) : null)) ev.preventDefault();
+        return;
+      }
       // v20: 보기 전용에서는 체크박스를 눌러도 상태가 바뀌지 않고 안내만 합니다.
       var rochk = ev.target.closest ? ev.target.closest('.chk.ro') : null;
       if (rochk && !isAdmin_()) { ev.preventDefault(); toast(VIEWER_MSG); return; }
