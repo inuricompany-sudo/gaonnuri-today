@@ -1486,9 +1486,16 @@
         if (!ls || !rec) return true;
         var raw = ls.getItem(PAYSLIP_DRAFT);
         if (raw) {
-          var mine = false;
-          try { var o = JSON.parse(raw); mine = !!(o && o.src === 'today'); } catch (e2) {}
-          if (!mine && !window.confirm('급여명세서 앱에 아직 저장하지 않은 초안이 있습니다.\n' +
+          var mine = false, blank = false;
+          try {
+            var o = JSON.parse(raw);
+            mine = !!(o && o.src === 'today');
+            /* 급여명세서 앱을 열기만 해도 boot 의 calc() 가 빈 초안을 남깁니다(이름·기본급 둘 다 비어 있음).
+               그런 빈 초안과 서버에서 불러온 명세서(이름·기본급 있음)는 물어보지 않고, 사용자가 직접 적던
+               초안만 덮어쓰기 전에 확인합니다. */
+            blank = !o || (!o.name && !o.base);
+          } catch (e2) { blank = true; }
+          if (!mine && !blank && !window.confirm('급여명세서 앱에 아직 저장하지 않은 초안이 있습니다.\n' +
               '이번 명세서 기본사항으로 바꿀까요?\n\n[취소]를 누르면 기존 초안 그대로 열립니다.')) return false;
         }
         ls.setItem(PAYSLIP_DRAFT, JSON.stringify(rec));
@@ -2130,7 +2137,12 @@
       var names = statsNames_(DATA || {});
       if (!names.length) return;
       var tab = viewKey_(), sig = names.join('|'), done = STATS_DONE[tab];
-      if (!force && done && done.sig === sig && Date.now() - done.at < STATS_GAP) return;
+      /* [오늘] 탭은 예전 그대로 2분에 한 번(이름이 바뀌어도) — 30초 동기화마다 서버를 부르지 않게.
+         [종료] 탭은 그 탭에서 같은 이름 목록을 2분 안에 다시 요청할 때만 건너뜀. */
+      if (!force) {
+        if (tab === 'today') { if (STATS_AT && Date.now() - STATS_AT < STATS_GAP) return; }
+        else if (done && done.sig === sig && Date.now() - done.at < STATS_GAP) return;
+      }
       if (STATS_BUSY) { STATS_QUEUE = true; return; }
       STATS_BUSY = true;
       callApi({ action: 'motherStats', pin: PIN, mothers: names }).then(function (r) {
