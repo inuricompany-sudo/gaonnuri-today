@@ -100,7 +100,7 @@
     t.textContent = msg;
     t.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+    toastTimer = setTimeout(function () { t.classList.remove('show'); }, 3000);
   }
 
   function sha256(s) {
@@ -1025,6 +1025,10 @@
       saveDraft();
     });
     $('btnPrefill').addEventListener('click', function () { doPrefill(); });
+    /* 잘려 보이는 안내 문구는 눌러서 전체를 읽습니다 */
+    $('loadState').addEventListener('click', function () {
+      if (this.textContent) toast(this.textContent);
+    });
 
     /* 명세표 — 값을 누르면 그 자리에서 고칩니다 */
     slipEl().addEventListener('click', function (e) {
