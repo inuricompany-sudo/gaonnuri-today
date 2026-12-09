@@ -2188,10 +2188,10 @@
            기록이 없을 때만 예전처럼 closeDocs.caregiver → [배정정보] 순으로 물러납니다. */
         var per = carePeriod_(c.mother, c.end);
         var careRows = endCareRows_(c.mother, c.end);
-        /* v62.4.1: 근무표 카드 기록을 처음 받아오는 동안(보통 2~5초)은 [배정정보] 이름을
-           회색·누를 수 없음으로만 보여 줍니다. 이름이 같은 관리사(김용미66/73)·대타 건에서
-           잠깐 잘못된 이름으로 명세서를 열어 버리는 일을 막기 위해서입니다. */
-        var pendingCare = VIEW.isPast && cd.length && !(STATS_DONE['ended'] && STATS_DONE['ended'].at) && !STATS_FAILED['ended'];
+        /* v62.4.1: 근무표 카드 기록이 아직 없어 [배정정보] 이름으로밖에 못 그릴 때만 회색·누를 수 없음.
+           (서버가 카드 기록을 같이 주면 바로 진짜 이름·일수로 누를 수 있게 그립니다.)
+           이름이 같은 관리사(김용미66/73)·대타 건에서 잠깐 잘못된 이름으로 명세서를 여는 일을 막기 위해서입니다. */
+        var pendingCare = !careRows && VIEW.isPast && cd.length && !(STATS_DONE['ended'] && STATS_DONE['ended'].at) && !STATS_FAILED['ended'];
         var cItems = [], j2, cnm, cNames = [], cdays;
         if (careRows) {
           for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].days });
