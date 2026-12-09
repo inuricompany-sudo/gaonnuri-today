@@ -613,7 +613,6 @@
       ? r.schedule.sheet + ' · ' + days + '일 · 산모 ' + S.rows.length + '명'
       : '근무 기록이 없습니다. 표에 직접 적어 주세요.';
     if (r.unmatched && r.unmatched.length) msg += ' · 관리현황에 없는 산모: ' + r.unmatched.join(', ');
-    if (r.careClass) msg += ' · 관리사 지역 ' + r.careClass;
     $('loadState').textContent = msg;
     toast(days ? '근무표에서 ' + days + '일을 채웠습니다.' : '근무 기록이 없습니다.');
     if (sheetKind === 'rows') paintSheetRows();
