@@ -1079,7 +1079,10 @@
   }
 
   /* ---------- 카톡으로 보내기 (Web Share API) ---------- */
+  /* `?touch=1` 이면 휴대폰과 같은 저장·공유 화면(미리보기)을 PC에서도 확인합니다 — 규격 확인용 */
+  var FORCE_TOUCH = /(?:^|[?&])touch=1(?:&|$)/.test(String(location.search || ''));
   function isTouchDevice() {
+    if (FORCE_TOUCH) return true;
     try { return !!(window.matchMedia && window.matchMedia('(pointer:coarse)').matches); } catch (e) { return false; }
   }
 
