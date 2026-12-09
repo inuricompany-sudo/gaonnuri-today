@@ -411,6 +411,43 @@
     .pcard .pcare:active{opacity:.5}
     .pcard .pcare.cardonly{color:#b0b6b0}
     .pcard .pcare.none{color:#9aa0a6;font-size:13px;font-weight:600;cursor:default}
+    /* ── v63 (2026-12-09 예찬님 슬랙 지시): [예정] 탭 = 관리사 매칭 ──
+       "예정탭에서는 명세서 관련 기능이 없어도 돼 / 관리사 미배정을 클릭했을때
+        스케쥴이 비어있는 관리사의 목록을 보여주는게 핵심이야"
+       · 관리사 이름은 글자만 (급여명세서 진입 없음 — 명세서는 [종료] 탭 그대로)
+       · 관리사가 비어 있으면 [관리사 미배정] 단추가 그 자리에 서고, 누르면 매칭 시트가 열립니다. */
+    .pcard span.pcare{cursor:default}
+    .pcard .pcare.miss{font-size:12px;font-weight:800;color:#8A5300;background:#FDF3E0;border:1px solid #F0DFBC;
+      border-radius:999px;padding:1px 7px;line-height:1.75;display:inline-flex;align-items:center;gap:3px;cursor:pointer}
+    .pcard .pcare.miss:active{background:#f7e7c9}
+    .pcard .pcare.miss .mt{font-size:9.5px;font-weight:800;color:#8A5300;background:#fff;border-radius:999px;
+      padding:0 4px;line-height:1.6}
+    /* 매칭 시트 */
+    .msum{margin:2px 0 6px;padding:10px 12px;border:1px solid #E8EAE6;border-radius:12px;background:#F8FBF7}
+    .msum .mline{font-size:12.5px;font-weight:700;color:#1F3D18;line-height:1.5;font-variant-numeric:tabular-nums}
+    .msum .msub{margin-top:4px;font-size:11px;color:#6A6F69;line-height:1.5}
+    .msum .msub b{color:#1F5D21;font-variant-numeric:tabular-nums}
+    .mgrp{margin:13px 0 1px;display:flex;align-items:baseline;gap:6px}
+    .mgrp .gt{font-size:12px;font-weight:800;color:#1F3D18}
+    .mgrp .gc{font-size:11px;font-weight:700;color:#8A8F8A;font-variant-numeric:tabular-nums}
+    .mrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #F1F3F0}
+    .mgrp+.mrow{border-top:0}
+    .mrow .mi{flex:1 1 auto;min-width:0}
+    .mrow .mi .mtop{display:flex;align-items:center;gap:4px;min-width:0}
+    .mrow .mi b{font-size:13.5px;font-weight:700;color:#202124;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mrow .mi .stag{flex:0 0 auto;font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;line-height:1.5;white-space:nowrap}
+    .mrow .mi .stag.work{background:#E8F3E6;color:#2E6B2E}
+    .mrow .mi .stag.hold{background:#FDF3E0;color:#8A5300}
+    .mrow .mi .stag.loc{background:#E5ECF9;color:#2F4F8F}
+    .mrow .mi em{display:block;margin-top:2px;font-size:11px;color:#6A6F69;font-style:normal;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .mrow .mbtns{flex:0 0 auto;display:flex;gap:5px;align-items:center}
+    .mrow .mbtns a,.mrow .mbtns span.mnon{font-size:11.5px;font-weight:800;border:1px solid #DDE1DC;border-radius:9px;
+      padding:5px 7px;line-height:1.2;white-space:nowrap;text-decoration:none;background:#fff;color:#2E6B2E}
+    .mrow .mbtns span.mnon{color:#A5AAA4;border-color:#EDEFEC}
+    .mrow.bz .mi b{color:#8A8F8A;font-weight:600}
+    .mnone{padding:16px 2px;font-size:12px;color:#6A6F69;line-height:1.65}
+    .mnote{margin:12px 0 0;font-size:10.5px;color:#8A8F8A;line-height:1.55}
     .pcard .pmeta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px;margin-top:6px;min-width:0}
     .pcard .pterm{flex:1 1 auto;min-width:0;font-size:11px;letter-spacing:-.01em;color:#8a8f8a;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis}
@@ -1676,6 +1713,302 @@
       copyText(lines.join('\n'));
     }
 
+    /* ══ v63 (2026-12-09 예찬님 슬랙 지시): [예정] 탭 = 관리사 매칭 ══════════════════
+       "오늘앱 예정탭에서는 명세서 관련 기능이 없어도 돼
+        예정탭의 메인기능은 관리사 매칭이고 관리사 미배정을 클릭했을때
+        스케쥴이 비어있는 관리사의 목록을 보여주는게 핵심이야"
+
+       · [예정] 의 관리사 이름은 글자만 그립니다. 급여명세서 진입(🧾)은 없앴습니다.
+         (명세서는 [종료] 탭에 그대로 있습니다 — openPay·endCareRows_ 는 건드리지 않음)
+       · 관리사 칸이 비어 있으면(빈칸·카드만·미확정) 그 자리에 [관리사 미배정] 단추가 서고,
+         누르면 그 산모의 근무 예정 기간(start ~ start+기간-1)에 근무가 겹치지 않는
+         관리사를 찾아 바로 보여 줍니다.
+       · 관리사 명부(이름·지역·상태·전화번호)는 서버 action 'caregivers'
+         (가온누리관리시트(메인) > 관리사총인원리스트) 에서 한 번만 받아 둡니다.
+         주민번호·주소·계좌번호는 서버가 내보내지 않습니다.
+       · 근무 겹침은 앱이 이미 받아 둔 [배정정보](motherAssign)·[예정산모](polarisUpcoming)·
+         계속 진행(continuing)으로 계산합니다. 서버를 더 부르지 않습니다. */
+    var CARE_DIR = null, CARE_DIR_AT = 0, CARE_DIR_BUSY = false;
+    var CARE_NOISE_RE = /카드|미정|미배정|대기|요청|서비스|계약|지정|확정|상담|교육|입주|시간|예정|희망|추가금|사무실|지원|친정|쌍둥이|총|합계|시작|안내|자부담|일반|분만|출산|교체|대타/;
+
+    /* 관리사 명부 — 10분 동안은 다시 받지 않습니다. */
+    function careDir_(cb) {
+      if (CARE_DIR && Date.now() - CARE_DIR_AT < 600000) { cb(CARE_DIR); return; }
+      if (CARE_DIR_BUSY) { cb(CARE_DIR); return; }
+      CARE_DIR_BUSY = true;
+      callApi({ action: 'caregivers', pin: PIN }).then(function (r) {
+        CARE_DIR_BUSY = false;
+        if (r && r.ok !== false && r.caregivers && r.caregivers.length) {
+          CARE_DIR = r.caregivers;
+          CARE_DIR_AT = Date.now();
+        }
+        cb(CARE_DIR);
+      }, function () { CARE_DIR_BUSY = false; cb(CARE_DIR); });
+    }
+
+    /* 기간 글자('15' · '2달(입주)' · '40') → 일수. 모르면 0 */
+    function careDays_(m) {
+      var s = String(m == null ? '' : m).trim(), mm;
+      if (!s) return 0;
+      if (/^\d+$/.test(s)) return Number(s);
+      mm = /(\d+)\s*(달|개월)/.exec(s);
+      if (mm) return Number(mm[1]) * 30;
+      mm = /(\d+)\s*일/.exec(s);
+      if (mm) return Number(mm[1]);
+      mm = /^\d+/.exec(s);
+      return mm ? Number(mm[0]) : 0;
+    }
+    function isoAddDays_(iso, n) {
+      var p = String(iso || '').split('-');
+      if (p.length < 3) return '';
+      var d = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2])) + n * 86400000);
+      return d.getUTCFullYear() + '-' + pad2_(d.getUTCMonth() + 1) + '-' + pad2_(d.getUTCDate());
+    }
+    function isoDiff_(a, b) {                     // b - a (일)
+      var pa = String(a || '').split('-'), pb = String(b || '').split('-');
+      if (pa.length < 3 || pb.length < 3) return 0;
+      return Math.round((Date.UTC(Number(pb[0]), Number(pb[1]) - 1, Number(pb[2])) -
+                         Date.UTC(Number(pa[0]), Number(pa[1]) - 1, Number(pa[2]))) / 86400000);
+    }
+
+    /* 관리사 칸 글자 → 사람 이름만. '곽서영(카드만)'·'김용미(계)'·'이도경(첫째추가금)(8)' 같은
+       괄호·메모를 떼고, 이름이 아닌 글자('미확정'·'카드대기')는 버립니다. */
+    function careNames_(raw) {
+      var s = String(raw == null ? '' : raw).trim(), parts, out = [], i, p;
+      if (!s) return out;
+      parts = s.replace(/[\/,]/g, '·').split('·');
+      for (i = 0; i < parts.length; i++) {
+        p = String(parts[i] || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '').trim();
+        p = p.replace(/(관리사님|관리사|요청|지정|배정)$/, '');
+        if (!p) continue;
+        if (!/^[가-힣]{2,4}\d{0,2}$/.test(p)) continue;
+        if (CARE_NOISE_RE.test(p)) continue;
+        if (out.indexOf(p) < 0) out.push(p);
+      }
+      return out;
+    }
+
+    /* 관리사별 근무 기간 — { 이름: [{s, e, mom}] } */
+    function careBusy_() {
+      var map = {}, put = function (name, s, e, mom) {
+        if (!name || !s) return;
+        if (!e || e < s) e = s;
+        (map[name] || (map[name] = [])).push({ s: s, e: e, mom: mom || '' });
+      };
+      var as = DATA.motherAssign || {}, k, a, ns, i, j;
+      for (k in as) {
+        if (!as.hasOwnProperty(k)) continue;
+        a = as[k] || {};
+        ns = careNames_(a.care1).concat(careNames_(a.care2));
+        for (i = 0; i < ns.length; i++) put(ns[i], String(a.start || ''), String(a.end || ''), k);
+      }
+      var pu = DATA.polarisUpcoming || [], p, days, end;
+      for (i = 0; i < pu.length; i++) {
+        p = pu[i];
+        ns = careNames_(p.care);
+        if (!ns.length) continue;
+        days = careDays_(p.months);
+        end = (p.start && days) ? isoAddDays_(p.start, days - 1) : String(p.start || '');
+        for (j = 0; j < ns.length; j++) put(ns[j], String(p.start || ''), end, p.name);
+      }
+      var cont = DATA.continuing || [], todayIso = (DATA.today && DATA.today.date) || '';
+      for (i = 0; i < cont.length; i++) {
+        ns = cont[i].caregivers || [];
+        for (j = 0; j < ns.length; j++) put(ns[j], todayIso, String(cont[i].end || ''), cont[i].mother);
+      }
+      return map;
+    }
+
+    function careGroup_(st) {
+      var s = String(st == null ? '' : st).trim();
+      // 근무·휴무·근무대기만 '지금 부를 수 있는 쪽'. 교육·친정·비근무·빈칸은 상태 확인.
+      if (!s) return 'check';
+      if (/교육|친정|비근무/.test(s)) return 'check';
+      return 'ok';
+    }
+    /* 부를 때 우선 순위 — 근무·휴무가 먼저, 그 다음 비근무·빈칸 (이 판단은 화면 정렬용) */
+    function careRank_(st) {
+      var s = String(st == null ? '' : st).trim();
+      if (/근무/.test(s) && !/비근무/.test(s)) return 0;
+      if (/휴무/.test(s)) return 1;
+      if (/비근무/.test(s)) return 2;
+      if (!s) return 3;
+      return 4;
+    }
+
+    /* 그 산모의 지역 — [배정정보] 비고('논산 [15]')에 관리사 명부의 지사 이름이 들어 있으면 그것 */
+    function careRegion_(mother) {
+      var a = (DATA.motherAssign || {})[mother] || {};
+      var n = String(a.note || '');
+      var out = '';
+      if (CARE_DIR && n) {
+        for (var i = 0; i < CARE_DIR.length; i++) {
+          var j = String((CARE_DIR[i] || {}).jisa || '');
+          if (j && n.indexOf(j) >= 0) { out = j; break; }
+        }
+      }
+      return out;
+    }
+
+    /* 그 산모의 기간(start~end)에 근무가 겹치지 않는 관리사 + 겹치는 관리사 */
+    function careMatch_(mother, start, end, region) {
+      var busy = careBusy_(), dir = CARE_DIR, names = [], i, j, k, list, ov, prev, next, rec, r;
+      var out = { ok: [], check: [], busy: [] };
+      if (dir && dir.length) {
+        for (i = 0; i < dir.length; i++) names.push(dir[i].name);
+      } else {                                          // 명부를 못 받았으면 배정에 나온 이름으로
+        for (k in busy) if (busy.hasOwnProperty(k)) names.push(k);
+      }
+      for (i = 0; i < names.length; i++) {
+        k = names[i];
+        rec = (dir && dir.length) ? dir[i] : { name: k, jisa: '', state: '', phone: '' };
+        list = busy[k] || [];
+        ov = [];
+        prev = null; next = null;
+        for (j = 0; j < list.length; j++) {
+          if (list[j].mom === mother) continue;         // 그 산모 자신의 배정은 빼고
+          if (list[j].s && list[j].e && list[j].s <= end && list[j].e >= start) ov.push(list[j]);
+          if (list[j].e && list[j].e < start && (!prev || list[j].e > prev.e)) prev = list[j];
+          if (list[j].s && list[j].s > end && (!next || list[j].s < next.s)) next = list[j];
+        }
+        r = {
+          name: k, jisa: rec.jisa || '', state: rec.state || '', phone: rec.phone || '',
+          loc: !!(region && rec.jisa === region),
+          ov: ov, prev: prev, next: next,
+          gapBefore: prev ? (isoDiff_(prev.e, start) - 1) : -1,
+          gapAfter: next ? (isoDiff_(end, next.s) - 1) : -1
+        };
+        if (ov.length) out.busy.push(r);
+        else if (careGroup_(r.state) === 'ok') out.ok.push(r);
+        else out.check.push(r);
+      }
+      var score = function (x) {
+        return (x.gapBefore < 0 ? 999 : x.gapBefore) + (x.gapAfter < 0 ? 999 : x.gapAfter);
+      };
+      var byScore = function (a, b) {
+        var ra = careRank_(a.state), rb = careRank_(b.state);
+        if (ra !== rb) return ra - rb;
+        if (a.loc !== b.loc) return a.loc ? -1 : 1;
+        var sa = score(a), sb = score(b);
+        if (sa !== sb) return sb - sa;
+        return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0);
+      };
+      out.ok.sort(byScore); out.check.sort(byScore);
+      out.busy.sort(function (a, b) { return a.name < b.name ? -1 : (a.name > b.name ? 1 : 0); });
+      return out;
+    }
+
+    function careSmsHref_(phone, name, mother, start, end) {
+      var body = '안녕하세요 ' + name + ' 관리사님, 가온누리입니다. ' +
+        (start ? pDate_(start) + ' 시작 ' : '') + mother + ' 산모님 댁' +
+        (start && end ? ' (' + pDate_(start) + '~' + pDate_(end) + ')' : '') + ' 근무 가능하실까요?';
+      return 'sms:' + String(phone || '').replace(/[^0-9+]/g, '') + '?body=' + encodeURIComponent(body);
+    }
+
+    function careRowHtml_(r, mother, start, end) {
+      var st = String(r.state || '').trim(), tags = '';
+      if (st) tags += '<span class="stag ' + (careGroup_(st) === 'ok' ? 'work' : 'hold') + '">' + esc(st) + '</span>';
+      if (r.jisa) tags += '<span class="stag loc">' + esc(r.jisa + (r.loc ? ' ✓' : '')) + '</span>';
+      var bits = [];
+      if (r.gapBefore >= 0) bits.push('앞 ' + r.gapBefore + '일 여유');
+      if (r.gapAfter >= 0) bits.push('뒤 ' + r.gapAfter + '일 여유');
+      if (!bits.length) bits.push('앞뒤 일정 없음');
+      if (r.prev) bits.push('직전 ' + payDateShort_(r.prev.e) + ' 종료' + (r.prev.mom ? '(' + r.prev.mom + ')' : ''));
+      if (r.next) bits.push('다음 ' + payDateShort_(r.next.s) + ' 시작' + (r.next.mom ? '(' + r.next.mom + ')' : ''));
+      var full = bits.join(' · ');
+      var ph = String(r.phone || '').trim();
+      var btns = ph
+        ? '<a href="tel:' + esc(ph.replace(/[^0-9+]/g, '')) + '" title="' + esc(ph) + ' 전화">📞</a>' +
+          '<a href="' + esc(careSmsHref_(ph, r.name, mother, start, end)) + '" title="문자로 근무 문의">문자</a>'
+        : '<span class="mnon" title="관리사총인원리스트에 전화번호가 없습니다">번호없음</span>';
+      return '<div class="mrow">' +
+        '<div class="mi"><div class="mtop"><b>' + esc(r.name) + '</b>' + tags + '</div>' +
+        '<em title="' + esc(full) + '">' + esc(full) + '</em></div>' +
+        '<div class="mbtns">' + btns + '</div>' +
+      '</div>';
+    }
+
+    function matchHtml_(mother, start, end, days, months, voucher, loading) {
+      var head = '<h2>' + esc(mother) + ' <span class="nbadge">관리사 매칭</span></h2>';
+      var region = (CARE_DIR ? careRegion_(mother) : '');
+      var meta = ['예정 산모'];
+      if (region) meta.push('지역 ' + region);
+      if (voucher) meta.push('바우처 ' + voucherText_(voucher));
+      var term = days ? (days + '일') : pTerm_(months);
+      var periodTxt = start ? (pDate_(start) + (end ? ' ~ ' + pDate_(end) : ' 시작')) : '시작일 미정';
+      var close = '<div class="actions"><button class="btn" id="closeModal">닫기</button></div>';
+      var sum = function (sub) {
+        return '<div class="msum"><div class="mline">' + esc(periodTxt) + (term ? ' · ' + esc(term) : '') + '</div>' +
+          '<div class="msub" id="matchSub">' + sub + '</div></div>';
+      };
+      var metaHtml = '<div class="meta">' + esc(meta.join(' · ')) + '</div>';
+      if (!start || !end) {
+        return head + metaHtml + sum('') + '<div class="mnone">시작일이나 기간이 시트에 없어 매칭 기간을 잡을 수 없습니다.<br>' +
+          '통합시트 [예정산모]의 시작일·기간을 확인해 주세요.</div>' + close;
+      }
+      if (loading) return head + metaHtml + sum('관리사 명부를 불러오는 중…') +
+        '<div class="mnone">관리사 명부를 불러오는 중…</div>' + close;
+
+      var m = careMatch_(mother, start, end, careRegion_(mother));
+      var h = head + metaHtml + sum('이 기간에 근무가 잡히지 않은 관리사 <b>' +
+        (m.ok.length + m.check.length) + '명</b> · 근무가 겹치는 관리사 ' + m.busy.length + '명');
+
+      if (m.ok.length) {
+        var LIM = 12, showN = MATCH_MORE ? m.ok.length : Math.min(m.ok.length, LIM);
+        h += '<div class="mgrp"><span class="gt">지금 부를 수 있는 관리사</span><span class="gc">' + m.ok.length + '명</span></div>';
+        for (var i = 0; i < showN; i++) h += careRowHtml_(m.ok[i], mother, start, end);
+        if (m.ok.length > showN) {
+          h += '<button type="button" class="morebtn" data-matchmore="1">+ ' + (m.ok.length - showN) +
+            '명 더보기 <span class="mn">▼ (전체 ' + m.ok.length + '명)</span></button>';
+        } else if (MATCH_MORE && m.ok.length > LIM) {
+          h += '<button type="button" class="morebtn" data-matchmore="1">접기 <span class="mn">— ' + LIM + '명만 보기</span></button>';
+        }
+      } else {
+        h += '<div class="mnone">이 기간에 바로 부를 수 있는 관리사가 없습니다. ' +
+          (m.check.length ? '상태를 확인해야 하는 관리사는 아래에 있습니다.' : '기간을 줄이거나 다른 산모 일정을 조정해 주세요.') + '</div>';
+      }
+      if (m.check.length) {
+        h += '<div class="mgrp"><span class="gt">일정은 비었지만 상태 확인</span><span class="gc">' + m.check.length + '명</span></div>';
+        for (var j = 0; j < m.check.length; j++) h += careRowHtml_(m.check[j], mother, start, end);
+      }
+      if (m.busy.length) {
+        var bn = [], LIM = 12;
+        for (var q = 0; q < m.busy.length && q < LIM; q++) bn.push(m.busy[q].name);
+        h += '<div class="mgrp"><span class="gt">이 기간에 일정이 있는 관리사</span><span class="gc">' + m.busy.length + '명</span></div>' +
+          '<div class="mnone">' + esc(bn.join(' · ')) + (m.busy.length > LIM ? ' 외 ' + (m.busy.length - LIM) + '명' : '') + '</div>';
+      }
+      h += '<div class="mnote">근무 겹침은 [배정정보]·[예정산모]의 근무기간으로 계산했습니다. ' +
+        '상태·전화번호는 가온누리관리시트(메인) &gt; 관리사총인원리스트 값입니다.</div>';
+      return h + close;
+    }
+
+    var MATCH_MORE = false, MATCH_ARGS = null;
+
+    function repaintMatch_() {
+      if (!MODAL || MODAL.kind !== 'match' || !MATCH_ARGS) return;
+      var a = MATCH_ARGS, box = document.getElementById('sheetbox'), keep = box.scrollTop;
+      box.innerHTML = matchHtml_(a.mother, a.start, a.end, a.days, a.months, a.voucher, false);
+      box.scrollTop = keep;
+    }
+
+    function openMatch(mother, start, months, voucher) {
+      if (!mother) return;
+      var days = careDays_(months);
+      var end = (start && days) ? isoAddDays_(start, days - 1) : (start ? start : '');
+      MATCH_MORE = false;
+      MATCH_ARGS = { mother: mother, start: start, months: months, voucher: voucher, end: end, days: days };
+      MODAL = { kind: 'match', key: mother };
+      var box = document.getElementById('sheetbox');
+      box.innerHTML = matchHtml_(mother, start, end, days, months, voucher, true);
+      document.getElementById('modal').classList.add('open');
+      careDir_(function () {
+        if (!MODAL || MODAL.kind !== 'match' || MODAL.key !== mother) return;
+        var keep = box.scrollTop;
+        box.innerHTML = matchHtml_(mother, start, end, days, months, voucher, false);
+        box.scrollTop = keep;
+      });
+    }
+
     function polarisRowHtml(p) {
       var care = String(p.care == null ? '' : p.care).trim();
       var names = payCareNames_(care);
@@ -1683,25 +2016,27 @@
       var termHtml = '', termTxt = '';
       if (p.start) { termHtml += '<b>' + esc(payDateShort_(p.start)) + '</b> 시작'; termTxt += payDateShort_(p.start) + ' 시작'; }
       if (term) { termHtml += (termHtml ? ' · ' : '') + esc(term); termTxt += (termTxt ? ' · ' : '') + term; }
-      var chips = '', i, nm;
-      if (!names.length) {
-        chips = '<span class="pcare none"' + careTitle_(care) + '>' + esc(careText_(care)) + '</span>';
-      } else {
-        for (i = 0; i < names.length; i++) {
-          nm = names[i];
-          /* v62: '카드만'·'카드'·'미정' 건은 실근무 관리사가 아니라 명세서 대상이 아니므로 누를 수 없게 그립니다. */
-          if (!payIsWorker_(p.name, nm)) {
-            chips += '<span class="pcare cardonly" title="카드 건 — 실근무 관리사가 아니라 급여명세서 대상이 아닙니다">' + esc(nm) + '</span>' +
-              (i < names.length - 1 ? '<span class="psep">·</span>' : '');
-            continue;
-          }
-          chips += '<button type="button" class="pcare"' +
-            ' data-pay="1" data-pm="' + esc(p.name) + '" data-pc="' + esc(nm) + '"' +
-            ' data-ps="' + esc(p.start || '') + '" data-pt="' + esc(p.months == null ? '' : p.months) + '"' +
-            ' title="' + esc(nm + ' 급여명세서 — 기본사항이 채워진 채로 열립니다') + '">' +
-            esc(nm) + '<span class="payico">🧾</span></button>' +
-            (i < names.length - 1 ? '<span class="psep">·</span>' : '');
-        }
+      /* v63: [예정]은 관리사 매칭 화면입니다 — 급여명세서 진입(🧾)은 없앴습니다. (예찬님 지시)
+         실제 근무 관리사가 없으면(빈칸·미확정 등) 그 자리에 [관리사 미배정] 단추를 세우고,
+         카드 명의자만 적힌 건은 연한 색 이름으로 따로 보여 줍니다. */
+      var chips = '', i, nm, works = [], cards = [];
+      for (i = 0; i < names.length; i++) {
+        nm = names[i];
+        if (cardOnly_(p.name, nm)) cards.push(nm); else works.push(nm);
+      }
+      for (i = 0; i < works.length; i++) {
+        chips += '<span class="pcare">' + esc(works[i]) + '</span>' +
+          (i < works.length - 1 ? '<span class="psep">·</span>' : '');
+      }
+      if (!works.length) {
+        chips = '<button type="button" class="pcare miss" data-match="1"' +
+          ' data-pm="' + esc(p.name) + '" data-ps="' + esc(p.start || '') + '"' +
+          ' data-pd="' + esc(p.months == null ? '' : p.months) + '" data-pv="' + esc(p.voucher || '') + '"' +
+          ' title="이 기간에 스케줄이 비어 있는 관리사를 찾습니다">관리사 미배정<span class="mt">매칭</span></button>';
+      }
+      for (i = 0; i < cards.length; i++) {
+        chips += '<span class="psep">·</span>' +
+          '<span class="pcare cardonly" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards[i]) + '</span>';
       }
       return '<div class="pcard">' +
         '<div class="pws">' +
@@ -2367,6 +2702,8 @@
       if (MODAL.kind === 'edu') return;
       // v62: 급여명세서 기본사항 시트도 화면 값만 보여 주므로 다시 그리지 않습니다.
       if (MODAL.kind === 'pay') return;
+      // v63: 관리사 매칭 시트는 열 때 값이 정해지므로 자동 동기화로 다시 그리지 않습니다.
+      if (MODAL.kind === 'match') return;
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -2608,6 +2945,19 @@
           days: Number(pbtn.getAttribute('data-pd') || 0) || 0,
           term: pbtn.getAttribute('data-pt') || ''
         });
+        return;
+      }
+      // v63: [예정] 관리사 미배정 → 그 기간에 스케쥴이 비어 있는 관리사 찾기
+      var match = ev.target.closest ? ev.target.closest('[data-match]') : null;
+      if (match) {
+        ev.preventDefault();
+        openMatch(match.getAttribute('data-pm') || '', match.getAttribute('data-ps') || '',
+                  match.getAttribute('data-pd') || '', match.getAttribute('data-pv') || '');
+        return;
+      }
+      if (ev.target.closest && ev.target.closest('[data-matchmore]')) {
+        MATCH_MORE = !MATCH_MORE;
+        repaintMatch_();
         return;
       }
       if (ev.target.id === 'payCopy') { payCopy_(); return; }
