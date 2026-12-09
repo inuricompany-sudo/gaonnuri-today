@@ -42,6 +42,14 @@
           [링크 만들기]가 서버에 만들기(발송) 요청을 보내지 않고 "공란이 있습니다: 항목명"을 띄웁니다.
           비어 있는 칸은 빨간 테두리로 표시하고 첫 칸으로 스크롤·포커스를 옮깁니다.
           수신자 화면도 체크·서명이 비어 있으면 같은 형식으로 항목 이름을 알려 줍니다(제출 차단).
+   · v58(2026-12-09, 예찬님 지시): [카톡] 버튼이 복사하는 안내문을 실제 발송 문구 그대로 —
+          "{이름}님, 안녕하세요. / 서비스 종료안내문을 보내 드립니다. / 이용기간: 시작 ~ 종료 / (빈 줄) /
+           아래 링크에서 내용을 확인하시고 전자서명해 주시면 감사하겠습니다."
+          (발신 태그·긴 주소·링크 주의 문구는 넣지 않습니다 — 링크는 배너 카드가 가집니다.)
+          문서 종류별(종료안내문·산모계약서·관리사 계약서·커스텀 양식)로 문구를 맞춥니다.
+          클립보드도 휴대폰에서 실제로 들어가게 고침 — iOS Safari가 readonly 칸의 select()를
+          무시해 '복사됨'으로 거짓 성공하던 문제(선택이 잡혔는지 확인 + contentEditable/readOnly 해제),
+          동기 복사가 막히면 비동기 클립보드로 한 번 더, 그래도 안 되면 안내문 창을 띄웁니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -1822,47 +1830,42 @@ function sendKakaoBanner(c) {
     return false;
   }
 }
-/* ── v53(2026-12-06): '계약서 카톡 복사' = 안내문 + 계약서 문구·링크를 한 번에 복사 ──
-   카톡은 배너(카드)만 보내면 본문이 비므로, 배너를 열기 전에 붙여넣을 안내문을 복사합니다.
-   예찬님 지시로 안내문과 계약서 링크를 한 번에 복사하고, 따로 있던 [안내문 복사] 버튼은 없앴습니다.
-   (지사명은 넣지 않습니다) */
-function guideTextFor(c, withLink) {
+/* ── v58(2026-12-09, 예찬님 지시): [카톡] 버튼이 복사하는 안내문 = 실제로 보내는 그 문구 ──
+   카톡은 배너(카드)만 보내면 본문이 비어 보이므로, 배너를 열기 전에 붙여넣을 안내문을 복사합니다.
+   예찬님이 보내신 사진의 문구 그대로입니다(발신 태그·긴 주소·링크 주의 문구 없음 — 링크는 배너가 가집니다).
+     {이름}님, 안녕하세요.
+     서비스 종료안내문을 보내 드립니다.
+     이용기간: 2026-11-16 ~ 2026-12-08
+
+     아래 링크에서 내용을 확인하시고 전자서명해 주시면 감사하겠습니다.
+   문서 종류가 다르면 그 문서에 맞는 문구로 바꿉니다(산모계약서·관리사 계약서·커스텀 양식). */
+function guideTextFor(c) {
   var who = (c && c.name) ? c.name + '님' : '안녕하세요';
   var period = (c && c.start && c.end) ? (c.start + ' ~ ' + c.end) : '';
-  var tag = '[' + brandOf(c) + ']';
-  var tail = withLink
-    ? '▶ 문서 확인·서명하기\n' + certLink(c) + '\n\n'
-    : '아래 카드를 누르면 문서 작성 화면이 열립니다.\n\n';
+  var head;
   if (isCloseType(c)) {
-    return tag + '\n' + who + ', 안녕하세요.\n' +
-      '서비스 종료안내문을 보내 드립니다.' + (period ? '\n이용기간: ' + period : '') + '\n\n' +
-      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
-      '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
+    head = who + ', 안녕하세요.\n서비스 종료안내문을 보내 드립니다.' +
+      (period ? '\n이용기간: ' + period : '');
+  } else if (isSanmoType(c)) {
+    head = who + ', 안녕하세요.\n산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
+      (period ? '\n이용기간: ' + period : '');
+  } else {
+    head = who + ', 안녕하세요.\n' + docTypeLabel(c) + '를 보내 드립니다.' +
+      (period ? '\n계약기간: ' + period : '');
   }
-  if (isSanmoType(c)) {
-    return tag + '\n' + who + ', 안녕하세요.\n' +
-      '산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
-      (period ? '\n이용기간: ' + period : '') + '\n\n' +
-      '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
-      '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
-  }
-  return tag + '\n' + who + ', 안녕하세요.\n' +
-    docTypeLabel(c) + ' 검토와 전자서명을 부탁드립니다.' +
-    (period ? '\n계약기간: ' + period : '') + '\n\n' +
-    '내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + tail +
-    '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
+  return head + '\n\n아래 링크에서 내용을 확인하시고 전자서명해 주시면 감사하겠습니다.';
 }
-/* 카톡 복사: 안내문 + 계약서 링크를 한 번에 클립보드로 */
+/* 카톡 복사: 안내문을 클립보드로 */
 function copyKakaoText(c, then) {
-  return copyText(guideTextFor(c, true)).then(function (ok) {
-    toast(ok ? '안내문+계약서 링크를 복사했습니다 · 카톡·문자에 붙여넣어 보내세요'
+  return copyText(guideTextFor(c)).then(function (ok) {
+    toast(ok ? '안내문을 복사했습니다 · 카톡·문자에 붙여넣어 보내세요'
       : '복사에 실패했습니다. 잠시 후 다시 시도해 주세요.');
     if (ok && then) then();
     return ok;
   });
 }
-/* 안내문+링크를 클릭한 그 순간(사용자 제스처) 안에서 동기로 복사 */
-function copyGuideNow(c) { return copyTextNow(guideTextFor(c, true)); }
+/* 안내문을 클릭한 그 순간(사용자 제스처) 안에서 동기로 복사 */
+function copyGuideNow(c) { return copyTextNow(guideTextFor(c)); }
 /* 카톡 보내기
    ─ v56(2026-12-08) 예찬님 "카톡 배너를 보낼 때 안내문도 함께 복사되게 해달라고 했던 게 전혀 작동하지 않아"
      예전 코드: 비동기 navigator.clipboard.writeText를 걸어 두고 **곧바로** Kakao.Share.sendDefault를 불렀습니다.
@@ -1874,9 +1877,9 @@ function copyGuideNow(c) { return copyTextNow(guideTextFor(c, true)); }
            길게 눌러 복사하게 합니다(조용히 실패하지 않음). */
 function sendKakaoWithGuide(c, onDone) {
   if (!c || !c.token) { toast('보낼 문서를 찾지 못했습니다'); return false; }
-  var text = guideTextFor(c, true);
+  var text = guideTextFor(c);
   function go() {
-    toast('안내문+계약서 링크를 복사했습니다 · 카톡방에 붙여넣은 뒤 배너를 보내세요');
+    toast('안내문을 복사했습니다 · 카톡방에 붙여넣은 뒤 배너를 보내세요');
     if (onDone) { try { onDone(); } catch (e) {} }        // 카톡으로 넘어가기 전에 발송 표시
     setTimeout(function () { sendKakaoBanner(c); }, 320);  // 복사·발송 표시가 끝난 뒤 배너
   }
@@ -2173,7 +2176,7 @@ function renderDash(list) {
   wrap.querySelectorAll('[data-share]').forEach(function (b) {
     b.addEventListener('click', function () {
       var c = byToken[b.getAttribute('data-share')];
-      sendKakaoWithGuide(c, function () { markSent(c, null, '안내문+계약서 링크 복사 · 발송으로 표시했습니다(아니면 [대기로])'); });
+      sendKakaoWithGuide(c, function () { markSent(c, null, '안내문 복사 · 발송으로 표시했습니다(아니면 [대기로])'); });
     });
   });
   wrap.querySelectorAll('[data-reply]').forEach(function (b) {
@@ -2582,7 +2585,7 @@ function showCreated(it, warn) {
       '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
       '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
       '<button class="btn gray" id="c_copy">링크만 복사</button>' + '</div>' +
-    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>안내문과 계약서 링크가 함께 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요. 복사가 끝나면 <b>발송</b>으로 표시되고 시트에도 반영됩니다.</div>';
+    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>안내문이 함께 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요. 복사가 끝나면 <b>발송</b>으로 표시되고 시트에도 반영됩니다.</div>';
   var smsEl = box.querySelector('#c_sms');
   if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
@@ -2606,21 +2609,35 @@ function refreshList() {
 
 /* 문자·카톡 전달용 안내문 원클릭 복사
    · copyTextNow: 클릭 이벤트 안에서 **동기**로 복사 — 카톡 앱/팝업이 포커스를 가져가기 전에 끝납니다.
-   · copyText: 남은 호출부 호환용. 동기 복사를 먼저 시도하고, 막힌 브라우저에서만 비동기 클립보드. */
+   · copyText: 남은 호출부 호환용. 동기 복사를 먼저 시도하고, 막힌 브라우저에서만 비동기 클립보드.
+   · v58(2026-12-09) 휴대폰에서 실제로 들어가게 고침:
+     예전에는 readonly 칸을 화면 밖에 두고 ta.select() 했습니다. iOS Safari는 readonly 칸의 select()를
+     무시해서 선택이 잡히지 않는데 execCommand('copy')는 true를 돌려줘, 화면에는 '복사했습니다'가 뜨고
+     클립보드에는 아무것도 안 들어가는 거짓 성공이 있었습니다.
+     → ① contentEditable/readOnly 를 잠깐 풀어 실제로 선택되게 하고(clipboard.js와 같은 방식),
+       ② 선택이 글자 전체에 잡혔는지 확인한 뒤에만 복사하고,
+       ③ 안 잡히면 실패로 돌려 비동기 클립보드 → 안내문 창 순서로 넘어갑니다. */
 function copyTextNow(text) {
   var ok = false, ta = null, prev = null;
+  var val = (text == null) ? '' : String(text);
+  if (!val) return false;
   try { prev = document.activeElement; } catch (e) { prev = null; }
   try {
     ta = document.createElement('textarea');
-    ta.value = text;
+    ta.value = val;
     ta.setAttribute('readonly', '');
+    ta.setAttribute('aria-hidden', 'true');
     ta.style.position = 'fixed'; ta.style.top = '0'; ta.style.left = '-9999px';
     ta.style.fontSize = '16px'; ta.style.opacity = '0';
     document.body.appendChild(ta);
-    ta.focus();
+    try { ta.contentEditable = 'true'; } catch (e) {}     // iOS: 선택이 잡히게
+    try { ta.readOnly = false; } catch (e) {}
+    try { ta.focus({ preventScroll: true }); } catch (e) { try { ta.focus(); } catch (e2) {} }
     ta.select();
-    try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
-    ok = document.execCommand('copy');
+    try { ta.setSelectionRange(0, val.length); } catch (e) {}
+    var picked = true;
+    try { picked = (ta.selectionEnd - ta.selectionStart) >= val.length; } catch (e) { picked = true; }
+    if (picked) ok = document.execCommand('copy');           // 선택이 안 잡혔으면 복사하지 않는다(거짓 성공 방지)
   } catch (e) { ok = false; }
   try { if (ta && ta.parentNode) ta.parentNode.removeChild(ta); } catch (e) {}
   try { if (prev && prev.focus) prev.focus(); } catch (e) {}
@@ -2695,7 +2712,7 @@ function openDetail(token, row) {
     });
     var dkakao = sheet.querySelector('#d_kakao');
     if (dkakao) dkakao.addEventListener('click', function () {
-      sendKakaoWithGuide(c, function () { markSent(c, paintChip, '안내문+계약서 링크 복사 · 발송으로 표시했습니다'); });
+      sendKakaoWithGuide(c, function () { markSent(c, paintChip, '안내문 복사 · 발송으로 표시했습니다'); });
     });
     sheet.querySelector('#d_prev').addEventListener('click', function () { sheet.remove(); openReadonly(token, 'preview'); });
     var drep = sheet.querySelector('#d_reply');
