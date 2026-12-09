@@ -2042,10 +2042,15 @@
           ' data-pd="' + esc(p.months == null ? '' : p.months) + '" data-pv="' + esc(p.voucher || '') + '"' +
           ' title="이 기간에 스케줄이 비어 있는 관리사를 찾습니다">관리사 미배정<span class="mt">매칭</span></button>';
       }
-      for (i = 0; i < cards.length; i++) {
+      for (i = 0; i < cards.length && works.length; i++) {
         chips += '<span class="psep">·</span>' +
           '<span class="pcare cardonly" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards[i]) + '</span>';
       }
+      /* 카드 건만 적힌 산모는 이름 칸에 [관리사 미배정]을 세우고, 카드 글자는 둘째 줄 배지로 내립니다.
+         (한 줄에 같이 두면 폰 폭에서 '매칭' 글자가 잘립니다) */
+      var cardBadge = (!works.length && cards.length)
+        ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
+        : '';
       return '<div class="pcard">' +
         '<div class="pws">' +
           '<span class="pname">' + esc(p.name) + '</span>' +
@@ -2054,7 +2059,7 @@
         '</div>' +
         '<div class="pmeta">' +
           '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
-          '<span class="pbadges">' +
+          '<span class="pbadges">' + cardBadge +
             pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
