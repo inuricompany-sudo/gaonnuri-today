@@ -46,7 +46,7 @@ button[disabled]{opacity:.55;cursor:default}
 .logo{font-size:17px;line-height:1}
 .nameIn{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:15px;font-weight:700;color:var(--ink);background:#fff}
 .nameIn:focus{outline:none;border-color:var(--brand2);box-shadow:0 0 0 3px rgba(176,121,95,.12)}
-.monthIn{flex:0 0 118px;width:118px;border:1px solid var(--line);border-radius:10px;padding:9px 8px;font-size:14px;color:var(--ink);background:#fff}
+.monthIn{flex:0 0 130px;width:130px;border:1px solid var(--line);border-radius:10px;padding:9px 6px;font-size:13px;color:var(--ink);background:#fff}
 .monthIn:focus{outline:none;border-color:var(--brand2)}
 .goBtn{flex:0 0 auto;background:var(--brand);color:#fff;border:0;border-radius:10px;padding:10px 13px;font-size:14px;font-weight:700}
 .goBtn:active{transform:translateY(1px)}
@@ -54,6 +54,7 @@ button[disabled]{opacity:.55;cursor:default}
   overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 .state:empty{display:none}
 .icoBtn{flex:0 0 auto;background:#fff;border:1px solid var(--line);border-radius:10px;padding:7px 9px;font-size:12.5px;color:var(--sub)}
+.bar2 .icoBtn:first-of-type{margin-left:auto}
 .banner{background:#fff5e8;border:1px solid #f0d9b8;color:#7a5525;border-radius:12px;padding:10px 13px;font-size:12.5px;margin:8px 0 0}
 
 /* ── 명세표 ── */
@@ -87,6 +88,7 @@ button[disabled]{opacity:.55;cursor:default}
 .ps td.foot{font-size:10.5px;color:#6b5d53;letter-spacing:-.1px;padding:8px 6px;line-height:1.35}
 .ps th.bold{font-weight:700}
 .ps td.strong .val{font-weight:700}
+.ps td.ed[data-empty]::before{content:'＋';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:#dfcdbf;font-size:12px;line-height:1;pointer-events:none}
 
 /* 편집 힌트 — 화면에서만 */
 .ps td.ed{cursor:pointer;position:relative;background:#fff}

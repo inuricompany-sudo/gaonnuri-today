@@ -238,6 +238,10 @@
     if (!c || c.classList.contains('editing')) return;
     var v = c.querySelector('.val');
     if (v) v.textContent = txt == null ? '' : String(txt);
+    if (FIELDS[f]) {
+      if (txt == null || txt === '') c.setAttribute('data-empty', '');
+      else c.removeAttribute('data-empty');
+    }
   }
 
   function rowsSummary() {
@@ -728,8 +732,20 @@
     }
     if (d.autoFull === false) S.autoFull = false;
     S.noteTouched = true;
-    S.manual = { base: true, full: true, trans: true };
+    syncManualFlags();
     paint();
+  }
+
+  /* 저장된 금액이 표·규칙대로 계산한 값과 같으면 자동 상태로 둡니다(다시 계산해도 그대로). */
+  function syncManualFlags() {
+    var days = rowDays(), daily = Number(S.daily) || 110000;
+    var autoFull = (S.autoFull && days >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
+    S.manual = {
+      base: Number(S.base) !== days * daily,
+      full: Number(S.full) !== autoFull,
+      trans: Number(S.trans) !== rowTrans()
+    };
+    if (S.manual.full) S.autoFull = false;
   }
 
   function save() {
@@ -810,6 +826,7 @@
     clone.classList.add('capture');
     /* 편집 힌트·작은 안내는 이미지에서 뺍니다 */
     Array.prototype.forEach.call(clone.querySelectorAll('.hint, .sub'), function (n) { n.parentNode.removeChild(n); });
+    Array.prototype.forEach.call(clone.querySelectorAll('[data-empty]'), function (n) { n.removeAttribute('data-empty'); });
     Array.prototype.forEach.call(clone.querySelectorAll('.editing'), function (n) { n.classList.remove('editing'); });
     Array.prototype.forEach.call(clone.querySelectorAll('input'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
 
