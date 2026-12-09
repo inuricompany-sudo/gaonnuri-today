@@ -1,14 +1,16 @@
-/* 가온누리 급여명세서 — 화면 v2 (2026-12-09 · 최선임)
+/* 가온누리 급여명세서 — v3 (2026-12-09 · 최선임)
+ *  모바일 인라인 편집: 화면에 급여명세표 한 장만 두고, 표의 값을 눌러 그 자리에서 고칩니다.
  *  - 근무표(`{M}월근무표`)·관리현황을 서버가 읽어 산모별 근무를 채워 줍니다.
- *  - 산모별 근무 표를 직접 고치면 기본급·만근수당·차비지원·비고가 다시 계산됩니다.
- *  - 오늘앱에서 링크로 열 때: payslip/?name=김경화&month=2026-12&mother=박화란&days=6&auto=1
+ *  - 기본급·차비지원·소득세·만근수당은 표/규칙대로 자동 계산되고, 직접 고칠 수도 있습니다.
+ *  - 이미지(PNG)로 저장할 때는 편집 힌트를 지운 깨끗한 정식 명세표만 담습니다.
+ *  - 오늘앱 연동 규격 그대로: `?from=today&name=…&mom=…&days=…` · `localStorage['gn_ps_draft']`
  */
 (function () {
   'use strict';
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v2';
+  var VER = 'v3';
 
   /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
   var PASS_SHA = {
@@ -21,26 +23,65 @@
 
   var SESS = '', OFFLINE = false, CUR_ID = '';
 
-  var ST = {
-    rows: [],                 /* [{mother, days, rate, region, cls, start, end}] */
-    rules: { daily: 110000, fullDays: 20, fullAmount: 50000, transDefault: 5000, taxRate: 0.033 },
+  /* 시트에서 읽어 온 규칙 (서버 `rules`) */
+  var RULES = { daily: 110000, fullDays: 20, fullAmount: 50000, transDefault: 5000, taxRate: 0.033 };
+
+  /* 화면 한 장의 상태 — 이 객체가 명세표의 전부입니다. */
+  var S = {
+    dept: '가온누리', position: '산모신생아건강관리사', name: '', month: '',
+    from: '', to: '', hours: '',
+    base: 0, full: 0, trans: 0, annual: 0, extra: 0,
+    pension: 0, health: 0, care: 0, employ: 0, tax: 0,
+    note: '',
     daily: 110000,
-    manual: { base: false, full: false, trans: false, tax: false },
-    noteTouched: false,
-    motherList: [],
-    loadedFrom: ''
+    rows: [],                       /* [{mother, days, rate, cls, region, start, end}] */
+    autoFull: true,
+    taxMode: 'total',               /* total | notextra | manual */
+    manual: { base: false, full: false, trans: false },
+    noteTouched: false
+  };
+
+  var FIELDS = {
+    dept: 'text', position: 'text', name: 'text', month: 'month', period: 'period', hours: 'text',
+    base: 'money', full: 'money', trans: 'money', annual: 'money', extra: 'money',
+    pension: 'money', health: 'money', care: 'money', employ: 'money', tax: 'tax',
+    note: 'note'
   };
 
   function $(id) { return document.getElementById(id); }
-  function money(n) { n = Math.round(Number(n) || 0); return n ? n.toLocaleString('ko-KR') : ''; }
-  function digits(el) { return String(el && el.value || '').replace(/[^0-9]/g, ''); }
-  function num(el) { return Number(digits(el)) || 0; }
-  function pad(s, n) { s = String(s); while (s.length < n) s = '0' + s; return s; }
+  function slipEl() { return $('slip'); }
+  function cellEl(f) { return slipEl().querySelector('[data-f="' + f + '"]'); }
+
+  /* ---------- 작은 도구 ---------- */
+  function money(n, blankZero) {
+    n = Math.round(Number(n) || 0);
+    if (!n && blankZero) return '';
+    return n.toLocaleString('ko-KR');
+  }
+  function inMoney(n) { n = Math.round(Number(n) || 0); return n ? n.toLocaleString('ko-KR') : ''; }
+  function digits(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
+  function num(v) { return Number(digits(v)) || 0; }
+  function pad2(s) { s = String(s); while (s.length < 2) s = '0' + s; return s; }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+  }
+  function thisMonth() { return today().slice(0, 7); }
+  function shortDate(d) {          /* 2026-11-19 → 11.19 */
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(d || ''))) return '';
+    return d.slice(5, 7).replace(/^0/, '') + '.' + d.slice(8, 10);
+  }
+  function periodText() {
+    if (!S.from && !S.to) return '';
+    return (shortDate(S.from) || '') + (S.from && S.to ? ' ~ ' : '') + (shortDate(S.to) || '');
+  }
+  function moneyText(n) { return money(n, true); }
+  function won(n) { return money(n) + '원'; }
 
   var toastTimer = null;
   function toast(msg) {
@@ -83,7 +124,11 @@
   }
   function setSession(tok, remember, exp) {
     SESS = tok || '';
-    if (!tok) { store('local', K_SESS, null); store('local', K_EXP, null); store('session', K_SESS, null); store('session', K_EXP, null); return; }
+    if (!tok) {
+      store('local', K_SESS, null); store('local', K_EXP, null);
+      store('session', K_SESS, null); store('session', K_EXP, null);
+      return;
+    }
     var kind = remember ? 'local' : 'session';
     store(kind, K_SESS, tok);
     store(kind, K_EXP, String(exp || (Date.now() + 30 * 24 * 3600 * 1000)));
@@ -137,226 +182,360 @@
     $('gate').classList.remove('hidden');
     $('pw').value = '';
     gateMsg('');
-  }
-
-  /* ---------- 날짜 ---------- */
-  function today() {
-    var d = new Date();
-    return d.getFullYear() + '-' + pad(d.getMonth() + 1, 2) + '-' + pad(d.getDate(), 2);
-  }
-  function monthEnd(month) {
-    var y = Number(month.slice(0, 4)), m = Number(month.slice(5, 7));
-    var d = new Date(y, m, 0);
-    return y + '-' + pad(m, 2) + '-' + pad(d.getDate(), 2);
-  }
-
-  /* ---------- 기본값 ---------- */
-  function blank() {
-    ST.rows = [];
-    ST.manual = { base: false, full: false, trans: false, tax: false };
-    ST.noteTouched = false;
-    ST.loadedFrom = '';
-    ['f-name', 'f-from', 'f-to', 'f-hours', 'f-base', 'f-full', 'f-trans', 'f-annual', 'f-extra',
-      'f-pension', 'f-health', 'f-care', 'f-employ', 'f-tax', 'f-note',
-      'h-base-days', 'h-trans-days'].forEach(function (id) {
-      if ($(id)) $(id).value = '';
-    });
-    $('f-position').value = '산모신생아건강관리사';
-    $('f-month').value = today().slice(0, 7);
-    $('h-base-rate').value = money(ST.daily);
-    $('h-trans-rate').value = money(ST.rules.transDefault || 5000);
-    $('tax-mode').value = 'total';
-    $('autoFull').checked = true;
-    $('loadState').textContent = '';
-    $('saveState').textContent = '';
-    CUR_ID = '';
-    renderRows();
-  }
-
-  function bindMoney(id) {
-    var el = $(id);
-    if (!el) return;
-    el.addEventListener('input', function () {
-      var d = el.value.replace(/[^0-9]/g, '');
-      el.value = d ? Number(d).toLocaleString('ko-KR') : '';
-      if (id === 'f-tax') { $('tax-mode').value = 'manual'; ST.manual.tax = true; }
-      if (id === 'f-base') ST.manual.base = true;
-      if (id === 'f-full') ST.manual.full = true;
-      if (id === 'f-trans') ST.manual.trans = true;
-      markAuto();
-      calc();
-    });
-  }
-
-  function markAuto() {
-    var tag = function (id, auto) {
-      var el = $(id);
-      if (!el) return;
-      el.textContent = auto ? '' : '직접 입력';
-      el.classList.toggle('on', !auto);
-    };
-    tag('b-base', !ST.manual.base);
-    tag('b-full', !(ST.manual.full || !$('autoFull').checked));
-    tag('b-trans', !ST.manual.trans);
-  }
-
-  /* ---------- 산모별 근무 표 ---------- */
-  function renderRows() {
-    var box = $('rowList');
-    if (!ST.rows.length) {
-      box.innerHTML = '<div class="empty2">아직 산모가 없습니다. <b>[↧ 불러오기]</b>로 근무표에서 채우거나 <b>[+ 산모 추가]</b>로 직접 적어 주세요.</div>';
-      return;
-    }
-    var daily = ST.daily;
-    box.innerHTML = ST.rows.map(function (r, i) {
-      var cls = r.cls || '';
-      return '<div class="mrow" data-i="' + i + '">' +
-        '<div class="mcell mwho"><span class="mlab">산모</span>' +
-          '<input class="m-mother" list="motherList" value="' + esc(r.mother) + '" placeholder="산모 이름" autocomplete="off">' +
-          (cls ? '<span class="mreg">' + esc(cls) + '</span>' : '') +
-        '</div>' +
-        '<div class="mcell"><span class="mlab">일수</span>' +
-          '<input class="m-days num" inputmode="numeric" value="' + (r.days || '') + '"></div>' +
-        '<div class="mcell"><span class="mlab">차비단가</span>' +
-          '<input class="m-rate num" inputmode="numeric" value="' + money(r.rate) + '"></div>' +
-        '<div class="mcell msum"><span class="mlab">금액</span>' +
-          '<b>' + money((Number(r.days) || 0) * (Number(r.rate) || 0)) + '</b>' +
-          '<span class="mbase">' + (daily && (Number(r.days) || 0) ? '기본 ' + money((Number(r.days) || 0) * daily) : '') + '</span></div>' +
-        '<div class="mcell mdel"><button class="xbtn" data-del-row="' + i + '" title="이 줄 지우기">✕</button></div>' +
-        '</div>';
-    }).join('');
-  }
-
-  function rowSumDays() {
-    var d = 0;
-    ST.rows.forEach(function (r) { d += Number(r.days) || 0; });
-    return d;
-  }
-  function rowSumTrans() {
-    var t = 0;
-    ST.rows.forEach(function (r) { t += (Number(r.days) || 0) * (Number(r.rate) || 0); });
-    return t;
-  }
-
-  function addRow(mother, days, rate, cls, region, start, end) {
-    var nm = String(mother || '').trim();
-    /* 같은 산모가 이미 표에 있으면 줄을 더 만들지 않고 일수만 맞춥니다
-       (오늘앱은 초안과 링크를 함께 넘기므로 두 번 들어올 수 있습니다). */
-    if (nm) {
-      for (var i = 0; i < ST.rows.length; i++) {
-        if (String(ST.rows[i].mother || '').trim() === nm) {
-          var d = Number(days) || 0;
-          if (d > (Number(ST.rows[i].days) || 0)) ST.rows[i].days = d;
-          if (rate !== undefined && rate !== null && rate !== '') ST.rows[i].rate = Number(rate);
-          renderRows();
-          recalc();
-          return;
-        }
-      }
-    }
-    ST.rows.push({
-      mother: mother || '', days: Number(days) || 0,
-      rate: (rate === undefined || rate === null || rate === '') ? (ST.rules.transDefault || 5000) : Number(rate),
-      cls: cls || '', region: region || '', start: start || '', end: end || ''
-    });
-    renderRows();
-    recalc();
+    closeSheet();
+    $('history').classList.add('hidden');
   }
 
   /* ---------- 계산 ---------- */
-  function calc() {
-    var pay = num($('f-base')) + num($('f-full')) + num($('f-trans')) + num($('f-annual')) + num($('f-extra'));
-    var mode = $('tax-mode').value;
-    if (mode !== 'manual') {
-      var rate = ST.rules.taxRate || 0.033;
-      var baseTax = mode === 'notextra' ? pay - num($('f-extra')) : pay;
-      $('f-tax').value = money(Math.round(baseTax * rate));
-    }
-    var ded = num($('f-pension')) + num($('f-health')) + num($('f-care')) + num($('f-employ')) + num($('f-tax'));
-    $('s-pay').textContent = pay.toLocaleString('ko-KR') + '원';
-    $('s-ded').textContent = ded.toLocaleString('ko-KR') + '원';
-    $('s-days').textContent = rowSumDays() + '일';
-    paint(pay, ded);
-    draft();
+  function rowDays() {
+    var d = 0;
+    S.rows.forEach(function (r) { d += Number(r.days) || 0; });
+    return d;
+  }
+  function rowTrans() {
+    var t = 0;
+    S.rows.forEach(function (r) { t += (Number(r.days) || 0) * (Number(r.rate) || 0); });
+    return t;
+  }
+  function totals() {
+    var pay = S.base + S.full + S.trans + S.annual + S.extra;
+    var ded = S.pension + S.health + S.care + S.employ + S.tax;
+    return { pay: pay, ded: ded, net: pay - ded };
   }
 
-  /* 표·규칙대로 지급 항목을 다시 채웁니다. */
-  function recalc() {
-    var days = rowSumDays();
-    ST.manual = { base: false, full: false, trans: false, tax: $('tax-mode').value === 'manual' };
-    var daily = ST.daily || ST.rules.daily || 110000;
-    $('h-base-days').value = days || '';
-    $('h-base-rate').value = money(daily);
-    $('f-base').value = money(days * daily);
-    if ($('autoFull').checked) {
-      $('f-full').value = (days >= (ST.rules.fullDays || 20)) ? money(ST.rules.fullAmount || 50000) : '';
+  function recalc(opts) {
+    opts = opts || {};
+    var days = rowDays();
+    var daily = Number(S.daily) || RULES.daily || 110000;
+    if (!S.manual.base) S.base = days * daily;
+    if (!S.manual.full) S.full = (S.autoFull && days >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
+    if (!S.manual.trans) S.trans = rowTrans();
+    var pay = S.base + S.full + S.trans + S.annual + S.extra;
+    if (S.taxMode !== 'manual') {
+      var baseTax = S.taxMode === 'notextra' ? pay - S.extra : pay;
+      S.tax = Math.round(baseTax * (RULES.taxRate || 0.033));
     }
-    var trans = rowSumTrans();
-    $('f-trans').value = money(trans);
-    $('h-trans-days').value = days || '';
-    $('rowHint').textContent = days
-      ? days + '일 × ' + daily.toLocaleString('ko-KR') + '원 = ' + (days * daily).toLocaleString('ko-KR') + '원'
-        + (days < (ST.rules.fullDays || 20) ? ' · 만근(' + (ST.rules.fullDays || 20) + '일) 미달' : ' · 만근 포함')
-      : '';
-    if (!ST.noteTouched) buildNote();
-    markAuto();
-    calc();
+    if (!S.noteTouched) S.note = buildNote();
+    paint();
+    if (!opts.silent) saveDraft();
   }
 
   function buildNote() {
-    if (!ST.rows.length) { $('f-note').value = ''; return; }
-    var daily = ST.daily || 110000;
-    var s = ST.rows.filter(function (r) { return (Number(r.days) || 0) > 0 || r.mother; }).map(function (r) {
+    if (!S.rows.length) return '';
+    var daily = Number(S.daily) || 110000;
+    return S.rows.filter(function (r) { return (Number(r.days) || 0) > 0 || r.mother; }).map(function (r) {
       var d = Number(r.days) || 0, rt = Number(r.rate) || 0;
       var one = (r.mother || '○○') + '산모님';
       if (d) one += ' ' + d + '일근무 ' + daily + '*' + d;
       if (rt && d) one += ' + 차비지원 ' + rt + '*' + d;
       return one;
-    });
-    $('f-note').value = s.join(' / ');
+    }).join(' / ');
   }
 
-  /* ---------- 미리보기 ---------- */
-  function paint(pay, ded) {
-    if (pay === undefined) {
-      pay = num($('f-base')) + num($('f-full')) + num($('f-trans')) + num($('f-annual')) + num($('f-extra'));
-      ded = num($('f-pension')) + num($('f-health')) + num($('f-care')) + num($('f-employ')) + num($('f-tax'));
+  /* ---------- 그리기 ---------- */
+  function setVal(f, txt) {
+    var c = cellEl(f);
+    if (!c || c.classList.contains('editing')) return;
+    var v = c.querySelector('.val');
+    if (v) v.textContent = txt == null ? '' : String(txt);
+    if (FIELDS[f]) {
+      if (txt == null || txt === '') c.setAttribute('data-empty', '');
+      else c.removeAttribute('data-empty');
     }
-    var map = {
-      'p-name': ($('f-name').value || '').trim(),
-      'p-position': ($('f-position').value || '').trim(),
-      'p-base': money(num($('f-base'))), 'p-full': money(num($('f-full'))),
-      'p-trans': money(num($('f-trans'))), 'p-annual': money(num($('f-annual'))),
-      'p-extra': money(num($('f-extra'))),
-      'p-pension': money(num($('f-pension'))), 'p-health': money(num($('f-health'))),
-      'p-care': money(num($('f-care'))), 'p-employ': money(num($('f-employ'))),
-      'p-tax': money(num($('f-tax'))),
-      'p-pay': money(pay), 'p-ded': money(ded),
-      'p-note': ($('f-note').value || '').trim(),
-      'p-hours': ($('f-hours').value || '').trim(),
-      'p-total': money(pay), 'p-dedtotal': money(ded), 'p-net': money(pay - ded)
+  }
+
+  function rowsSummary() {
+    if (!S.rows.length) return '';
+    if (S.rows.length === 1) {
+      var r = S.rows[0];
+      return (r.mother || '산모') + ' ' + (Number(r.days) || 0) + '일';
+    }
+    return S.rows.length + '명 · ' + rowDays() + '일';
+  }
+
+  function paint() {
+    setVal('dept', S.dept);
+    setVal('position', S.position);
+    setVal('name', S.name);
+    setVal('month', S.month);
+    setVal('period', periodText());
+    setVal('hours', S.hours);
+
+    ['base', 'full', 'trans', 'annual', 'extra', 'pension', 'health', 'care', 'employ', 'tax'].forEach(function (f) {
+      setVal(f, moneyText(S[f]));
+    });
+
+    var t = totals();
+    setVal('pay', moneyText(t.pay));
+    setVal('ded', moneyText(t.ded));
+    setVal('total', moneyText(t.pay));
+    setVal('dedtotal', moneyText(t.ded));
+    setVal('net', moneyText(t.net));
+    setVal('note', S.note);
+
+    /* 칸 아래 작은 안내 — 화면에서만 보이고 이미지에는 들어가지 않습니다 */
+    var bSub = cellEl('base') && cellEl('base').querySelector('.sub');
+    if (bSub) bSub.textContent = rowsSummary();
+    var tSub = cellEl('trans') && cellEl('trans').querySelector('.sub');
+    if (tSub) tSub.textContent = rowDays() ? (money(S.rows[0] && S.rows[0].rate) || '0') + '×' + rowDays() + '일' : '';
+    var fSub = cellEl('full') && cellEl('full').querySelector('.sub');
+    if (fSub) fSub.textContent = S.manual.full ? '직접 입력' : (S.autoFull ? (RULES.fullDays || 20) + '일↑ 자동' : '자동 끔');
+    var xSub = cellEl('tax') && cellEl('tax').querySelector('.sub');
+    if (xSub) xSub.textContent = S.taxMode === 'manual' ? '직접 입력' : (S.taxMode === 'notextra' ? '3.3% 부가제외' : '3.3% 자동');
+
+    /* 상단 미니 바 동기화 */
+    if ($('f-name').value !== S.name) $('f-name').value = S.name;
+    if (S.month && $('f-month').value !== S.month) $('f-month').value = S.month;
+
+    /* 표 아래 요약 */
+    var days = rowDays();
+    var daily = Number(S.daily) || 110000;
+    var bits = [];
+    if (days) bits.push(days + '일 × ' + money(daily) + '원 = ' + won(days * daily));
+    if (S.autoFull && !S.manual.full) bits.push(days >= (RULES.fullDays || 20) ? '만근 포함' : '만근(' + (RULES.fullDays || 20) + '일) 미달');
+    if (S.manual.base || S.manual.trans || S.manual.full) bits.push('금액 직접 수정됨');
+    $('belowsum').textContent = bits.join(' · ');
+
+    /* 열려 있는 시트의 합계 줄 */
+    if (sheetKind === 'rows') paintSheetSum();
+  }
+
+  /* ---------- 인라인 편집 ---------- */
+  var editingCell = null, editingKeep = '';
+
+  function endEdit(restore) {
+    if (!editingCell) return;
+    var td = editingCell, keep = editingKeep;
+    editingCell = null; editingKeep = '';
+    td.classList.remove('editing');
+    if (restore && keep) td.innerHTML = keep;
+  }
+
+  function beginEdit(td) {
+    var f = td.getAttribute('data-f');
+    var kind = FIELDS[f];
+    if (!kind) return;
+    if (kind === 'tax') { openTax(); return; }
+    if (kind === 'period') { openPeriod(); return; }
+    if (kind === 'month') { openMonth(); return; }
+    if (editingCell && editingCell !== td) endEdit(true);
+
+    editingCell = td;
+    editingKeep = td.innerHTML;
+    td.classList.add('editing');
+    td.removeAttribute('data-empty');
+
+    var inp = document.createElement('input');
+    inp.className = 'cellIn' + (kind === 'note' ? ' note' : '') + (f === 'name' ? ' nm' : '') + (kind === 'text' ? ' txt' : '');
+    if (kind === 'money') {
+      inp.inputMode = 'numeric';
+      inp.value = S[f] ? String(S[f]) : '';
+    } else if (kind === 'month') {
+      inp.type = 'month';
+      inp.value = S[f] || '';
+    } else {
+      inp.type = 'text';
+      inp.value = S[f] || '';
+    }
+    td.innerHTML = '';
+    td.appendChild(inp);
+    try { inp.focus({ preventScroll: true }); } catch (e) { inp.focus(); }
+    if (kind !== 'month') inp.select();
+
+    if (kind === 'money') {
+      inp.addEventListener('input', function () {
+        var d = digits(inp.value);
+        inp.value = d ? Number(d).toLocaleString('ko-KR') : '';
+      });
+    }
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); commitEdit(); }
+      if (e.key === 'Escape') { e.preventDefault(); cancelEdit(); }
+    });
+    inp.addEventListener('blur', function () {
+      /* 다른 칸으로 옮겨 갈 때는 그쪽 beginEdit이 먼저 정리합니다 */
+      setTimeout(function () { if (editingCell === td && document.activeElement !== inp) commitEdit(); }, 60);
+    });
+    if (kind === 'month') inp.addEventListener('change', function () { commitEdit(); });
+  }
+
+  function commitEdit() {
+    if (!editingCell) return;
+    var td = editingCell, f = td.getAttribute('data-f'), kind = FIELDS[f];
+    var inp = td.querySelector('input');
+    var raw = inp ? inp.value : '';
+    if (kind === 'money') {
+      S[f] = num(raw);
+      if (f === 'base' || f === 'trans' || f === 'full') S.manual[f] = true;
+    } else if (kind === 'month') {
+      S.month = raw || '';
+    } else if (f === 'note') {
+      S.note = String(raw);
+      S.noteTouched = true;
+    } else {
+      S[f] = String(raw);
+    }
+    endEdit(true);
+    recalc();
+    if (kind === 'month') toast('귀속월을 ' + S.month + '(으)로 바꿨습니다.');
+  }
+
+  function cancelEdit() {
+    if (!editingCell) return;
+    endEdit(true);
+    paint();
+  }
+
+  /* ---------- 산모별 내역 시트 ---------- */
+  var sheetKind = '';
+  function openSheet(kind, title, html) {
+    sheetKind = kind;
+    $('sheetTitle').textContent = title;
+    $('sheetBody').innerHTML = html;
+    $('sheetWrap').classList.remove('hidden');
+  }
+  function closeSheet() {
+    if ($('sheetWrap').classList.contains('hidden')) return;
+    $('sheetWrap').classList.add('hidden');
+    sheetKind = '';
+    $('sheetBody').innerHTML = '';
+    saveDraft();
+  }
+
+  function openRows() {
+    if (editingCell) endEdit(true);
+    var html = '';
+    html += '<div class="shLine">일당 <input id="shDaily" class="num" inputmode="numeric" value="' + inMoney(S.daily) + '" aria-label="일당"> 원</div>';
+    html += '<label class="shChk"><input type="checkbox" id="shAutoFull"' + (S.autoFull ? ' checked' : '') +
+      '><span>만근수당 자동<small>' + (RULES.fullDays || 20) + '일 이상이면 ' + won(RULES.fullAmount || 50000) + '</small></span></label>';
+    html += '<div class="shHead"><span>산모</span><span>일수</span><span>차비단가</span><span></span></div>';
+    html += '<div id="shRows"></div>';
+    html += '<button class="shAdd" id="shAdd">+ 산모 추가</button>';
+    html += '<div class="shSum" id="shSum"></div>';
+    html += '<p class="histReset">입력하는 대로 명세표가 다시 계산됩니다. 금액을 직접 고쳐 두었다면 <a href="#" id="shReset">표대로 다시 계산</a>.</p>';
+    html += '<div class="shBtns"><button class="go" data-sheet-close>명세표로 돌아가기</button></div>';
+    openSheet('rows', '산모별 근무 내역', html);
+    paintSheetRows();
+  }
+
+  function paintSheetRows() {
+    var box = $('shRows');
+    if (!box) return;
+    if (!S.rows.length) {
+      box.innerHTML = '<div class="empty" style="padding:14px 0">아직 산모가 없습니다. [+ 산모 추가]로 적어 주세요.</div>';
+    } else {
+      box.innerHTML = S.rows.map(function (r, i) {
+        return '<div class="shRow" data-i="' + i + '">' +
+          '<input class="m-mother" list="motherList" value="' + esc(r.mother) + '" placeholder="산모 이름" autocomplete="off">' +
+          '<input class="m-days num" inputmode="numeric" value="' + (Number(r.days) || '') + '" placeholder="일수" aria-label="일수">' +
+          '<input class="m-rate num" inputmode="numeric" value="' + inMoney(r.rate) + '" placeholder="차비" aria-label="차비단가">' +
+          '<button class="del" data-del="' + i + '" aria-label="줄 지우기">✕</button></div>';
+      }).join('');
+    }
+    paintSheetSum();
+  }
+
+  function paintSheetSum() {
+    var el = $('shSum');
+    if (!el) return;
+    var days = rowDays(), tr = rowTrans();
+    var bits = ['<b>' + days + '일</b>'];
+    if (S.rows.length) bits.push('산모 <b>' + S.rows.length + '명</b>');
+    bits.push('기본급 <b>' + won(S.base) + '</b>');
+    bits.push('차비 <b>' + won(tr) + '</b>');
+    if (S.full) bits.push('만근 <b>' + won(S.full) + '</b>');
+    bits.push('실수령 <b>' + won(totals().net) + '</b>');
+    el.innerHTML = bits.join(' · ');
+  }
+
+  function addRow(mother, days, rate, cls, region, start, end) {
+    var nm = String(mother || '').trim();
+    /* 같은 산모가 이미 있으면 줄을 더 만들지 않고 일수만 맞춥니다
+       (오늘앱은 초안과 링크를 함께 넘기므로 두 번 들어올 수 있습니다). */
+    if (nm) {
+      for (var i = 0; i < S.rows.length; i++) {
+        if (String(S.rows[i].mother || '').trim() === nm) {
+          var d = Number(days) || 0;
+          if (d > (Number(S.rows[i].days) || 0)) S.rows[i].days = d;
+          if (rate !== undefined && rate !== null && rate !== '') S.rows[i].rate = Number(rate);
+          return S.rows[i];
+        }
+      }
+    }
+    var row = {
+      mother: mother || '', days: Number(days) || 0,
+      rate: (rate === undefined || rate === null || rate === '') ? (RULES.transDefault || 5000) : Number(rate),
+      cls: cls || '', region: region || '', start: start || '', end: end || ''
     };
-    Object.keys(map).forEach(function (k) { var el = $(k); if (el) el.textContent = map[k]; });
+    S.rows.push(row);
+    return row;
+  }
+
+  /* ---------- 소득세 시트 ---------- */
+  function openTax() {
+    if (editingCell) endEdit(true);
+    var opt = function (v, title, sub) {
+      return '<label class="' + (S.taxMode === v ? 'on' : '') + '"><input type="radio" name="taxmode" value="' + v + '"' +
+        (S.taxMode === v ? ' checked' : '') + '><span>' + title + '<small>' + sub + '</small></span></label>';
+    };
+    var html = '<div class="optList" id="taxOpts">' +
+      opt('total', '3.3% 자동', '지급합계 기준 (부가서비스 포함) — 보통 이 값입니다') +
+      opt('notextra', '3.3% 자동 · 부가서비스 제외', '부가서비스(지정비)를 뺀 금액의 3.3%') +
+      opt('manual', '직접 입력', '세금을 직접 적습니다') +
+      '</div>';
+    html += '<div class="shLine">소득세 <input id="shTax" class="num" inputmode="numeric" value="' + inMoney(S.tax) + '"' +
+      (S.taxMode === 'manual' ? '' : ' disabled') + '> 원</div>';
+    html += '<div class="shSum" id="shTaxSum"></div>';
+    html += '<div class="shBtns"><button class="go" data-sheet-close>확인</button></div>';
+    openSheet('tax', '소득세 계산 방식', html);
+    paintTaxSum();
+  }
+
+  function paintTaxSum() {
+    var el = $('shTaxSum');
+    if (!el) return;
+    var t = totals();
+    el.innerHTML = '지급합계 <b>' + won(t.pay) + '</b> · 공제합계 <b>' + won(t.ded) + '</b> · 실수령액 <b>' + won(t.net) + '</b>';
+  }
+
+  /* ---------- 근무기간·귀속월 시트 ---------- */
+  function openPeriod() {
+    if (editingCell) endEdit(true);
+    var html = '';
+    html += '<div class="shLine">시작 <input id="shFrom" type="date" value="' + (S.from || '') + '" aria-label="근무 시작"></div>';
+    html += '<div class="shLine">종료 <input id="shTo" type="date" value="' + (S.to || '') + '" aria-label="근무 종료"></div>';
+    html += '<p class="histReset">비워 두면 명세표에 기간이 표시되지 않습니다.</p>';
+    html += '<div class="shBtns"><button class="soft" data-sheet-close>취소</button><button class="go" id="shPeriodOk">확인</button></div>';
+    openSheet('period', '근무기간', html);
+  }
+
+  function openMonth() {
+    if (editingCell) endEdit(true);
+    var html = '';
+    html += '<div class="shLine">귀속월 <input id="shMonth" type="month" value="' + (S.month || thisMonth()) + '" aria-label="귀속월"></div>';
+    html += '<div class="shLine"><button class="mini" id="shMonthThis">이번 달</button><button class="mini" id="shMonthPrev">지난 달</button></div>';
+    html += '<div class="shBtns"><button class="soft" data-sheet-close>취소</button><button class="go" id="shMonthOk">확인</button></div>';
+    openSheet('month', '귀속월', html);
   }
 
   /* ---------- 근무표에서 불러오기 ---------- */
   var prefillBusy = false;
   function doPrefill(opts) {
     opts = opts || {};
-    var name = ($('f-name').value || '').trim();
+    var name = ($('f-name').value || S.name || '').trim();
     if (!name) { toast('관리사 성명을 먼저 적어 주세요.'); $('f-name').focus(); return Promise.resolve(false); }
     if (OFFLINE) { toast('서버에 연결되지 않아 근무표를 불러올 수 없습니다.'); return Promise.resolve(false); }
     if (prefillBusy) return Promise.resolve(false);
     prefillBusy = true;
     $('btnPrefill').disabled = true;
     $('loadState').textContent = '불러오는 중…';
-    var month = $('f-month').value || today().slice(0, 7);
+    var month = $('f-month').value || S.month || thisMonth();
     return api('prefill', { name: name, month: month }).then(function (r) {
       prefillBusy = false;
       $('btnPrefill').disabled = false;
       if (!r || !r.ok) {
         if (r && r.error === 'need_login') { toast('로그인이 풀렸습니다. 다시 열어 주세요.'); lock(); return false; }
-        var why = '';
+        var why;
         if (r && r.error === 'no_caregiver') why = '근무표(' + (r.sheet || (Number(month.slice(5, 7)) + '월근무표')) + ')에 그 이름이 없습니다. 표에 직접 적어 주세요.';
         else if (r && r.error === 'no_schedule_sheet') why = (r.sheet || '') + '가 아직 없습니다. 표에 직접 적어 주세요.';
         else why = '불러오지 못했습니다. (' + ((r && r.error) || '오류') + ')';
@@ -375,21 +554,18 @@
 
   function applyPrefill(r, opts) {
     opts = opts || {};
-    var rateArg = Number(String(opts.rate || '').replace(/[^0-9]/g, '')) || 0;
-    ST.daily = rateArg || Number(r.rules && r.rules.daily) || 110000;
-    ST.rules = {
-      daily: ST.daily,
-      fullDays: Number(r.rules.fullDays) || 20,
-      fullAmount: Number(r.rules.fullAmount) || 50000,
-      transDefault: Number(r.rules.transDefault) || 5000,
-      taxRate: Number(r.rules.taxRate) || 0.033
+    var rateArg = Number(digits(opts.rate)) || 0;
+    S.daily = rateArg || Number(r.rules && r.rules.daily) || 110000;
+    RULES = {
+      daily: S.daily,
+      fullDays: Number(r.rules && r.rules.fullDays) || 20,
+      fullAmount: Number(r.rules && r.rules.fullAmount) || 50000,
+      transDefault: Number(r.rules && r.rules.transDefault) || 5000,
+      taxRate: Number(r.rules && r.rules.taxRate) || 0.033
     };
-    ST.rules.daily = ST.daily;
-    $('h-base-rate').value = money(ST.daily);
-    $('h-trans-rate').value = money(ST.rules.transDefault);
-    $('f-annual').value = r.rules.annualPref ? money(r.rules.annualPref) : ($('f-annual').value || '');
+    if (r.rules && r.rules.annualPref) S.annual = Number(r.rules.annualPref) || 0;
 
-    ST.rows = (r.rows || []).map(function (x) {
+    S.rows = (r.rows || []).map(function (x) {
       return {
         mother: x.mother, days: Number(x.days) || 0, rate: Number(x.transRate) || 0,
         cls: [x.regionClass, x.careClass ? '관리사 ' + x.careClass : ''].filter(Boolean).join(' · '),
@@ -400,28 +576,28 @@
     /* 링크로 넘어온 산모·일수는 표에서 그 줄을 고칩니다. */
     if (opts.mother) {
       var hit = null;
-      for (var i = 0; i < ST.rows.length; i++) if (ST.rows[i].mother === opts.mother) { hit = ST.rows[i]; break; }
-      if (!hit) { addRow(opts.mother, opts.days || 1, null, opts.cls); }
-      else if (opts.days) { hit.days = Number(opts.days); }
+      for (var i = 0; i < S.rows.length; i++) if (S.rows[i].mother === opts.mother) { hit = S.rows[i]; break; }
+      if (!hit) addRow(opts.mother, opts.days || 1, null, opts.cls);
+      else if (opts.days) hit.days = Number(opts.days);
     }
 
-    if (r.month) $('f-month').value = r.month;
-    if (r.from) $('f-from').value = r.from;
-    if (r.to) $('f-to').value = r.to;
-    ST.loadedFrom = r.schedule && r.schedule.sheet ? r.schedule.sheet : '';
-    ST.noteTouched = false;
+    if (r.month) S.month = r.month;
+    if (r.from) S.from = r.from;
+    if (r.to) S.to = r.to;
+    S.manual = { base: false, full: false, trans: false };
+    S.noteTouched = false;
 
-    renderRows();
     recalc();
 
-    var days = rowSumDays();
-    var msg = ST.loadedFrom
-      ? ST.loadedFrom + '에서 ' + (r.name || '') + ' · ' + days + '일 · 산모 ' + ST.rows.length + '명'
+    var days = rowDays();
+    var msg = r.schedule && r.schedule.sheet
+      ? r.schedule.sheet + '에서 ' + (r.name || '') + ' · ' + days + '일 · 산모 ' + S.rows.length + '명'
       : '근무 기록이 없습니다. 표에 직접 적어 주세요.';
     if (r.unmatched && r.unmatched.length) msg += ' · 관리현황에 없는 산모: ' + r.unmatched.join(', ');
     if (r.careClass) msg += ' · 관리사 지역 ' + r.careClass;
     $('loadState').textContent = msg;
     toast(days ? '근무표에서 ' + days + '일을 채웠습니다.' : '근무 기록이 없습니다.');
+    if (sheetKind === 'rows') paintSheetRows();
   }
 
   /* ---------- 오늘앱에서 넘어오는 값 (링크 쿼리 · localStorage 초안) ----------
@@ -429,8 +605,6 @@
    *    payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11&days=2&rate=110000&mom=김자운&note=김자운산모님 2일근무 110000*2
    *    localStorage['gn_ps_draft'] = {name, dept, position, month, from, to, hours, base, full, trans,
    *      annual, extra, pension, health, care, employ, tax, taxAuto, taxBase, note, src:'today'}
-   *  - from: 출처 표시('today')와 근무시작 날짜를 겸합니다. 날짜 모양이면 근무시작으로 읽습니다.
-   *  - start·end: 근무 시작·종료 날짜, days: 근무일수, rate: 일당, mom: 산모 이름, note: 비고.
    */
   function urlParams() {
     var out = {};
@@ -445,25 +619,20 @@
     } catch (e) {}
     return out;
   }
-
   function isDate(v) { return /^\d{4}-\d{2}-\d{2}$/.test(String(v || '')); }
-
   function readTodayDraft() {
     try {
       var raw = localStorage.getItem(K_TODAY);
       if (!raw) return null;
       var d = JSON.parse(raw);
-      if (!d || typeof d !== 'object') return null;
-      return d;
+      return (d && typeof d === 'object') ? d : null;
     } catch (e) { return null; }
   }
-
   function takeTodayDraft() {   /* 한 번 쓰고 지웁니다 — 지난 값이 다음에 되살아나지 않게 */
     var d = readTodayDraft();
     if (d) { try { localStorage.removeItem(K_TODAY); } catch (e) {} }
     return d;
   }
-
   /* 비고에서 산모·일수를 되살립니다. 예) "김자운산모님 2일근무 110000*2" */
   function rowsFromNote(note) {
     var out = [];
@@ -475,9 +644,7 @@
     return out;
   }
 
-  var params = urlParams();
-  var pendingParams = null;
-
+  var params = urlParams(), pendingParams = null;
   function hasLinkParams(p) {
     return !!(p && (p.name || p.mom || p.month || p.days || p.rate || p.start || p.end || p.note));
   }
@@ -487,95 +654,98 @@
     var p = pendingParams;
     pendingParams = null;
 
-    if (p.name) $('f-name').value = p.name;
-    if (p.month) $('f-month').value = p.month;
-    if (p.position) $('f-position').value = p.position;
-    if (p.rate && Number(String(p.rate).replace(/[^0-9]/g, ''))) {
-      ST.daily = Number(String(p.rate).replace(/[^0-9]/g, ''));
-      $('h-base-rate').value = money(ST.daily);
-    }
-    if (p.start) $('f-from').value = p.start;
-    if (p.end) $('f-to').value = p.end;
-    if (!p.start && isDate(p.from)) $('f-from').value = p.from;
-    if (!p.end && isDate(p.to)) $('f-to').value = p.to;
-    if (p.note) { $('f-note').value = p.note; ST.noteTouched = true; }
+    if (p.name) S.name = p.name;
+    if (p.month) S.month = p.month;
+    if (p.position) S.position = p.position;
+    if (p.rate && Number(digits(p.rate))) S.daily = Number(digits(p.rate));
+    if (p.start) S.from = p.start;
+    if (p.end) S.to = p.end;
+    if (!p.start && isDate(p.from)) S.from = p.from;
+    if (!p.end && isDate(p.to)) S.to = p.to;
+    if (p.note) { S.note = p.note; S.noteTouched = true; }
 
     var mom = p.mom || p.mother || '';
     var days = p.days || '';
     /* 오늘앱(from=today)에서 온 값은 넘겨받은 그대로 먼저 채웁니다.
-       이 달 근무표 전체로 다시 채우려면 [↧ 불러오기]를 누르거나 auto=1 로 엽니다. */
+       이 달 근무표 전체로 다시 채우려면 [불러오기]를 누르거나 auto=1 로 엽니다. */
     var auto = (p.auto === '1') || (p.auto !== '0' && p.from !== 'today');
     if (!auto) {
-      if (mom || days) { addRow(mom, days); recalc(); }
-      if (p.note) { $('f-note').value = p.note; ST.noteTouched = true; }
-      $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [↧ 불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
-      calc();
+      if (mom || days) addRow(mom, days);
+      recalc();
+      $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
       return;
     }
     doPrefill({ mother: mom, days: days, rate: p.rate }).then(function (ok) {
-      if (!ok && (mom || days)) {
-        addRow(mom, days);
-        recalc();
-      }
-      if (p.note) { $('f-note').value = p.note; ST.noteTouched = true; calc(); }
+      if (!ok && (mom || days)) { addRow(mom, days); recalc(); }
+      if (p.note) { S.note = p.note; S.noteTouched = true; paint(); }
     });
   }
 
-  /* ---------- 저장 ---------- */
+  /* ---------- 저장·이력 ---------- */
   function collect() {
-    var mode = $('tax-mode').value;
     return {
-      name: ($('f-name').value || '').trim(),
-      dept: '가온누리',
-      position: ($('f-position').value || '산모신생아건강관리사').trim(),
-      month: $('f-month').value || '',
-      from: $('f-from').value || '',
-      to: $('f-to').value || '',
-      hours: ($('f-hours').value || '').trim(),
-      base: digits($('f-base')), full: digits($('f-full')), trans: digits($('f-trans')),
-      annual: digits($('f-annual')), extra: digits($('f-extra')),
-      pension: digits($('f-pension')), health: digits($('f-health')), care: digits($('f-care')),
-      employ: digits($('f-employ')), tax: digits($('f-tax')),
-      taxAuto: mode !== 'manual', taxBase: mode === 'notextra' ? 'notextra' : 'total',
-      note: ($('f-note').value || '').trim(),
-      daily: ST.daily, days: rowSumDays(),
-      rows: ST.rows.map(function (r) {
-        return { mother: r.mother, days: Number(r.days) || 0, transRate: Number(r.rate) || 0, trans: (Number(r.days) || 0) * (Number(r.rate) || 0), region: r.region || '', cls: r.cls || '' };
-      })
+      name: S.name, dept: S.dept, position: S.position, month: S.month,
+      from: S.from, to: S.to, hours: S.hours,
+      base: S.base, full: S.full, trans: S.trans, annual: S.annual, extra: S.extra,
+      pension: S.pension, health: S.health, care: S.care, employ: S.employ, tax: S.tax,
+      taxAuto: S.taxMode !== 'manual', taxBase: S.taxMode === 'notextra' ? 'notextra' : 'total',
+      note: S.note, daily: S.daily, days: rowDays(),
+      rows: S.rows.map(function (r) {
+        return {
+          mother: r.mother, days: Number(r.days) || 0, transRate: Number(r.rate) || 0,
+          trans: (Number(r.days) || 0) * (Number(r.rate) || 0), region: r.region || '', cls: r.cls || ''
+        };
+      }),
+      ui: 'v3', noteTouched: !!S.noteTouched, autoFull: !!S.autoFull
     };
   }
 
   function fill(d) {
-    blank();
-    $('f-name').value = d.name || '';
-    $('f-position').value = d.position || '산모신생아건강관리사';
-    $('f-month').value = d.month || today().slice(0, 7);
-    $('f-from').value = d.from || '';
-    $('f-to').value = d.to || '';
-    $('f-hours').value = d.hours || '';
+    blank(true);
+    S.name = d.name || '';
+    S.dept = d.dept || '가온누리';
+    S.position = d.position || '산모신생아건강관리사';
+    S.month = d.month || thisMonth();
+    S.from = d.from || '';
+    S.to = d.to || '';
+    S.hours = d.hours || '';
     ['base', 'full', 'trans', 'annual', 'extra', 'pension', 'health', 'care', 'employ', 'tax'].forEach(function (k) {
-      $('f-' + k).value = money(d[k]);
+      S[k] = Number(digits(d[k])) || 0;
     });
-    $('f-note').value = d.note || '';
-    $('tax-mode').value = d.taxAuto === false ? 'manual' : (d.taxBase === 'notextra' ? 'notextra' : 'total');
-    if (d.daily) ST.daily = Number(d.daily) || ST.daily;
+    S.note = d.note || '';
+    S.taxMode = d.taxAuto === false ? 'manual' : (d.taxBase === 'notextra' ? 'notextra' : 'total');
+    if (d.daily) S.daily = Number(d.daily) || S.daily;
     if (d.rows && d.rows.length) {
-      ST.rows = d.rows.map(function (x) {
-        return { mother: x.mother, days: Number(x.days) || 0, rate: Number(x.transRate) || 0, cls: x.cls || '', region: x.region || '' };
+      S.rows = d.rows.map(function (x) {
+        return {
+          mother: x.mother, days: Number(x.days) || 0, rate: Number(x.transRate) || 0,
+          cls: x.cls || '', region: x.region || ''
+        };
       });
-      renderRows();
     }
-    ST.noteTouched = true;
-    ST.manual = { base: true, full: true, trans: true, tax: d.taxAuto === false };
-    markAuto();
-    calc();
+    if (d.autoFull === false) S.autoFull = false;
+    S.noteTouched = !!(S.note && S.note !== buildNote());
+    syncManualFlags();
+    paint();
+  }
+
+  /* 저장된 금액이 표·규칙대로 계산한 값과 같으면 자동 상태로 둡니다(다시 계산해도 그대로). */
+  function syncManualFlags() {
+    var days = rowDays(), daily = Number(S.daily) || 110000;
+    var autoFull = (S.autoFull && days >= (RULES.fullDays || 20)) ? (RULES.fullAmount || 50000) : 0;
+    S.manual = {
+      base: Number(S.base) !== days * daily,
+      full: Number(S.full) !== autoFull,
+      trans: Number(S.trans) !== rowTrans()
+    };
+    if (S.manual.full) S.autoFull = false;
   }
 
   function save() {
-    var d = collect();
-    if (!d.name) { toast('성명을 먼저 적어 주세요.'); $('f-name').focus(); return; }
+    if (!S.name) { toast('성명을 먼저 적어 주세요.'); $('f-name').focus(); return; }
     if (OFFLINE) { toast('서버에 연결되지 않아 이력에 저장하지 못했습니다.'); return; }
     if (!SESS) { toast('다시 열어 주세요(로그인이 풀렸습니다).'); lock(); return; }
+    var d = collect();
     $('btnSave').disabled = true;
     $('saveState').textContent = '저장 중…';
     api('history.save', { id: CUR_ID || '', data: d }).then(function (r) {
@@ -587,7 +757,7 @@
         return;
       }
       CUR_ID = r.id;
-      $('saveState').textContent = r.id + ' · ' + (r.saved === 'updated' ? '수정 저장' : '새로 저장') + ' · 실수령액 ' + Number(r.totals.net).toLocaleString('ko-KR') + '원';
+      $('saveState').textContent = r.id + ' · ' + (r.saved === 'updated' ? '수정 저장' : '새로 저장') + ' · 실수령 ' + won(r.totals.net);
       toast(r.saved === 'updated' ? '수정해서 저장했습니다.' : '이력에 저장했습니다.');
       if (!$('history').classList.contains('hidden')) loadHistory();
     }).catch(function () {
@@ -597,7 +767,6 @@
     });
   }
 
-  /* ---------- 이력 ---------- */
   function loadHistory() {
     if (OFFLINE) { $('histList').innerHTML = '<div class="empty">서버에 연결되지 않아 이력을 볼 수 없습니다.</div>'; return; }
     var q = $('h-q').value.trim(), m = $('h-month').value || '';
@@ -605,16 +774,15 @@
     api('history.list', { q: q, month: m }).then(function (r) {
       if (!r || !r.ok) { $('histList').innerHTML = '<div class="empty">이력을 불러오지 못했습니다.</div>'; return; }
       if (!r.items.length) { $('histList').innerHTML = '<div class="empty">아직 저장한 명세서가 없습니다.</div>'; return; }
-      var html = r.items.map(function (it) {
+      $('histList').innerHTML = r.items.map(function (it) {
         var meta = (it.month || '') + (it.note ? ' · ' + it.note : '') + ' · ' + (it.created || '').slice(0, 10);
-        return '<div class="hrow" data-id="' + it.id + '">' +
+        return '<div class="hrow" data-id="' + esc(it.id) + '">' +
           '<div class="who">' + esc(it.name) + '</div>' +
           '<div class="meta">' + esc(meta) + '</div>' +
           '<div class="amt">' + Number(it.net).toLocaleString('ko-KR') + '원</div>' +
-          '<div class="ops"><button class="mini" data-load="' + it.id + '">불러오기</button>' +
-          '<button class="mini" data-del="' + it.id + '">삭제</button></div></div>';
-      }).join('');
-      $('histList').innerHTML = html + '<div class="empty" style="padding:10px 0 2px">' + r.total + '건</div>';
+          '<div class="ops"><button class="mini" data-load="' + esc(it.id) + '">불러오기</button>' +
+          '<button class="mini" data-del="' + esc(it.id) + '">삭제</button></div></div>';
+      }).join('') + '<div class="empty" style="padding:10px 0 2px">' + r.total + '건</div>';
     }).catch(function () {
       $('histList').innerHTML = '<div class="empty">이력을 불러오지 못했습니다.</div>';
     });
@@ -625,8 +793,9 @@
       if (!r || !r.ok) { toast('불러오지 못했습니다.'); return; }
       fill(r.item.data || r.item);
       CUR_ID = r.item.id;
-      $('saveState').textContent = r.item.id + ' · ' + (r.item.created || '') + ' 에 만든 명세서를 불러왔습니다.';
-      toast('불러왔습니다. 고쳐서 다시 저장할 수 있습니다.');
+      $('history').classList.add('hidden');
+      $('saveState').textContent = r.item.id + ' · ' + (r.item.created || '') + ' 에 만든 명세서';
+      toast('불러왔습니다. 눌러서 고치고 다시 저장할 수 있습니다.');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }).catch(function () { toast('불러오지 못했습니다.'); });
   }
@@ -643,24 +812,38 @@
 
   /* ---------- 이미지 ---------- */
   function snap() {
-    var src = $('slip');
-    var box = document.createElement('div');
-    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:18px;background:#fff;z-index:-1';
+    if (editingCell) commitEdit();
+    var src = slipEl();
     var clone = src.cloneNode(true);
-    clone.style.width = '720px';
-    clone.style.maxWidth = 'none';
+    clone.classList.remove('hidden');
+    clone.classList.add('capture');
+    /* 편집 힌트·작은 안내는 이미지에서 뺍니다 */
+    Array.prototype.forEach.call(clone.querySelectorAll('.hint, .sub'), function (n) { n.parentNode.removeChild(n); });
+    Array.prototype.forEach.call(clone.querySelectorAll('[data-empty]'), function (n) { n.removeAttribute('data-empty'); });
+    Array.prototype.forEach.call(clone.querySelectorAll('.editing'), function (n) { n.classList.remove('editing'); });
+    Array.prototype.forEach.call(clone.querySelectorAll('input'), function (n) { if (n.parentNode) n.parentNode.removeChild(n); });
+
+    var box = document.createElement('div');
+    box.style.cssText = 'position:fixed;left:-10000px;top:0;padding:18px;background:#ffffff;z-index:-1';
     box.appendChild(clone);
     document.body.appendChild(box);
-    var w = Math.ceil(box.getBoundingClientRect().width) || 756;
-    var h = Math.ceil(box.getBoundingClientRect().height) || 400;
-    return html2canvas(box, { scale: 2, width: w, height: h, windowWidth: w + 20, backgroundColor: '#ffffff', useCORS: true, logging: false })
-      .then(function (canvas) { document.body.removeChild(box); return canvas; })
-      .catch(function (e) { try { document.body.removeChild(box); } catch (x) {} throw e; });
+    var w = Math.ceil(box.getBoundingClientRect().width) || 758;
+    var h = Math.ceil(box.getBoundingClientRect().height) || 600;
+    return html2canvas(box, {
+      scale: 2, width: w, height: h, windowWidth: 820,
+      backgroundColor: '#ffffff', useCORS: true, logging: false
+    }).then(function (canvas) {
+      document.body.removeChild(box);
+      return canvas;
+    }).catch(function (e) {
+      try { document.body.removeChild(box); } catch (x) {}
+      throw e;
+    });
   }
 
   function fileName() {
-    var nm = ($('f-name').value || '명세서').trim();
-    var m = ($('f-month').value || today().slice(0, 7)).replace('-', '');
+    var nm = (S.name || '명세서').trim();
+    var m = (S.month || thisMonth()).replace('-', '');
     return '급여명세서_' + nm + '_' + m + '.png';
   }
 
@@ -684,7 +867,9 @@
   }
 
   function copyPng() {
-    if (!navigator.clipboard || !window.ClipboardItem) { toast('이 브라우저는 복사를 지원하지 않습니다. [이미지 저장]을 써 주세요.'); return; }
+    if (!navigator.clipboard || !window.ClipboardItem) {
+      toast('이 브라우저는 복사를 지원하지 않습니다. [PNG 저장]을 써 주세요.'); return;
+    }
     $('btnCopy').disabled = true;
     var p = snap().then(function (c) {
       return new Promise(function (res, rej) { c.toBlob(function (b) { b ? res(b) : rej(new Error('blob')); }, 'image/png'); });
@@ -695,7 +880,7 @@
       toast('복사했습니다. 카톡·슬랙에 붙여넣으세요.');
     }).catch(function () {
       $('btnCopy').disabled = false;
-      toast('복사가 막혔습니다. [이미지 저장]으로 받아 주세요.');
+      toast('복사가 막혔습니다. [PNG 저장]으로 받아 주세요.');
     });
   }
 
@@ -704,7 +889,7 @@
     api('admins').then(function (r) {
       if (!r || !r.ok) return;
       $('adminList').innerHTML = (r.admins || []).map(function (a) {
-        return '<option value="' + esc(a.n) + '">' + esc(a.n) + '</option>';
+        return '<option value="' + esc(a.n) + '">';
       }).join('');
     }).catch(function () {});
   }
@@ -712,14 +897,13 @@
   function loadMothers() {
     api('mothers').then(function (r) {
       if (!r || !r.ok) return;
-      ST.motherList = r.mothers || [];
       var dl = document.createElement('datalist');
       dl.id = 'motherList';
-      dl.innerHTML = ST.motherList.map(function (m) {
+      dl.innerHTML = (r.mothers || []).map(function (m) {
         return '<option value="' + esc(m.n) + '">' + esc(m.region || '') + '</option>';
       }).join('');
       var old = $('motherList');
-      if (old) old.parentNode.removeChild(old);
+      if (old && old.parentNode) old.parentNode.removeChild(old);
       document.body.appendChild(dl);
     }).catch(function () {});
   }
@@ -727,28 +911,27 @@
   function loadRules() {
     api('rules').then(function (r) {
       if (!r || !r.ok) return;
-      ST.rules = {
+      RULES = {
         daily: Number(r.rules.daily) || 110000,
         fullDays: Number(r.rules.fullDays) || 20,
         fullAmount: Number(r.rules.fullAmount) || 50000,
         transDefault: Number(r.rules.transDefault) || 5000,
         taxRate: Number(r.rules.taxRate) || 0.033
       };
-      ST.daily = ST.rules.daily;
-      $('h-base-rate').value = money(ST.rules.daily);
-      $('h-trans-rate').value = money(ST.rules.transDefault);
-      if (!ST.rows.length) calc();
+      if (!S.daily || S.daily === 110000) S.daily = RULES.daily;
+      recalc({ silent: true });
     }).catch(function () {});
   }
 
   /* ---------- 임시 저장 ---------- */
   var draftTimer = null;
-  function draft() {
+  function saveDraft() {
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
       try { localStorage.setItem(K_DRAFT, JSON.stringify(collect())); } catch (e) {}
-    }, 400);
+    }, 350);
   }
+
   function restoreDraft() {
     /* 1) 오늘앱이 써 둔 초안(src:'today') — 확인 없이 바로 반영하고 지웁니다 */
     var td = takeTodayDraft();
@@ -758,12 +941,11 @@
         var parsed = rowsFromNote(td.note);
         if (parsed.length) {
           parsed.forEach(function (r) { addRow(r.mother, r.days); });
+          S.note = td.note || '';
+          S.noteTouched = true;
           recalc();
-          $('f-note').value = td.note || '';
-          ST.noteTouched = true;
-          calc();
         }
-        $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [↧ 불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
+        $('loadState').textContent = '오늘앱에서 넘겨받은 기본사항으로 채웠습니다. [불러오기]를 누르면 이 달 근무표 전체로 다시 채웁니다.';
       }
       return true;
     }
@@ -779,106 +961,193 @@
     } catch (e) { return false; }
   }
 
-  /* ---------- 시작 ---------- */
+  /* ---------- 초기화 ---------- */
+  function blank(silent) {
+    S.dept = '가온누리';
+    S.position = '산모신생아건강관리사';
+    S.name = '';
+    S.month = thisMonth();
+    S.from = ''; S.to = ''; S.hours = '';
+    S.base = 0; S.full = 0; S.trans = 0; S.annual = 0; S.extra = 0;
+    S.pension = 0; S.health = 0; S.care = 0; S.employ = 0; S.tax = 0;
+    S.note = '';
+    S.rows = [];
+    S.daily = RULES.daily || 110000;
+    S.autoFull = true;
+    S.taxMode = 'total';
+    S.manual = { base: false, full: false, trans: false };
+    S.noteTouched = false;
+    CUR_ID = '';
+    if ($('saveState')) $('saveState').textContent = '';
+    if ($('loadState')) $('loadState').textContent = '';
+    if (!silent) paint();
+  }
+
   function boot() {
-    blank();
-    ['f-base', 'f-full', 'f-trans', 'f-annual', 'f-extra', 'f-pension', 'f-health', 'f-care', 'f-employ', 'f-tax',
-      'h-base-days', 'h-base-rate', 'h-trans-days', 'h-trans-rate'].forEach(bindMoney);
+    blank(true);
+    paint();
 
-    ['f-name', 'f-position', 'f-month', 'f-from', 'f-to', 'f-hours'].forEach(function (id) {
-      $(id).addEventListener('input', function () { calc(); });
-      $(id).addEventListener('change', function () { calc(); });
+    /* 상단 미니 바 */
+    $('f-name').addEventListener('input', function () {
+      S.name = $('f-name').value;
+      setVal('name', S.name);
+      saveDraft();
     });
-    $('f-note').addEventListener('input', function () { ST.noteTouched = true; calc(); });
-
-    $('tax-mode').addEventListener('change', function () { ST.manual.tax = $('tax-mode').value === 'manual'; markAuto(); calc(); });
-    $('btnTax').addEventListener('click', function () {
-      if ($('tax-mode').value === 'manual') { toast('직접 입력 상태입니다. 3.3% 자동을 고르면 다시 계산합니다.'); return; }
-      ST.manual.tax = false;
-      calc();
-      toast('3.3%로 다시 계산했습니다.');
+    $('f-name').addEventListener('change', function () {
+      S.name = $('f-name').value;
+      setVal('name', S.name);
     });
-
+    $('f-month').addEventListener('change', function () {
+      S.month = $('f-month').value || thisMonth();
+      setVal('month', S.month);
+      saveDraft();
+    });
     $('btnPrefill').addEventListener('click', function () { doPrefill(); });
-    $('btnRecalc').addEventListener('click', function () { recalc(); toast('표·규칙대로 다시 계산했습니다.'); });
-    $('btnNote').addEventListener('click', function () { ST.noteTouched = false; buildNote(); calc(); toast('비고 문구를 다시 만들었습니다.'); });
-    $('autoFull').addEventListener('change', function () { recalc(); });
-    $('btnAddRow').addEventListener('click', function () { addRow('', 0, ST.rules.transDefault); recalc(); renderRows(); });
 
-    /* 표 입력 */
-    $('rowList').addEventListener('input', function (e) {
-      var el = e.target, box = el.closest ? el.closest('.mrow') : null;
-      if (!box) return;
-      var i = Number(box.getAttribute('data-i'));
-      if (!ST.rows[i]) return;
-      if (el.classList.contains('m-days')) {
-        el.value = el.value.replace(/[^0-9]/g, '');
-        ST.rows[i].days = Number(el.value) || 0;
-        var amt = box.querySelector('.msum b');
-        if (amt) amt.textContent = money((ST.rows[i].days || 0) * (ST.rows[i].rate || 0));
-        var bamt = box.querySelector('.mbase');
-        if (bamt) bamt.textContent = (ST.daily && ST.rows[i].days) ? '기본 ' + money((ST.rows[i].days || 0) * (ST.daily || 0)) : '';
+    /* 명세표 — 값을 누르면 그 자리에서 고칩니다 */
+    slipEl().addEventListener('click', function (e) {
+      var opener = e.target.closest ? e.target.closest('[data-open]') : null;
+      if (opener) {
+        e.preventDefault(); e.stopPropagation();
+        if (opener.getAttribute('data-open') === 'rows') openRows(); else openTax();
+        return;
+      }
+      var td = e.target.closest ? e.target.closest('td.ed') : null;
+      if (!td) return;
+      if (td === editingCell) return;
+      beginEdit(td);
+    });
+
+    /* 바텀시트 */
+    document.addEventListener('click', function (e) {
+      var closer = e.target.closest ? e.target.closest('[data-sheet-close]') : null;
+      if (closer) { e.preventDefault(); closeSheet(); }
+    });
+    $('sheetBody').addEventListener('input', function (e) {
+      var t = e.target;
+      if (sheetKind === 'tax' && t.id === 'shTax') {
+        var tv = digits(t.value);
+        t.value = tv ? Number(tv).toLocaleString('ko-KR') : '';
+        S.tax = Number(tv) || 0;
+        S.taxMode = 'manual';
         recalc();
-      } else if (el.classList.contains('m-rate')) {
-        var d = el.value.replace(/[^0-9]/g, '');
-        el.value = d ? Number(d).toLocaleString('ko-KR') : '';
-        ST.rows[i].rate = Number(d) || 0;
-        var amt2 = box.querySelector('.msum b');
-        if (amt2) amt2.textContent = money((ST.rows[i].days || 0) * (ST.rows[i].rate || 0));
-        recalc();
-      } else if (el.classList.contains('m-mother')) {
-        ST.rows[i].mother = el.value;
-        if (!ST.noteTouched) buildNote();
-        calc();
+        paintTaxSum();
+        return;
+      }
+      if (sheetKind === 'rows') {
+        if (t.id === 'shDaily') {
+          var d = digits(t.value);
+          t.value = d ? Number(d).toLocaleString('ko-KR') : '';
+          S.daily = Number(d) || 0;
+          recalc();
+          return;
+        }
+        var row = t.closest ? t.closest('.shRow') : null;
+        if (row) {
+          var i = Number(row.getAttribute('data-i'));
+          if (!S.rows[i]) return;
+          if (t.classList.contains('m-mother')) { S.rows[i].mother = t.value; }
+          else if (t.classList.contains('m-days')) {
+            t.value = t.value.replace(/[^0-9]/g, '');
+            S.rows[i].days = Number(t.value) || 0;
+          } else if (t.classList.contains('m-rate')) {
+            var rd = digits(t.value);
+            t.value = rd ? Number(rd).toLocaleString('ko-KR') : '';
+            S.rows[i].rate = Number(rd) || 0;
+          }
+          recalc();
+        }
       }
     });
-    $('rowList').addEventListener('click', function (e) {
-      var del = e.target.getAttribute && e.target.getAttribute('data-del-row');
-      if (del === null || del === undefined) return;
-      ST.rows.splice(Number(del), 1);
-      renderRows();
-      recalc();
+    $('sheetBody').addEventListener('change', function (e) {
+      if (sheetKind === 'rows' && e.target.id === 'shAutoFull') {
+        S.autoFull = !!e.target.checked;
+        if (S.autoFull) S.manual.full = false;
+        recalc();
+        return;
+      }
+      if (sheetKind === 'tax' && e.target.name === 'taxmode') {
+        S.taxMode = e.target.value;
+        if (S.taxMode !== 'manual') S.tax = Math.round((S.taxMode === 'notextra' ? totals().pay - S.extra : totals().pay) * (RULES.taxRate || 0.033));
+        recalc();
+        openTax();   /* 선택 표시·직접입력 칸을 다시 그립니다 */
+        return;
+      }
+      if (sheetKind === 'month' && e.target.id === 'shMonth') {
+        S.month = e.target.value || S.month;
+        paint();
+        return;
+      }
+      if (sheetKind === 'tax' && e.target.id === 'shTax') {
+        S.tax = num(e.target.value);
+        S.taxMode = 'manual';
+        recalc();
+        paintTaxSum();
+      }
     });
-
-    document.querySelectorAll('[data-calc]').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var kind = b.getAttribute('data-calc');
-        if (kind === 'base') {
-          var d = Number(digits($('h-base-days'))), r = Number(digits($('h-base-rate')));
-          if (!d || !r) { toast('일수와 일당을 적어 주세요.'); return; }
-          $('f-base').value = money(d * r);
-          ST.manual.base = true;
-        } else {
-          var td = Number(digits($('h-trans-days'))) || Number(digits($('h-base-days')));
-          var tr = Number(digits($('h-trans-rate')));
-          if (!td || !tr) { toast('일수와 차비를 적어 주세요.'); return; }
-          $('f-trans').value = money(td * tr);
-          ST.manual.trans = true;
+    $('sheetBody').addEventListener('click', function (e) {
+      var t = e.target;
+      if (sheetKind === 'period' && t.id === 'shPeriodOk') {
+        var a = $('shFrom'), b = $('shTo');
+        S.from = (a && a.value) || '';
+        S.to = (b && b.value) || '';
+        closeSheet();
+        recalc();
+        toast(periodText() ? '근무기간을 ' + periodText() + '(으)로 적었습니다.' : '근무기간을 비웠습니다.');
+        return;
+      }
+      if (sheetKind === 'month') {
+        if (t.id === 'shMonthThis' || t.id === 'shMonthPrev') {
+          var d = new Date();
+          if (t.id === 'shMonthPrev') d.setMonth(d.getMonth() - 1);
+          var m = d.getFullYear() + '-' + pad2(d.getMonth() + 1);
+          var inp = $('shMonth'); if (inp) inp.value = m;
+          S.month = m;
+          paint();
+          return;
         }
-        markAuto();
-        calc();
-      });
+        if (t.id === 'shMonthOk') {
+          var mi = $('shMonth'); if (mi && mi.value) S.month = mi.value;
+          closeSheet();
+          paint();
+          saveDraft();
+          return;
+        }
+      }
+      if (sheetKind === 'rows') {
+        if (t.id === 'shAdd') {
+          S.rows.push({ mother: '', days: 0, rate: RULES.transDefault || 5000, cls: '', region: '' });
+          paintSheetRows();
+          var inputs = $('shRows').querySelectorAll('.shRow');
+          var last = inputs[inputs.length - 1];
+          if (last) { var mi = last.querySelector('.m-mother'); if (mi) mi.focus(); }
+          recalc();
+          return;
+        }
+        var del = t.getAttribute && t.getAttribute('data-del');
+        if (del !== null && del !== undefined) {
+          S.rows.splice(Number(del), 1);
+          paintSheetRows();
+          recalc();
+          return;
+        }
+        if (t.id === 'shReset') {
+          e.preventDefault();
+          S.manual = { base: false, full: false, trans: false };
+          S.autoFull = true;
+          recalc();
+          var chk = $('shAutoFull'); if (chk) chk.checked = true;
+          paintSheetRows();
+          toast('표·규칙대로 다시 계산했습니다.');
+          return;
+        }
+      }
     });
 
-    $('btnLogin').addEventListener('click', doLogin);
-    $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
-    $('btnLock').addEventListener('click', lock);
-    $('ver').textContent = VER;
-
-    $('btnPng').addEventListener('click', savePng);
-    $('btnCopy').addEventListener('click', copyPng);
-    $('btnSave').addEventListener('click', save);
-
-    $('btnNew').addEventListener('click', function () {
-      if (!confirm('새 명세서로 시작할까요?\n지금 화면의 내용은 지워집니다(이력에 저장한 것은 남습니다).')) return;
-      try { localStorage.removeItem(K_DRAFT); } catch (e) {}
-      blank(); calc();
-    });
-
+    /* 이력 */
     $('btnHistory').addEventListener('click', function () {
-      var h = $('history');
-      h.classList.toggle('hidden');
-      if (!h.classList.contains('hidden')) { loadHistory(); h.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+      $('history').classList.remove('hidden');
+      loadHistory();
     });
     $('btnHistClose').addEventListener('click', function () { $('history').classList.add('hidden'); });
     $('btnHistSearch').addEventListener('click', loadHistory);
@@ -890,14 +1159,29 @@
       if (t.getAttribute('data-del')) delOne(t.getAttribute('data-del'));
     });
 
+    /* 새로 작성·잠금·저장·이미지 */
+    $('btnNew').addEventListener('click', function () {
+      if (!confirm('새 명세서로 시작할까요?\n지금 화면의 내용은 지워집니다(이력에 저장한 것은 남습니다).')) return;
+      try { localStorage.removeItem(K_DRAFT); } catch (e) {}
+      blank(false);
+      recalc();
+      toast('새 명세서입니다. 관리사 성명을 적고 [불러오기]를 눌러 주세요.');
+    });
+    $('btnLock').addEventListener('click', lock);
+    $('btnPng').addEventListener('click', savePng);
+    $('btnCopy').addEventListener('click', copyPng);
+    $('btnSave').addEventListener('click', save);
+    $('btnLogin').addEventListener('click', doLogin);
+    $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
+
     /* 오늘앱에서 넘어온 링크 */
     if (hasLinkParams(params)) pendingParams = params;
 
     if (!restoreDraft()) {
-      if (pendingParams && pendingParams.name) $('f-name').value = pendingParams.name;
-      if (pendingParams && pendingParams.month) $('f-month').value = pendingParams.month;
+      if (pendingParams && pendingParams.name) S.name = pendingParams.name;
+      if (pendingParams && pendingParams.month) S.month = pendingParams.month;
     }
-    calc();
+    recalc({ silent: true });
 
     var tok = read(K_SESS), exp = Number(read(K_EXP) || 0);
     if (tok && exp > Date.now()) {
