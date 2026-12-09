@@ -239,6 +239,21 @@
   }
 
   function addRow(mother, days, rate, cls, region, start, end) {
+    var nm = String(mother || '').trim();
+    /* 같은 산모가 이미 표에 있으면 줄을 더 만들지 않고 일수만 맞춥니다
+       (오늘앱은 초안과 링크를 함께 넘기므로 두 번 들어올 수 있습니다). */
+    if (nm) {
+      for (var i = 0; i < ST.rows.length; i++) {
+        if (String(ST.rows[i].mother || '').trim() === nm) {
+          var d = Number(days) || 0;
+          if (d > (Number(ST.rows[i].days) || 0)) ST.rows[i].days = d;
+          if (rate !== undefined && rate !== null && rate !== '') ST.rows[i].rate = Number(rate);
+          renderRows();
+          recalc();
+          return;
+        }
+      }
+    }
     ST.rows.push({
       mother: mother || '', days: Number(days) || 0,
       rate: (rate === undefined || rate === null || rate === '') ? (ST.rules.transDefault || 5000) : Number(rate),
