@@ -5,6 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>가온누리 오늘 현황</title>
+  <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
     html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#f4f6f3;color:#202124;
@@ -1720,14 +1722,15 @@
           '<a class="btn primary" id="payOpen" href="' + esc(payHref_(p)) + '" target="_top">🧾 명세서 열기 (기본사항 채움)</a>' +
           '<div class="two">' +
             '<button class="btn" id="payCopy">📋 기본사항 복사</button>' +
-            '<button class="btn" id="closeModal">닫기</button>' +
+            '<button class="btn" id="payKakao">💬 카톡으로</button>' +
           '</div>' +
+          '<button class="btn" id="closeModal">닫기</button>' +
         '</div>';
       document.getElementById('modal').classList.add('open');
     }
-    function payCopy_() {
+    function payText_() {
       var p = PAY_LAST;
-      if (!p) return;
+      if (!p) return '';
       var lines = [];
       lines.push('관리사: ' + (p.name || ''));
       lines.push('산모: ' + (p.mother || ''));
@@ -1736,7 +1739,17 @@
       if (p.base) lines.push('기본급: ' + won_(p.base) + '원 (' + won_(PAY_RATE) + '×' + p.days + '일)');
       if (p.full) lines.push('만근수당: ' + won_(p.full) + '원');
       lines.push('비고: ' + (p.note || ''));
-      copyText(lines.join('\n'));
+      return lines.join('\n');
+    }
+    function payCopy_() {
+      if (!PAY_LAST) return;
+      copyText(payText_());
+    }
+    /* v64: 기본사항을 카톡으로 — 전자서명 앱과 같은 카카오 공유(안내문은 복사) */
+    function payKakao_() {
+      var p = PAY_LAST;
+      if (!p) return;
+      openKakaoSheet_((p.name || '관리사') + '님 급여명세서', payText_());
     }
 
     /* ══ v63 (2026-12-09 예찬님 슬랙 지시): [예정] 탭 = 관리사 매칭 ══════════════════
@@ -2426,10 +2439,13 @@
       var has = !!String(phone == null ? '' : phone).replace(/[^0-9+]/g, '');
       var off = has ? '' : ' off';
       var who = name ? (' — ' + name) : '';
-      var kakao = hasKakaoBridge_() ?
-        '<button type="button" class="qbtn kakao" data-q="kakao:' + kind + ':' + idx + '"' +
-          ' title="' + esc('카카오톡에서 ' + (name || '') + ' 채팅방 열기 — 안내 문구는 복사만 합니다') + '"' +
-          ' aria-label="' + esc((name || '') + ' 카카오톡 채팅방 열기') + '">💬</button>' : '';
+      /* v64: 💬 는 이제 **항상** 보입니다.
+         · 하이브리드 앱 = 카카오톡을 열어 그 이름 채팅방까지 (네이티브 다리)
+         · PC·모바일 웹 = 전자서명 앱과 같은 카카오 공유창(Kakao.Share) + 안내문 복사 */
+      var viaApp = hasKakaoBridge_();
+      var kakao = '<button type="button" class="qbtn kakao" data-q="kakao:' + kind + ':' + idx + '"' +
+          ' title="' + esc((viaApp ? '카카오톡에서 ' : '카카오톡으로 ') + (name || '') + ' 교육 안내 보내기') + '"' +
+          ' aria-label="' + esc((name || '') + ' 카카오톡으로 보내기') + '">💬</button>';
       return '<span class="qacts">' + kakao +
         '<button type="button" class="qbtn' + off + '" data-q="sms:' + kind + ':' + idx + '"' +
           ' title="' + esc('문자 앱에 교육 안내 문자를 채워 열기' + who + (has ? '' : ' (번호 없음)')) + '"' +
@@ -3075,6 +3091,84 @@
       toast(ok ? '문구가 복사되었어요' : '복사하지 못했어요');
     }
 
+    /* ── v64 (2026-12-10 예찬님 슬랙 지시): 카톡 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) ────
+       "전자서명앱과 같은 방법을 적용할 수는 없니?" → 전자서명 앱이 쓰는 Kakao.Share.sendDefault 를 그대로 씁니다.
+       · 안드로이드 하이브리드 앱: 지금처럼 네이티브 다리(GaonnuriNative.openKakaoChat)로 그 이름의 카톡방까지 들어갑니다.
+       · PC·모바일 웹: 그동안 💬 버튼 자체가 없었습니다. 이제 카카오 공유창(친구·채팅방 고르기)이 뜹니다.
+       · 카카오 글자 템플릿은 200자까지만 담깁니다. 긴 안내문은 전자서명 앱처럼 '누른 그 순간' 클립보드에 복사해 두고
+         카톡방 채팅창에 붙여넣어 보냅니다. */
+    var KAKAO_JS_KEY = 'd9c778f46f68a0f4e86b5b5e88b5a859';   // JavaScript 키(공개 키 — 등록한 도메인에서만 동작)
+    function kakaoReady_() {
+      try {
+        if (!window.Kakao || !Kakao.init) return false;
+        if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
+        return !!(Kakao.isInitialized() && Kakao.Share && Kakao.Share.sendDefault);
+      } catch (e) { return false; }
+    }
+    function copyNow_(text) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) { return false; }
+    }
+    function kakaoCardText_(text) {
+      var t = String(text == null ? '' : text).replace(/\n{3,}/g, '\n\n').trim();
+      if (t.length > 200) t = t.slice(0, 197).replace(/\s+$/, '') + '…';
+      return t;
+    }
+    function kakaoShareNow_(text) {
+      if (!kakaoReady_()) { toast('카카오 공유를 준비하지 못했어요. 새로고침 후 다시 눌러 주세요.'); return false; }
+      var link = location.origin + location.pathname;
+      try {
+        Kakao.Share.sendDefault({
+          objectType: 'text',
+          text: kakaoCardText_(text),
+          link: { mobileWebUrl: link, webUrl: link },
+          buttonTitle: '오늘현황 보기'
+        });
+        return true;
+      } catch (e) {
+        toast('카톡 공유를 열지 못했어요');
+        return false;
+      }
+    }
+    /* 💬 시트 — 안내문 전문 + [카톡 공유창 열기] + [안내문 다시 복사] */
+    function openKakaoSheet_(title, text) {
+      var copied = false;
+      try { copied = copyNow_(text); } catch (e) { copied = false; }
+      var txt = String(text == null ? '' : text);
+      document.getElementById('sheetbox').innerHTML =
+        '<h2>💬 ' + esc(title || '카톡으로 보내기') + '</h2>' +
+        '<div class="meta">' + (copied ? '안내문을 복사해 두었어요 · 카톡방 채팅창에 붙여넣어 보내세요'
+          : '아래 안내문을 길게 눌러 복사한 뒤 붙여넣어 보내세요') + '</div>' +
+        '<textarea id="kText" readonly style="width:100%;box-sizing:border-box;height:200px;margin-top:10px;' +
+          'font-size:12.5px;line-height:1.55;padding:10px;border:1px solid #dde1dc;border-radius:10px;background:#fafbfa;' +
+          '-webkit-user-select:text;user-select:text">' + esc(txt) + '</textarea>' +
+        '<p style="margin:10px 0 0;font-size:12px;color:#5f6368;line-height:1.5">카톡 카드에는 안내문 앞부분(200자)까지만 담깁니다. ' +
+          '받는 사람은 카톡방 목록에서 직접 고릅니다.</p>' +
+        '<div class="actions">' +
+          '<button class="btn primary" id="kSend">카톡 공유창 열기</button>' +
+          '<button class="btn" id="kCopy">안내문 다시 복사</button>' +
+          '<button class="btn" id="closeModal">닫기</button>' +
+        '</div>';
+      document.getElementById('modal').classList.add('open');
+      var send = document.getElementById('kSend'), cp = document.getElementById('kCopy');
+      if (send) send.addEventListener('click', function () { kakaoShareNow_(txt); });
+      if (cp) cp.addEventListener('click', function () {
+        if (copyNow_(txt)) { toast('안내문을 복사했어요 · 카톡방에 붙여넣어 주세요'); return; }
+        copyText(txt);
+      });
+    }
+
     function sendSms(idx) {
       var it = DATA.items[idx];
       if (!it) return;
@@ -3134,6 +3228,7 @@
         return;
       }
       if (ev.target.id === 'payCopy') { payCopy_(); return; }
+      if (ev.target.id === 'payKakao') { payKakao_(); return; }
       var popen = ev.target.closest ? ev.target.closest('#payOpen') : null;
       if (popen) {
         // 길을 열기 전에 payslip 이 복원할 초안을 넣어 둡니다. (넣지 못해도 링크는 그대로 열립니다)
@@ -3556,18 +3651,19 @@
       var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
       var tr = list[idx];
       if (!tr) { toast('대상자를 찾지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
-      // v52: 💬 — 하이브리드 앱에서만. 카카오톡을 열어 이름으로 채팅방까지 들어갑니다.
+      // v52: 💬 — 하이브리드 앱에서는 카카오톡에서 그 이름 채팅방까지, 웹에서는 카카오 공유창(v64)
       if (type === 'kakao') {
+        var nm = String(tr.name == null ? '' : tr.name).replace(/\s+/g, ' ').trim();
+        var kakaoBody = eduQuickBody_(tr);
         var K = null;
         try { K = window.GaonnuriNative; } catch (e) { K = null; }
-        if (!K || typeof K.openKakaoChat !== 'function') {
-          toast('카카오톡 채팅방 열기는 가온누리 앱에서만 됩니다.');
+        if (K && typeof K.openKakaoChat === 'function') {        // 하이브리드 앱: 이름으로 채팅방까지
+          if (!nm) { toast('이름이 없어 카카오톡 채팅방을 찾을 수 없어요.'); return; }
+          try { K.openKakaoChat(nm, kakaoBody); }
+          catch (e) { toast('카카오톡을 열지 못했어요.'); }
           return;
         }
-        var nm = String(tr.name == null ? '' : tr.name).replace(/\s+/g, ' ').trim();
-        if (!nm) { toast('이름이 없어 카카오톡 채팅방을 찾을 수 없어요.'); return; }
-        try { K.openKakaoChat(nm, eduQuickBody_(tr)); }
-        catch (e) { toast('카카오톡을 열지 못했어요.'); }
+        openKakaoSheet_(nm ? nm + '님 교육 안내' : '교육 안내', kakaoBody);   // 웹·PC: 전자서명 앱과 같은 카카오 공유
         return;
       }
       var num = String(tr.phone == null ? '' : tr.phone).replace(/[^0-9+]/g, '');
