@@ -1147,9 +1147,11 @@
       var file;
       try { file = new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() }); }
       catch (e) { rej(e); return; }
-      Kakao.Share.uploadImage({ file: file }).then(function (r) {
+      /* ⚠ 카카오 SDK의 uploadImage는 file을 **배열**로 받습니다({file:[file]}).
+         File 하나를 그대로 넣으면 FormData가 비어 'there is nothing to upload'(-2) 오류가 납니다. */
+      Kakao.Share.uploadImage({ file: [file] }).then(function (r) {
         var u = r && r.infos && r.infos.original && r.infos.original.url;
-        if (u) res(u); else rej(new Error('no_image_url'));
+        if (u) res(String(u).replace(/^http:\/\//i, 'https://')); else rej(new Error('no_image_url'));
       }).catch(rej);
     });
   }
