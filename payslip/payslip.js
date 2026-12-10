@@ -1215,7 +1215,9 @@
       else img.src = URL.createObjectURL(blob);
     }
     var mode = 'kakao';
-    function setState(kind, msg) { if (stEl) { stEl.style.cssText = STY[kind] || ''; stEl.innerHTML = msg; } }
+    /* 상태 줄은 배경·글자색만 바꿔야 합니다 — cssText를 통째로 갈아끼우면 안쪽 여백·줄간격이 사라져 글자가 겹칩니다. */
+    var BASE_STYLE = 'font-size:13px;line-height:1.55;padding:10px 12px;border-radius:10px;margin-bottom:10px;';
+    function setState(kind, msg) { if (stEl) { stEl.style.cssText = BASE_STYLE + (STY[kind] || ''); stEl.innerHTML = msg; } }
     function fallbackMode(failMsg) {
       mode = shareSupported() ? 'webshare' : 'image';
       if (sendEl) {
