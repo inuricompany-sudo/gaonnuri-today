@@ -275,7 +275,7 @@ var CREATE_REQ = {
     ['s_name', '이용자(산모) 성명'], ['s_birth', '생년월일'], ['s_phone', '연락처'], ['s_addr', '주소'],
     ['s_start', '계약기간 시작'], ['s_end', '계약기간 종료'], ['s_days', '일수(일간)'],
     ['s_total', '총 금액'], ['s_gov', '정부지원금'], ['s_self', '본인부담금'],
-    ['s_worker', '제공인력(관리사)'], ['s_workerPhone', '제공인력 연락처']
+    ['s_worker', '제공인력(1) 성명'], ['s_workerPhone', '제공인력(1) 연락처']
   ],
   custom: [
     ['q_name', '받는 분 성명'], ['q_phone', '연락처'], ['q_start', '시작일'], ['q_end', '종료일']
@@ -2291,8 +2291,11 @@ function renderCreate() {
       '<div class="g2"><div class="formrow"><label>추가(부가)서비스 금액 (선택)</label><input id="s_add" inputmode="numeric" autocomplete="off" placeholder="없으면 비움"></div>' +
       '<div class="formrow"><label>부가서비스 내용 (선택)</label><input id="s_addMemo" autocomplete="off" placeholder="예: 첫째 등하원 서비스"></div></div>' +
       '<div class="muted small" style="margin:-4px 0 10px 2px">6쪽 계약금액 산출내역은 위 금액으로 자동 계산됩니다 — 표준+부가·본인부담, 부가가 없으면 해당없음. 추가금은 본인부담으로 계산합니다.</div>' +
-      '<div class="g2"><div class="formrow"><label>제공인력(관리사)</label><input id="s_worker" placeholder="예: 김용미"></div>' +
-      '<div class="formrow"><label>제공인력 연락처</label><input id="s_workerPhone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
+      '<div class="g2"><div class="formrow"><label>제공인력(1) 성명</label><input id="s_worker" placeholder="예: 이소원"></div>' +
+      '<div class="formrow"><label>제공인력(1) 연락처</label><input id="s_workerPhone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
+      '<div class="g2"><div class="formrow"><label>제공인력(2) 성명 (선택)</label><input id="s_worker2" placeholder="쌍둥이(C형) 등 2인 배정 시"></div>' +
+      '<div class="formrow"><label>제공인력(2) 연락처 (선택)</label><input id="s_workerPhone2" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
+      '<div class="muted small" style="margin:-4px 0 10px 2px">두 분을 적으면 4쪽 계약서에 제공인력(1)·(2)로 나란히 찍힙니다. 한 분이면 (2)는 비워 두세요(인쇄란 그대로 빈칸).</div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
     '</div>' +
     '<div class="formrow" style="margin-top:14px"><label>회신받을 이메일 (선택)</label>' +
@@ -2323,7 +2326,7 @@ function renderCreate() {
   [['c_phone', fmtPhone], ['c_jumin', fmtJumin], ['c_start', fmtDate], ['c_end', fmtDate],
    ['x_phone', fmtPhone], ['x_start', fmtDate], ['x_end', fmtDate], ['x_apply', fmtDate],
    ['q_phone', fmtPhone], ['q_start', fmtDate], ['q_end', fmtDate],
-   ['s_phone', fmtPhone], ['s_birth', fmtDate], ['s_start', fmtDate], ['s_end', fmtDate], ['s_workerPhone', fmtPhone]
+   ['s_phone', fmtPhone], ['s_birth', fmtDate], ['s_start', fmtDate], ['s_end', fmtDate], ['s_workerPhone', fmtPhone], ['s_workerPhone2', fmtPhone]
   ].forEach(function (p) { attachAutoFormat(b.querySelector('#' + p[0]), p[1]); });
 
   /* 산모계약서: 시작·종료일을 넣으면 일수(일간)를 자동 계산 */
@@ -2487,7 +2490,8 @@ function renderCreate() {
           days: cv('s_days').replace(/[^0-9]/g, ''),
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
           add: cv('s_add'), addMemo: cv('s_addMemo'),
-          worker: cv('s_worker'), workerPhone: cv('s_workerPhone')
+          worker: cv('s_worker'), workerPhone: cv('s_workerPhone'),
+          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2')
         }
       };
       if (!p.name) { toast('이용자(산모) 성명을 입력해 주세요'); return; }
@@ -2672,7 +2676,10 @@ function openDetail(token, row) {
             '<div class="kv"><span class="k">주소</span><span class="v">' + esc(c.address || '-') + '</span></div>' +
             '<div class="kv"><span class="k">일수·금액</span><span class="v">' + esc((c.prefill || {}).days ? (c.prefill.days + '일') : '-') +
             ' · 총 ' + esc((c.prefill || {}).total || '-') + ' / 정부 ' + esc((c.prefill || {}).gov || '-') + ' / 본인 ' + esc((c.prefill || {}).self || '-') + '</span></div>' +
-            '<div class="kv"><span class="k">제공인력</span><span class="v">' + esc((c.prefill || {}).worker || '-') + ((c.prefill || {}).workerPhone ? ' · ' + esc(c.prefill.workerPhone) : '') + '</span></div>'
+            '<div class="kv"><span class="k">제공인력(1)</span><span class="v">' + esc((c.prefill || {}).worker || '-') + ((c.prefill || {}).workerPhone ? ' · ' + esc(c.prefill.workerPhone) : '') + '</span></div>' +
+            ((c.prefill || {}).worker2
+              ? '<div class="kv"><span class="k">제공인력(2)</span><span class="v">' + esc(c.prefill.worker2) + ((c.prefill || {}).workerPhone2 ? ' · ' + esc(c.prefill.workerPhone2) : '') + '</span></div>'
+              : '')
           : '<div class="kv"><span class="k">주민번호</span><span class="v">' + esc(c.jumin || '-') + '</span></div>' +
             '<div class="kv"><span class="k">주소</span><span class="v">' + esc(c.address || '-') + '</span></div>')) +
       '<div class="kv"><span class="k">연락처</span><span class="v">' + esc(c.phone || '-') + '</span></div>' +
