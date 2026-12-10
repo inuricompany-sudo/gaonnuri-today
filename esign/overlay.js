@@ -1438,7 +1438,7 @@ var OverlayDoc = (function () {
     if (!box) return;
     var wrapEl = (scope.querySelector && scope.querySelector('#docwrap')) || (scope === document ? document.getElementById('docwrap') : null);
     var avail = Math.min((wrapEl ? wrapEl.clientWidth : window.innerWidth) - 20, 794);
-    var zb = document.querySelector('.zoom button.on');
+    var zb = (root && root.querySelector ? root.querySelector('.zoom button.on') : null) || document.querySelector('.zoom button.on');
     var zoom = zb ? (parseFloat(zb.getAttribute('data-z')) || 1) : 1;
     var k = Math.max(0.26, Math.min(1, (avail / PAGE_PX) * zoom));
     box.querySelectorAll('.ov-frame').forEach(function (fr) {

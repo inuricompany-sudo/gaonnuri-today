@@ -225,7 +225,7 @@ var CustomDoc = (function () {
     var wrapEl = (scope.querySelector && scope.querySelector('#docwrap')) ||
       (scope === document ? document.getElementById('docwrap') : scope);
     var avail = Math.min((wrapEl ? wrapEl.clientWidth : window.innerWidth) - 20, 794);
-    var zb = document.querySelector('.zoom button.on');
+    var zb = (root && root.querySelector ? root.querySelector('.zoom button.on') : null) || document.querySelector('.zoom button.on');
     var zoom = zb ? (parseFloat(zb.getAttribute('data-z')) || 1) : 1;
     var k = Math.max(0.28, Math.min(1, (avail / A4W) * zoom));
     box.querySelectorAll('.cw-frame').forEach(function (fr) {
@@ -269,7 +269,7 @@ var CustomDoc = (function () {
     if (PREVIEW && window.REPLY_SIG_PAINT) {
       // 회신 확인: 저장된 서명/체크/글을 그대로 (renderInto 가 S 값을 이미 반영)
     }
-    setTimeout(layout, 60);
+    setTimeout(function () { layout(A); }, 60);   // v59: 지금 화면(미리보기·수신자) 안에서만 배율 계산
   }
 
   /* ── 완료 PDF: 화면 그대로 A4 1쪽 = 1페이지 ────────────── */

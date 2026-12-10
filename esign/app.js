@@ -50,6 +50,12 @@
           클립보드도 휴대폰에서 실제로 들어가게 고침 — iOS Safari가 readonly 칸의 select()를
           무시해 '복사됨'으로 거짓 성공하던 문제(선택이 잡혔는지 확인 + contentEditable/readOnly 해제),
           동기 복사가 막히면 비동기 클립보드로 한 번 더, 그래도 안 되면 안내문 창을 띄웁니다.
+   · v60(2026-12-10, 예찬님 지시): 계약서 미리보기가 뒤쪽으로 그려지던 버그 수정 —
+          [미리보기]를 두 번 누르면 시트가 두 겹으로 쌓이는데, 화면 코드가 같은 id
+          (#pages·#docwrap·#load)를 문서 전체에서 찾다 보니 내용이 먼저 열린(뒤쪽) 시트에 그려지고
+          맨 앞 시트는 비어 보였습니다. [닫기]도 첫 번째 시트를 지워 엉뚱한 시트가 남았습니다.
+          → 미리보기는 한 번에 하나만 열고(여는 중이거나 열려 있으면 두 번째 요청 무시),
+            그리는 화면 조회는 지금 컨테이너(#pvbody·#app) 안에서만, 닫을 때는 연 시트를 직접 지웁니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -863,7 +869,8 @@ function buildRecipientUi() {
   app.appendChild(el('<div class="loading" id="load"><div class="spin"></div><div>원본 계약서를 불러오는 중입니다…</div></div>'));
 
   Promise.all(PAGES.map(function (p) { return pageImage(p); })).then(function (imgs) {
-    var pv = $('#pages'); pv.innerHTML = '';
+    var pv = $('#pages', app); if (!pv) return;   // v60: 지금 화면(미리보기·수신자) 안의 #pages만
+    pv.innerHTML = '';
     var wrapEl = pv;
     PAGES.forEach(function (pno, i) {
       var page = el('<div class="page" data-p="' + pno + '"><img class="pgimg" alt="계약서 ' + (i + 1) + '쪽">' +
@@ -874,7 +881,7 @@ function buildRecipientUi() {
       var ovl = page.querySelector('.ovl');
       FIELDS.filter(function (f) { return f.p === pno; }).forEach(function (f) { ovl.appendChild(buildField(f)); });
     });
-    var l = $('#load'); if (l) l.remove();
+    var l = $('#load', app); if (l) l.remove();
     layoutDoc();
     updateBar();
     if (PREVIEW) {
@@ -893,7 +900,7 @@ function buildRecipientUi() {
     if (window.requestIdleCallback) requestIdleCallback(warm, { timeout: 2500 });
     else setTimeout(warm, 800);
   }).catch(function () {
-    var l = $('#load');
+    var l = $('#load', app);
     if (l) l.innerHTML = '<div class="notice err">원본 계약서를 불러오지 못했습니다. 새로고침해 주세요.</div>';
   });
 }
@@ -980,13 +987,13 @@ function paintArea(f) {
 
 function layoutDoc() {
   if (isCustom()) {                 // 워드형·서식형 양식은 페이지 축소 배율만 맞춥니다
-    if (window.OverlayDoc && CT && OverlayDoc.isOverlay(CT.template)) OverlayDoc.layout();
-    else CustomDoc.layout();
+    if (window.OverlayDoc && CT && OverlayDoc.isOverlay(CT.template)) OverlayDoc.layout(app);
+    else CustomDoc.layout(app);
     return;
   }
-  var wrap = $('#docwrap'); if (!wrap) return;
+  var wrap = $('#docwrap', app); if (!wrap) return;
   var avail = Math.min(wrap.clientWidth - 20, 660);
-  var zb = document.querySelector('.zoom button.on');
+  var zb = (app || document).querySelector('.zoom button.on');
   var zoom = zb ? (parseFloat(zb.getAttribute('data-z')) || 1) : 1;
   pageW = Math.max(240, Math.round(avail * zoom));
   var k = pageW / PW;
@@ -1038,7 +1045,7 @@ function layoutArea(f, n) {
 }
 
 function bindUi() {
-  var btn = $('#nextBtn');
+  var btn = $('#nextBtn', app); if (!btn) return;
   btn.addEventListener('click', function () {
     if (doneCount() === reqFields().length) {
       if (DUO && STEP === 1) { goStep2(); return; }
@@ -1051,9 +1058,9 @@ function bindUi() {
   window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(layoutDoc, 120); });
 }
 function bindZoom() {
-  document.querySelectorAll('.zoom button').forEach(function (b) {
+  (app || document).querySelectorAll('.zoom button').forEach(function (b) {
     b.addEventListener('click', function () {
-      document.querySelectorAll('.zoom button').forEach(function (x) { x.classList.remove('on'); });
+      (app || document).querySelectorAll('.zoom button').forEach(function (x) { x.classList.remove('on'); });
       b.classList.add('on');
       layoutDoc();
     });
@@ -1063,7 +1070,7 @@ function bindZoom() {
 function updateBar() {
   var req = reqFields(), done = 0;
   req.forEach(function (f) { if (isDone(f)) done++; });
-  var pl = $('#pl'), pips = $('#pips'), btn = $('#nextBtn');
+  var pl = $('#pl', app), pips = $('#pips', app), btn = $('#nextBtn', app);
   if (!pl) return;
   pl.innerHTML = '필수 입력 항목 <span>(' + done + '/' + req.length + ')</span>';
   var html = '';
@@ -2061,9 +2068,20 @@ function deleteContract(c, onDone) {
    — 수신자가 실제로 보게 될 문서 화면을 읽기 전용으로 그대로 보여 줍니다.
    · preview: 아직 서명 전 — 발송인이 미리 채운 값만 보입니다(미리보기·회신 미리보기만 가능한 권한도 사용 가능)
    · reply  : 완료된 문서 — 수신자가 체크·입력·서명한 내용이 그대로 보입니다 */
+/* v60: 미리보기는 한 번에 하나만 띄웁니다.
+   · [미리보기]를 두 번 누르면 시트가 두 겹으로 쌓이는데, 안쪽 화면이 같은 id(#pages·#docwrap·#load)를
+     여러 개 만들기 때문에 내용이 뒤(먼저 열린) 시트에 그려지고 맨 앞 시트는 비어 보였습니다.
+     [닫기]도 document.getElementById가 첫 번째 시트를 잡아 엉뚱한 쪽을 지웠습니다.
+   · 그래서 (1) 여는 중·열려 있으면 두 번째 요청을 무시하고, (2) 그리는 화면 조회는 현재 컨테이너
+     안에서만 하도록 바꿨습니다. */
+var _pvHost = null, _pvBusy = false;
 function openReadonly(token, mode) {
+  if (_pvHost && !_pvHost.parentNode) _pvHost = null;   // 이미 닫힌 시트가 남아 있으면 풀기
+  if (_pvBusy || _pvHost) return;          // 이미 미리보기를 여는 중이거나 열려 있음
+  _pvBusy = true;
   var reply = mode === 'reply';
   api({ action: 'detail', sid: SID, token: token }).then(function (r) {
+    _pvBusy = false;
     if (!r.ok) { toast('불러오지 못했습니다'); return; }
     var c = r.item;
     if (reply && stOf(c) !== '완료') { toast('아직 서명 완료되지 않은 문서입니다'); return; }
@@ -2075,6 +2093,7 @@ function openReadonly(token, mode) {
       '<button class="btn gray pvclose" id="pvclose">닫기</button></div>' +
       '<div class="pvbody" id="pvbody"></div></div></div>');
     document.body.appendChild(host);
+    _pvHost = host;
     host.querySelector('#pvclose').addEventListener('click', closePreview);
 
     _realApp = app;
@@ -2093,14 +2112,21 @@ function openReadonly(token, mode) {
       layoutDoc();
       var b = $('#pvbody .bottombar'); if (b) b.remove();
     }, 90);
-  }).catch(function () { toast('네트워크 오류'); });
+  }).catch(function () { _pvBusy = false; toast('네트워크 오류'); });
 }
 function closePreview() {
   PREVIEW = false;
   REPLY_SIG_PAINT = false;
-  var host = document.getElementById('pvsheet'); if (host) host.remove();
-  var back = _realApp || document.getElementById('app');
-  app = back;
+  _pvBusy = false;
+  var host = _pvHost; if (host && host.parentNode) host.remove();
+  _pvHost = null;
+  // 예전에 겹쳐 열린 껍데기가 남아 있으면 함께 정리합니다(계약서 미리보기 시트만).
+  document.querySelectorAll('.pvsheet').forEach(function (n) {
+    if (n.id === 'pvsheet' || n.querySelector('#pvbody')) n.remove();
+  });
+  var back = _realApp;
+  if (!back || !back.parentNode) back = document.getElementById('app');
+  app = back || document.getElementById('app');
   _realApp = null;
   CT = null; CO = null;
   renderDash(_lastList);
