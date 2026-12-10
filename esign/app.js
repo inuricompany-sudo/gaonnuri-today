@@ -56,6 +56,13 @@
           맨 앞 시트는 비어 보였습니다. [닫기]도 첫 번째 시트를 지워 엉뚱한 시트가 남았습니다.
           → 미리보기는 한 번에 하나만 열고(여는 중이거나 열려 있으면 두 번째 요청 무시),
             그리는 화면 조회는 지금 컨테이너(#pvbody·#app) 안에서만, 닫을 때는 연 시트를 직접 지웁니다.
+   · v61(2026-12-10, 예찬님 지시): [카톡]에서 안내문 복사가 안 되고 배너만 먼저 나가던 문제 —
+          **복사 직후 0.32초 뒤 자동으로 Kakao.Share.sendDefault를 부르던 코드를 완전히 없앴습니다.**
+          모바일·인앱 웹뷰에서는 그 사이 복사가 씹히거나 안내문을 붙여넣기 전에 배너만 먼저 전송됐습니다.
+          → ① [카톡] 클릭 안에서 안내문 동기 복사(막히면 비동기 클립보드)
+           ② 성공·실패와 관계없이 **항상** 안내문 확인 시트: 전문 표시(길게 눌러 복사 가능),
+              복사 성공/실패 안내, [안내문 다시 복사]와 [카톡 배너 보내기] 버튼 분리
+           ③ 배너는 사용자가 [카톡 배너 보내기]를 직접 눌렀을 때만 전송
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -1879,52 +1886,90 @@ function copyGuideNow(c) { return copyTextNow(guideTextFor(c)); }
      모바일에서 카카오 SDK가 카카오톡 앱(또는 팝업)을 열면 이 페이지의 포커스를 잃는데, 그 순간
      비동기 클립보드 쓰기는 취소되고 뒤이은 execCommand 폴백도 포커스가 없어 실패했습니다.
      (복사도 안 되고, 복사 성공 뒤에 하던 '발송' 표시도 안 됐습니다)
-     고침: ① 클릭 안에서 동기 execCommand('copy')로 먼저 복사 → ② 발송 표시(시트 반영) → ③ 0.3초 뒤 카톡 배너.
-           ①이 막힌 브라우저만 비동기 클립보드를 쓰고, 그것도 실패하면 안내문을 화면에 띄워
-           길게 눌러 복사하게 합니다(조용히 실패하지 않음). */
+     v56 고침: ① 클릭 안에서 동기 execCommand('copy')로 먼저 복사 → ② 발송 표시(시트 반영) → ③ 0.3초 뒤 카톡 배너.
+   ─ v61(2026-12-10, 예찬님 지시): 그래도 "복사가 안 되고 배너만 먼저 간다"는 말씀이 이어져 구조를 바꿉니다.
+     v60까지의 ③(0.32초 자동 Kakao.Share.sendDefault)을 **완전히 없앴습니다**. 모바일·인앱 웹뷰에서는
+     그 사이 복사가 씹히거나, 안내문을 붙여넣기 전에 배너만 먼저 전송되는 사고가 났기 때문입니다.
+     지금 순서:
+       ① [카톡] 클릭(사용자 탭 제스처) 안에서 안내문을 동기 복사 (execCommand, 막히면 비동기 클립보드)
+       ② 복사 성공·실패와 관계없이 **항상** 안내문 확인 시트를 띄웁니다(전문 표시·길게 눌러 복사 가능,
+          복사 성공/실패 안내, [안내문 다시 복사]·[카톡 배너 보내기] 분리)
+       ③ 배너는 사용자가 시트의 [카톡 배너 보내기]를 직접 눌렀을 때만 보냅니다. */
 function sendKakaoWithGuide(c, onDone) {
   if (!c || !c.token) { toast('보낼 문서를 찾지 못했습니다'); return false; }
   var text = guideTextFor(c);
-  function go() {
-    toast('안내문을 복사했습니다 · 카톡방에 붙여넣은 뒤 배너를 보내세요');
-    if (onDone) { try { onDone(); } catch (e) {} }        // 카톡으로 넘어가기 전에 발송 표시
-    setTimeout(function () { sendKakaoBanner(c); }, 320);  // 복사·발송 표시가 끝난 뒤 배너
+  var marked = false;
+  function markOnce() {                                    // 발송 표시는 한 번만
+    if (marked) return;
+    marked = true;
+    if (onDone) { try { onDone(); } catch (e) {} }         // 카톡으로 넘어가기 전에 발송 표시
   }
-  if (copyTextNow(text)) { go(); return true; }
-  copyText(text).then(function (ok) {
-    if (ok) { go(); return; }
-    toast('자동 복사가 막혔습니다 · 안내문을 띄웠으니 길게 눌러 복사해 주세요');
-    openGuideSheet(c, text, onDone);
-  });
-  return false;
+  var copied = false;
+  try { copied = copyTextNow(text); } catch (e) { copied = false; }
+  if (copied) markOnce();
+  var sheet = openGuideSheet(c, text, markOnce, copied);
+  if (!copied && sheet && sheet.setCopyState) {
+    // 동기 복사가 막힌 브라우저(iOS Safari·인앱 웹뷰)만 비동기 클립보드로 한 번 더 시도
+    copyText(text).then(function (ok) {
+      if (ok) markOnce();
+      if (sheet.setCopyState) sheet.setCopyState(!!ok);
+    }).catch(function () {});
+  }
+  return true;
 }
-/* 자동 복사가 막힌 브라우저용 — 안내문을 그대로 보여 주고(전체 선택) 다시 복사·카톡 배너 */
-function openGuideSheet(c, text, onDone) {
-  var sh = el('<div class="sheet"><div class="panel" style="max-height:92vh;overflow:auto">' +
-    '<h3>안내문 복사</h3>' +
-    '<div class="muted small" style="line-height:1.5;margin-bottom:8px">아래 문구를 길게 눌러 <b>복사</b>한 뒤 카톡방에 붙여넣어 주세요.</div>' +
+/* 안내문 확인 시트 — 복사 성공/실패 안내 + 안내문 전문 + [안내문 다시 복사] / [카톡 배너 보내기]
+   · 시트를 닫기 전에는 카톡 공유창이 열리지 않습니다(자동 호출 없음).
+   · 복사가 실패해도 여기서 안내문을 길게 눌러 직접 복사할 수 있습니다. */
+function openGuideSheet(c, text, onDone, copied) {
+  var OK_LINE = '안내문을 복사했어요. 카톡방에 먼저 붙여넣어 보내신 뒤, 아래 <b>[카톡 배너 보내기]</b>를 눌러 주세요.';
+  var FAIL_LINE = '자동 복사가 막혀 있어요. 아래 안내문을 길게 눌러 복사한 뒤 <b>[카톡 배너 보내기]</b>를 눌러 주세요.';
+  var sh = el('<div class="sheet" style="z-index:80"><div class="panel" style="max-height:92vh;overflow:auto">' +
+    '<h3>안내문 복사 · 카톡 배너</h3>' +
+    '<div class="muted small" style="line-height:1.5;margin-bottom:8px">카톡에는 <b>배너(카드)</b>만 가므로, 안내문을 먼저 붙여넣어 보낸 뒤 배너를 보내 주세요.</div>' +
+    '<div id="g_state" style="font-size:13px;line-height:1.55;padding:10px 12px;border-radius:10px;margin-bottom:10px"></div>' +
     '<textarea id="g_txt" readonly style="width:100%;box-sizing:border-box;height:190px;font-size:13px;line-height:1.5;padding:10px;' +
-    'border:1px solid var(--line);border-radius:10px;background:#fafbfc"></textarea>' +
+    'border:1px solid var(--line);border-radius:10px;background:#fafbfc;-webkit-user-select:text;user-select:text"></textarea>' +
     '<div class="copybtns wrapbtns" style="margin-top:10px">' +
-    '<button class="btn" id="g_copy">다시 복사</button>' +
+    '<button class="btn" id="g_copy">안내문 다시 복사</button>' +
     '<button class="btn kakao" id="g_kakao">카톡 배너 보내기</button>' +
     '<button class="btn gray" id="g_close">닫기</button></div>' +
     '</div></div>');
   document.body.appendChild(sh);
   var ta = sh.querySelector('#g_txt');
+  var stateEl = sh.querySelector('#g_state');
+  var copyOk = !!copied;
   ta.value = text;
-  setTimeout(function () { try { ta.focus(); ta.select(); } catch (e) {} }, 80);
+  function setCopyState(ok) {
+    copyOk = !!ok;
+    if (copyOk) {
+      stateEl.style.background = '#eefaf1'; stateEl.style.border = '1px solid #bfe8cb'; stateEl.style.color = '#12693a';
+      stateEl.innerHTML = '✓ ' + OK_LINE;
+    } else {
+      stateEl.style.background = '#fff7e6'; stateEl.style.border = '1px solid #f3ddae'; stateEl.style.color = '#7a5200';
+      stateEl.innerHTML = '! ' + FAIL_LINE;
+    }
+  }
+  setCopyState(copied);
+  setTimeout(function () { try { ta.focus({ preventScroll: true }); ta.select(); } catch (e) { try { ta.select(); } catch (e2) {} } }, 80);
   sh.querySelector('#g_copy').addEventListener('click', function () {
-    if (copyTextNow(text)) { toast('복사했습니다 · 카톡방에 붙여넣어 주세요'); return; }
+    if (copyTextNow(text)) { setCopyState(true); if (onDone) { try { onDone(); } catch (e) {} } toast('안내문을 복사했어요 · 카톡방에 붙여넣어 주세요'); return; }
+    copyText(text).then(function (ok) {
+      setCopyState(!!ok);
+      toast(ok ? '안내문을 복사했어요 · 카톡방에 붙여넣어 주세요' : '길게 눌러 [복사]를 눌러 주세요');
+    }).catch(function () {});
     try { ta.focus(); ta.select(); } catch (e) {}
-    toast('길게 눌러 [복사]를 눌러 주세요');
   });
   sh.querySelector('#g_kakao').addEventListener('click', function () {
-    copyTextNow(text);
+    if (!copyOk && copyTextNow(text)) setCopyState(true);     // 아직 복사 전이면 이 클릭 안에서 한 번 더 시도
     if (onDone) { try { onDone(); } catch (e) {} }
-    sendKakaoBanner(c);
+    if (sendKakaoBanner(c)) {
+      stateEl.style.background = '#eef3ff'; stateEl.style.border = '1px solid #c8d8fb'; stateEl.style.color = '#1c3f8f';
+      stateEl.innerHTML = '카톡 배너를 열었어요. 카톡방에서 안내문을 붙여넣은 뒤 배너를 보내 주세요.' +
+        (copyOk ? '' : ' 안내문이 복사되지 않았다면 <b>[안내문 다시 복사]</b>를 먼저 눌러 주세요.');
+    }
   });
   sh.querySelector('#g_close').addEventListener('click', function () { sh.remove(); });
+  return { root: sh, setCopyState: setCopyState };
 }
 function showAdmin() {
   kakaoInit();
@@ -2615,7 +2660,7 @@ function showCreated(it, warn) {
       '<button class="btn kakao" id="c_kakao">카톡 배너 보내기</button>' +
       '<a class="btn sms" id="c_sms" href="' + esc(smsHrefOf(it)) + '"' + smsAttrTitle(it) + '>문자로 보내기</a>' +
       '<button class="btn gray" id="c_copy">링크만 복사</button>' + '</div>' +
-    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>안내문이 함께 복사</b>되니, 카톡방에 먼저 붙여넣은 뒤 배너를 보내 주세요. 복사가 끝나면 <b>발송</b>으로 표시되고 시트에도 반영됩니다.</div>';
+    '<div class="muted small" style="margin-top:8px;line-height:1.5">카톡은 <b>배너(카드)</b>만 보내면 본문이 비어 보입니다. [카톡 배너 보내기]를 누르면 <b>안내문 복사 확인창</b>이 열립니다. 안내문을 카톡방에 먼저 붙여넣어 보내신 뒤, 확인창의 [카톡 배너 보내기]를 눌러 주세요. 복사가 끝나면 <b>발송</b>으로 표시되고 시트에도 반영됩니다.</div>';
   var smsEl = box.querySelector('#c_sms');
   if (smsEl) smsEl.addEventListener('click', function () {
     if (!smsNumber(it)) toast('연락처가 없습니다. 문자 앱에서 받는 사람을 골라 주세요.');
