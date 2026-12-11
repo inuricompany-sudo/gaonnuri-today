@@ -386,7 +386,12 @@
 
     renderDoc();
     renderWho();
-    if (!PPL) pplGet().then(function () { if (q('#cf_q')) renderStatus(); });
+    if (!PPL) pplGet().then(function () {
+      if (!q('#cf_q')) return;
+      renderStatus();
+      var cur = q('#cf_q');
+      if (cur && cur.value.trim()) showSug(cur.value);      /* 자료가 늦게 와도 지금 친 이름으로 다시 찾습니다 */
+    });
   }
 
   function renderStatus() {
@@ -466,6 +471,7 @@
     if (!box) return;
     var text = String(qtxt || '').trim();
     if (!text) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
+    if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; pplGet().then(function () { var b2 = q('#cf_q'); if (b2 && b2.value.trim()) showSug(b2.value); }); }
     var use = !!(CF && CF.type && CF.type.indexOf('관리사') >= 0);
     var list = allPeople().filter(function (p) {
       if (!p || !p.n) return false;
@@ -489,6 +495,11 @@
       return String(b.start || '').localeCompare(String(a.start || ''));
     });
     SUG = list.slice(0, 12);
+    if (!SUG.length && PPL_ST === 'load') {
+      box.style.display = 'block';
+      box.innerHTML = '<div class="none">이름 자료를 불러오는 중입니다…</div>';
+      return;
+    }
     if (!SUG.length) {
       box.style.display = 'block';
       box.innerHTML = '<div class="none">‘' + esc_(text) + '’ 로 찾은 사람이 없습니다.<br>이름이 맞는지 확인하거나, 그대로 두고 서류 위에서 직접 채울 수 있습니다.</div>';
