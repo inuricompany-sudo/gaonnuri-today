@@ -556,6 +556,15 @@
   }
 
   function fillPerson(p, rec) {
+    /* 관리현황(계약·바우처 기준)에 기간이 있으면 그 기간을 먼저 씁니다 — 금액·관리사와 같은 출처 */
+    if (!rec && p.periods && p.periods.length) {
+      var m0 = p.periods[0];
+      if (m0.start) p.start = m0.start;
+      if (m0.end) p.end = m0.end;
+      if (m0.days) p.days = String(m0.days).replace(/[^0-9]/g, '');
+      if (m0.voucher) p.voucher = m0.voucher;
+      if (m0.worker) { p.worker = m0.worker; p.w1 = String(m0.worker).split(',')[0].replace(/\([^)]*\)/g, '').trim(); }
+    }
     if (rec) {
       if (rec.start) p.start = rec.start;
       if (rec.end) p.end = rec.end;
