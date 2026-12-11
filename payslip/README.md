@@ -61,6 +61,11 @@
 - 지금은 `모두/모두 = 5,000원`(예전 관행: 차비 일일 5,000원) 한 줄만 들어 있습니다. **시/읍/면·거리별 정확한 금액을 받으면 이 탭에 줄만 더하면 됩니다(코드 수정 없음).**
 - 산모 지역은 `관리현황` D열, 관리사 지역은 `{M}월근무표` B열에서 읽습니다. 화면에는 `논산시내 · 논산 읍 · 논산 면 · 계룡시 · 대전 · 세종 · 부여군` 처럼 구분해 보여 줍니다.
 
+## API v2.2.1 (2026-12-11) — 전자계약 자동 자료연결 보조
+- `people` 응답에 `wn`(관리사목록과 대조해 정리한 제공인력 이름 배열)·`wp`(각 연락처)·`total`/`add`(급여및매출현황 총매출·산모추가부담금)·`holidays`(공휴일)를 더했습니다.
+- 산모정보 재등록 줄의 '동일'을 위 줄에서 이어받고, 주민번호 칸에 잘못 적힌 글자('일반연장' 등)는 주민번호로 쓰지 않습니다.
+- `esign`(전자서명 관리자 토큰)으로도 `people` 을 열 수 있게 했습니다. 다만 이 프로젝트의 UrlFetch 가 esign API 를 호출하지 못해 현재는 쓰지 않고, 전자서명 화면이 로그인 비밀번호로 자동 연결합니다.
+
 ## 시트 자동 작성 (v2·v3)
 
 1. 관리사 성명 + 귀속월을 넣고 **[불러오기]**
@@ -106,8 +111,9 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 | --- | --- |
 | 프로젝트 | `가온누리 급여명세서 API (v2)` — youjinyena2 소유 (스크립트 ID `10Osw4kYq8PD1z_iyB-tnvwl_wWG94bhWR6LWvKTY765kyD9gA1zeZlRT`) |
 | 배포(exec) | `https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec` |
-| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 2 (v2.1.0) |
+| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 11 (v2.2.3) |
 | 소스 | 이 폴더의 `Code.gs` (배포본과 같은 내용) |
+| 비밀값 | 코드에 두지 않고 **스크립트 속성**에 둡니다: `PS_SECRET`(세션 서명키·32바이트 랜덤), `PS_GENERAL_SHA`·`PS_ADMIN_SHA`(비밀번호 SHA-256). Project Settings → 스크립트 속성에서 관리합니다. |
 | 이전 v1 | 탄야깐의 `가온누리 급여명세서 API`(10cw9iQc…, inuricompany 소유)는 그대로 두었습니다. 화면은 v2 주소를 봅니다 |
 
 `action`: `login` · `meta` · `admins` · `rules` · `mothers` · `prefill` · `monthly` · `history.list` · `history.get` · `history.save` · `history.delete` · `setup`
@@ -117,6 +123,27 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `monthly {name, month}` → `{monthlyDays, byMother, fullDays, fullAmount, full}` — 오늘앱 단일 산모 진입에서 만근 판정용
 - `setup` 은 `설정`·`급여설정`·`교통비단가` 탭이 없을 때 기본값으로 만듭니다(여러 번 실행해도 안전).
 - 응답은 `CacheService` 로 10분 캐시해 시트 읽기를 줄입니다(구동 속도).
+
+
+## API v2.2.3 (2026-12-11) — 전자계약 자동 자료연결 복구
+- `esignRole_()`(전자서명 관리자 토큰 `esign` 으로 `people` 허용)이 **막혀 있던 원인**: 이 스크립트의 OAuth 권한에 `script.external_request` 가 없어 `UrlFetchApp` 호출이 예외로 떨어졌습니다.
+- 해결: `appsscript.json` 에 `oauthScopes`(Sheets + `script.external_request`)를 명시하고 소유자(youjinyena2) 재승인 후 재배포(버전 11, 배포 ID/exec 주소 그대로).
+- `esign` API(`/exec`)는 POST 에 302 로 답하므로 `followRedirects: true`(기본값)로 따라가 JSON 을 받습니다. 무효한 토큰은 `unauthorized` 로 거부됩니다.
+- 주의: 앞으로 새 Google API(예: DriveApp, GmailApp)를 쓰려면 `appsscript.json` 의 `oauthScopes` 에 해당 범위를 직접 추가해야 합니다.
+
+## API v2.2.2 (2026-12-11) — 보안: 비밀값 코드 밖으로
+- 세션 서명키(`SECRET`)와 비밀번호 SHA-256 해시를 `Code.gs` 에서 지우고 스크립트 속성(`PS_SECRET`·`PS_GENERAL_SHA`·`PS_ADMIN_SHA`)에서 읽습니다.
+- `SECRET` 은 새로 만든 32바이트 랜덤 값이라, 예전에 공개된 키로 위조한 `admin` 토큰은 이제 `need_login` 으로 거부됩니다. 비밀번호 자체는 그대로입니다(재로그인 1회만 필요).
+- 속성이 비어 있으면 `meta` 외 모든 요청을 `not_configured` 로 거부합니다.
+- 화면(`payslip.js` v3.5.4)에서도 비밀번호 해시를 없애고 확인은 서버에만 맡깁니다.
+
+## API v2.2.0 (2026-12-11) — 전자계약 작성 도우미 `people`
+
+전자서명 앱(`../esign/`)의 새 작성 화면이 이름 → 주민번호 선택 → 자동완성에 씁니다. 로그인(session)이 있어야 돌려줍니다(10분 캐시).
+
+- `people` → `{ mothers:[{n,j,b,ph,ad,rg,due,st,start,end,days,worker,w1,w2,voucher,periods[]}], workers:[{n,ph,j,ad}], types:[{code,days[],price[],gov[],self[]}] }`
+- 어디서 읽나: `산모정보`·`관리현황`·`2026바우처가격`(가온누리관리시트(메인)), `산모예약현황`(탄야깐 산모관리), `관리사목록`(탄야깐 협업 파일)
+- `2026바우처가격` 칸: A빈칸 / B태아유형 / C출산순위 / D소득구간 / **E소득유형** / F·G·H 단축·표준·연장 기간 / I·J·K 가격 / L·M 단축 정부·본인 / N·O 표준 / P·Q 연장
 
 ## 시트
 
