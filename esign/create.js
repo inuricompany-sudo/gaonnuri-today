@@ -550,13 +550,17 @@
     if (!box) return;
     var text = String(qtxt || '').trim();
     if (!text || CF.person) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
-    if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; }
-    if (!PPL) {
-      /* 자료가 늦게 와도 지금 친 이름으로 다시 찾습니다(첫 검색이 계약목록만 보이던 문제) */
+    if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') {
+      /* v64.8: 자료를 아직 못 받았으면 계약목록 몇 건만 먼저 보여 주지 않고 '불러오는 중'을 띄웁니다
+         (예전에는 이 순간에 계약목록의 두어 명만 보여 '김' 검색에 2명만 나왔습니다) */
+      PPL_ST = 'load';
+      box.style.display = 'block';
+      box.innerHTML = '<div class="none">이름 자료를 불러오는 중입니다…</div>';
       pplGet().then(function () {
         var b2 = q('#cf_q');
         if (b2 && b2.value.trim() && !CF.person) showSug(b2.value);
       });
+      return;
     }
     var use = !!(CF && CF.type && CF.type.indexOf('관리사') >= 0);
     var list;
