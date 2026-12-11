@@ -1022,7 +1022,9 @@
     if (form === 'custom') { if (window.toast) toast('내가 만든 양식은 링크를 만든 뒤 미리보기로 확인해 주세요'); return; }
     var box = document.createElement('div');
     box.className = 'cf-pv';
-    box.innerHTML = '<div class="bar"><span>' + esc_(CF.type) + ' 미리보기</span><button class="x">닫기</button></div><div class="body"></div>';
+    box.innerHTML = '<div class="bar"><span>' + esc_(CF.type) + ' 미리보기</span>' +
+      '<span style="font-size:12px;color:#6b7280;margin-left:8px">점선 = 서명·체크 자리</span>' +
+      '<button class="x">닫기</button></div><div class="body"></div>';
     document.body.appendChild(box);
     box.querySelector('.x').onclick = function () { box.remove(); };
     var wrap = document.createElement('div');
@@ -1047,11 +1049,20 @@
         wrap.appendChild(page);
         var ovl = page.querySelector('.ovl');
         fields.filter(function (f) { return f.p === pno; }).forEach(function (f) {
-          if (f.t !== 'text') return;
+          var pos = 'left:' + (f.x / 595 * 100).toFixed(4) + '%;top:' + (f.y / 841 * 100).toFixed(4) + '%;' +
+            'width:' + (f.w / 595 * 100).toFixed(4) + '%;height:' + (f.h / 841 * 100).toFixed(4) + '%;';
+          if (f.t !== 'text') {
+            /* v64.2: 미리보기에도 서명·체크 자리를 수신자 화면과 같은 점선 박스로 보여 줍니다 */
+            var nf = document.createElement('div');
+            nf.className = 'f ' + (f.t === 'sign' ? 'sign' : (f.t === 'radio' ? 'radio' : 'chk'));
+            nf.setAttribute('style', pos + 'pointer-events:none;');
+            nf.innerHTML = (f.t === 'sign') ? '<span class="box"></span><span class="lbl">서명</span>' : '<span class="box"></span>';
+            ovl.appendChild(nf);
+            return;
+          }
           var n = document.createElement('div');
           n.className = 'f txt' + (f.padr ? ' ta-r' : '') + (f.ctr ? ' ta-c' : '');
-          n.setAttribute('style', 'left:' + (f.x / 595 * 100).toFixed(4) + '%;top:' + (f.y / 841 * 100).toFixed(4) + '%;' +
-            'width:' + (f.w / 595 * 100).toFixed(4) + '%;height:' + (f.h / 841 * 100).toFixed(4) + '%;');
+          n.setAttribute('style', pos);
           var v = valOf(f);
           n.innerHTML = '<span class="val"></span>';
           n.querySelector('.val').textContent = v;
