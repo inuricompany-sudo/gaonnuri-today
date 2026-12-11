@@ -1,5 +1,12 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-11 v66 (예찬 님 슬랙 지시 4건 — 시트에 없는 신규 등록 편의 개선)
+   · ① 서명일(작성일)도 눌러서 고칩니다 — 고른 날짜는 prefill.wdate 로 문서에 그대로 갑니다.
+   · ② 성명·신청인·이용자명은 한 칸만 적어도 나머지가 함께 채워집니다(두 방향 연동).
+        그래도 특정 칸만 다르게 적어야 할 때는 [이 칸만 다르게 적기]로 그 칸만 따로 담습니다.
+   · ③ 날짜 칸을 누르면 달력(풀캘린더)이 아니라 큰 년·월·일 고르기 + 자주 쓰는 날짜 버튼이 뜹니다.
+   · ④ 금액·일수 칸을 누르면 바우처 유형(A-통합-➀형 등)과 기간을 고를 수 있고,
+        단가표(총액·정부지원·본인부담)로 나머지 금액이 채워지며, 직접 고치면 바로 다시 계산됩니다.
    2026-12-11 v65 (예찬 님 지시 — 이름 자료 로딩 속도: 탭 세션 5분 캐시로 즉시 열기)
    2026-12-11 v64 (이예찬 님 슬랙 지시 — 로그인만 하면 자료 자동 연결 · 시트 값 그대로)
    2026-12-11 v63 (이예찬 님 슬랙 지시)
@@ -372,6 +379,99 @@
 
   window.EsignPpl = { warm: pplWarm, login: pplLogin, data: function () { return PPL; }, state: function () { return PPL_ST; } };
 
+  /* ===================== v66: 날짜 칸 · 이름 연동 · 금액 유형 =====================
+     예찬 님 지시(2026-12-11) — 시트에 없는 신규 등록을 편하게
+     ① 날짜 칸: 풀캘린더 대신 큰 년·월·일 고르기 + 자주 쓰는 날짜 (서명일도 수정 가능)
+     ② 이름 칸: 성명·신청인·이용자명 중 하나만 적으면 나머지가 함께 채워짐
+     ③ 금액 칸: 바우처 유형·기간을 고르면 단가표로 총액·정부지원·본인부담·일수가 채워짐
+     ============================================================================ */
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  var PERIOD_LB = ['단축', '표준', '연장'];          // 단가표 days[0·1·2] = 단축·표준·연장
+
+  function ymdJoin(y, m, dd) {
+    var Y = digits(y), M = digits(m), D = digits(dd);
+    if (Y.length !== 4 || !M || !D) return '';
+    return Y + '-' + pad(Number(M)) + '-' + pad(Number(D));
+  }
+  function dateOk(s) { return /^\d{4}-\d{2}-\d{2}$/.test(String(s || '')); }
+  /* 이 칸이 어느 날짜를 고치는 칸인지 — 아니면 null */
+  function dateTargetOf(f) {
+    var s = String(f.src || '');
+    if (s === 'p:endY' || s === 'p:endM' || s === 'p:endD') return { k: 'p:end', label: '서비스 종료일' };
+    if (s === 'p:applyY' || s === 'p:applyM' || s === 'p:applyD') return { k: 'p:apply', label: '변경 적용일' };
+    if (/^start[YMD]$/.test(s)) return { k: 'start', label: '시작일' };
+    if (/^end[YMD]$/.test(s)) return { k: 'end', label: '종료일' };
+    if (s === 'yyyy' || s === 'yy' || s === 'mm' || s === 'dd') return { k: 'wdate', label: '작성일(서명일)' };
+    return null;
+  }
+  function dateValOf(k) {
+    var d = CF.data, pf = d.prefill || {};
+    if (k === 'start') return dateOk(d.start) ? d.start : '';
+    if (k === 'end') return dateOk(d.end) ? d.end : '';
+    if (k === 'wdate') return dateOk(d.wdate) ? d.wdate : todayStr();
+    if (k === 'p:end') return ymdJoin(pf.endY, pf.endM, pf.endD) || (dateOk(d.end) ? d.end : '');
+    if (k === 'p:apply') return ymdJoin(pf.applyY, pf.applyM, pf.applyD) || (dateOk(d.start) ? d.start : '');
+    return '';
+  }
+  function putDate(k, iso) {
+    var d = CF.data, pf = d.prefill || {}, p = ymdParts(iso);
+    if (!p.y || !p.m || !p.d) return;
+    if (k === 'start') {
+      d.start = iso;
+      /* 거래번호는 시작일로 만들어지므로, 손대지 않은 자동 거래번호는 시작일에 맞춰 다시 만듭니다 */
+      if (cfForm(CF.type) === 'sanmo' && pf.txn && window.txnAuto && !CF.txnManual) pf.txn = window.txnAuto(iso);
+    } else if (k === 'end') {
+      d.end = iso;
+    } else if (k === 'wdate') {
+      d.wdate = iso; pf.wdate = iso;
+    } else if (k === 'p:end') {
+      pf.endY = p.y; pf.endM = p.m; pf.endD = p.d; pf.endDate = iso;
+      if (cfForm(CF.type) === 'close') d.end = iso;
+      markFilled(['p:endY', 'p:endM', 'p:endD']);
+    } else if (k === 'p:apply') {
+      pf.applyY = p.y; pf.applyM = p.m; pf.applyD = p.d;
+      markFilled(['p:applyY', 'p:applyM', 'p:applyD']);
+    }
+    recalc();
+    refreshValues();
+  }
+
+  /* 이름이 같은 사람이 들어가는 칸 — 성명(name)과 이용자(산모)(p:user) */
+  function isNameSrc(f) { var s = String((f && f.src) || ''); return s === 'name' || s === 'p:user'; }
+  function nameFields() {
+    return (DOC.fields || []).filter(function (f) { return f.t === 'text' && isNameSrc(f); });
+  }
+
+  /* '➀' 같은 원문자와 숫자 1을 같은 것으로 봅니다 (시트 표기 A-통합-1형 ↔ 단가표 A-통합-➀형) */
+  function normCode(v) {
+    return String(v == null ? '' : v)
+      .replace(/[\u2460-\u2473]/g, function (c) { return String(c.charCodeAt(0) - 0x245F); })
+      .replace(/[\u3251-\u325F]/g, function (c) { return String(c.charCodeAt(0) - 0x3250); })
+      .replace(/\s+/g, '').toUpperCase();
+  }
+  function typeByCode(code) {
+    var ts = (PPL && PPL.types) || [], n = normCode(code);
+    if (!n) return null;
+    for (var i = 0; i < ts.length; i++) if (normCode(ts[i].code) === n) return ts[i];
+    for (var j = 0; j < ts.length; j++) { var cj = normCode(ts[j].code); if (cj && (cj.indexOf(n) === 0 || n.indexOf(cj) === 0)) return ts[j]; }
+    return null;
+  }
+  function typePeriodIdx(voucher) {
+    var v = String(voucher || '');
+    if (/단축/.test(v)) return 0;
+    if (/연장/.test(v)) return 2;
+    if (/표준/.test(v)) return 1;
+    return -1;
+  }
+  /* 금액·일수·유형 칸인지 */
+  function moneyTargetOf(f) {
+    var s = slotOf(f);
+    if (s.pf === 'voucher') return 'voucher';
+    if (/^(total|gov|self)$/.test(s.pf || '')) return 'amt';
+    if (s.pf === 'days') return 'days';
+    return '';
+  }
+
   /* ------------------------------ 화면 ------------------------------ */
   function newCF(type) {
     return {
@@ -382,6 +482,7 @@
       filled: [],                 // 자동으로 채운 src
       data: {
         name: '', birth: '', jumin: '', phone: '', address: '', start: '', end: '',
+        wdate: todayStr(),        // v66: 문서 작성일(서명일) — 눌러서 고치면 이것이 문서에 찍힙니다
         today: {}, prefill: {}
       }
     };
@@ -815,7 +916,7 @@
     var pages = pagesOf(form, branch);
     var fields = fieldsOf(form).filter(function (f) { return pages.indexOf(f.p) >= 0; });
     DOC = { pages: pages, fields: fields, form: form, els: {}, branch: branch };
-    box.innerHTML = '<div class="cf-hint" id="cf_hint">서류 위 값을 <b>누르면</b> 그 자리에서 고칩니다 · <span style="color:#1d6f5a">파란 점선</span> = 자동으로 채운 값</div>' +
+    box.innerHTML = '<div class="cf-hint" id="cf_hint">서류 위 값을 <b>누르면</b> 그 자리에서 고칩니다 · 날짜 칸은 년·월·일 고르기 · 금액 칸은 유형 고르기 · <span style="color:#1d6f5a">파란 점선</span> = 자동으로 채운 값</div>' +
       '<div class="docwrap" id="cf_pages" style="display:flex;flex-direction:column;align-items:center;gap:14px"></div>';
     var pv = q('#cf_pages');
     var head = '';
@@ -876,15 +977,20 @@
       'width:' + (f.w / 595 * 100).toFixed(4) + '%;height:' + (f.h / 841 * 100).toFixed(4) + '%;';
     var node;
     if (f.t === 'text') {
-      var calc = isCalc(f) || !!slotOf(f).today;
+      var calc = isCalc(f);
+      var dt = dateTargetOf(f);          /* v66: 날짜 칸 — 누르면 고르기 시트 */
+      var mt = dt ? '' : moneyTargetOf(f); /* v66: 금액·일수·유형 칸 — 누르면 유형 고르기 */
       var v = valOf(f);
       node = document.createElement('div');
-      node.className = 'f txt edf' + (f.padr ? ' ta-r' : '') + (f.ctr ? ' ta-c' : '') + (calc ? ' calc' : '') + (v ? '' : ' empty') + (calc || !isAuto(f) ? '' : ' auto');
+      node.className = 'f txt edf' + (f.padr ? ' ta-r' : '') + (f.ctr ? ' ta-c' : '') + (calc ? ' calc' : '') +
+        (dt ? ' date' : '') + (mt ? ' money' : '') + (v ? '' : ' empty') + (calc || !isAuto(f) ? '' : ' auto');
       node.setAttribute('style', st);
       node.innerHTML = '<span class="val"></span>';
       node.querySelector('.val').textContent = v;
       node.setAttribute('data-f', f.id);
-      if (!calc) node.onclick = function () { edit(f); };
+      if (dt) node.onclick = function () { openDateSheet(dt); };
+      else if (mt) node.onclick = function () { openMoneySheet(f, mt); };
+      else if (!calc) node.onclick = function () { edit(f); };
     } else if (f.t === 'sign') {
       /* v64.1: 서명 영역도 수신자 화면과 같은 점선 박스로 표시합니다(예전에는 빨간 '서명' 글자만 보였습니다) */
       node = document.createElement('div');
@@ -917,7 +1023,7 @@
       if (!n) return;
       var v = valOf(f);
       n.querySelector('.val').textContent = v;
-      n.classList.toggle('empty', !v && !isCalc(f) && !slotOf(f).today);
+      n.classList.toggle('empty', !v && !isCalc(f));
       n.classList.toggle('auto', !isCalc(f) && isAuto(f));
       fitField(f, n);
       n.classList.remove('once');
@@ -983,42 +1089,253 @@
     return s;
   }
 
+  /* ── v66 ③ 날짜 고르기 시트 ──
+     풀캘린더(작은 달력)를 쓰지 않고, 손가락으로 누르기 쉬운 큰 '년·월·일' 선택칸과
+     자주 쓰는 날짜 버튼(오늘·내일·1주 뒤…)으로 고릅니다. 서명일(작성일)도 이걸로 고칩니다. */
+  function openDateSheet(dt) {
+    var cur = dateValOf(dt.k);
+    if (!dateOk(cur)) cur = todayStr();
+    var y0 = +cur.slice(0, 4), m0 = +cur.slice(5, 7), d0 = +cur.slice(8, 10);
+    var nowY = new Date().getFullYear();
+    var from = Math.min(y0, nowY) - 2, to = Math.max(y0, nowY) + 6;
+    var yrs = '', mons = '';
+    for (var y = from; y <= to; y++) yrs += '<option value="' + y + '"' + (y === y0 ? ' selected' : '') + '>' + y + '년</option>';
+    for (var m = 1; m <= 12; m++) mons += '<option value="' + m + '"' + (m === m0 ? ' selected' : '') + '>' + m + '월</option>';
+    var sh = sheet('<h3>' + esc_(dt.label) + '</h3>' +
+      '<div class="sub">년·월·일을 눌러 고르면 서류 칸에 채워집니다. 아래 버튼으로 한 번에 고를 수도 있습니다.</div>' +
+      '<div class="cf-dbig" id="cf_dbig"></div>' +
+      '<div class="cf-drow">' +
+        '<select id="cf_dy" aria-label="년">' + yrs + '</select>' +
+        '<select id="cf_dm" aria-label="월">' + mons + '</select>' +
+        '<select id="cf_dd" aria-label="일"></select>' +
+      '</div>' +
+      '<div class="cf-pick cf-dquick">' +
+        '<button type="button" data-add="0">오늘</button>' +
+        '<button type="button" data-add="1">내일</button>' +
+        '<button type="button" data-add="-1">어제</button>' +
+        '<button type="button" data-add="7">1주 뒤</button>' +
+        '<button type="button" data-add="15">15일 뒤</button>' +
+        '<button type="button" data-add="365">1년 뒤</button>' +
+      '</div>' +
+      '<div class="row2"><button class="btn ghost" id="cf_dc">취소</button><button class="btn" id="cf_do">적용</button></div>');
+    var sy = sh.querySelector('#cf_dy'), sm = sh.querySelector('#cf_dm'), sd = sh.querySelector('#cf_dd'), big = sh.querySelector('#cf_dbig');
+    var sel = { d: d0 };
+    function lastDay(y, m) { return new Date(y, m, 0).getDate(); }
+    function paint() {
+      var yy = +sy.value, mm = +sm.value, maxd = lastDay(yy, mm);
+      if (sel.d > maxd) sel.d = maxd;
+      var opts = '';
+      for (var i = 1; i <= maxd; i++) opts += '<option value="' + i + '"' + (i === sel.d ? ' selected' : '') + '>' + i + '일</option>';
+      sd.innerHTML = opts;
+      var dv = new Date(yy, mm - 1, sel.d);
+      var n0 = new Date();
+      var diff = Math.round((dv - new Date(n0.getFullYear(), n0.getMonth(), n0.getDate())) / 86400000);
+      var tail = diff === 0 ? ' · 오늘' : (diff === 1 ? ' · 내일' : (diff === -1 ? ' · 어제' : ''));
+      big.innerHTML = '<b>' + yy + '년 ' + mm + '월 ' + sel.d + '일</b><span>(' + DOW[dv.getDay()] + ')' + tail + '</span>';
+    }
+    sy.onchange = paint;
+    sm.onchange = paint;
+    sd.onchange = function () { sel.d = +sd.value; paint(); };
+    Array.prototype.forEach.call(sh.querySelectorAll('.cf-dquick button'), function (b) {
+      b.onclick = function () {
+        var add = Number(b.getAttribute('data-add')) || 0;
+        var t = new Date();
+        t.setDate(t.getDate() + add);
+        sy.value = String(t.getFullYear());
+        sm.value = String(t.getMonth() + 1);
+        sel.d = t.getDate();
+        paint();
+      };
+    });
+    paint();
+    sh.querySelector('#cf_dc').onclick = function () { sh.remove(); };
+    sh.querySelector('#cf_do').onclick = function () {
+      var iso = ymdJoin(sy.value, sm.value, sd.value);
+      sh.remove();
+      if (!dateOk(iso)) return;
+      putDate(dt.k, iso);
+      if (window.toast) toast(dt.label + ': ' + iso + ' 로 채웠습니다');
+    };
+  }
+
+  /* ── v66 ④ 금액·유형 시트 ──
+     바우처 유형(A-통합-➀형 …)과 기간(단축·표준·연장)을 고르면 단가표의
+     총액·정부지원금·본인부담금·일수가 함께 채워집니다. 직접 적으면 바로 다시 계산됩니다. */
+  function openMoneySheet(f, kind) {
+    var d = CF && CF.data ? CF.data : { prefill: {} };
+    var pf = d.prefill = d.prefill || {};
+    var curV = String(pf.voucher || '');
+    var curT = typeByCode(curV);
+    var curIdx = typePeriodIdx(curV);
+    var ts = (PPL && PPL.types) || [];
+    var grid = '';
+    if (ts.length) {
+      var order = {}, letters = [];
+      ts.forEach(function (t) {
+        var L = String(t.code || '').charAt(0) || '·';
+        if (!order[L]) { order[L] = []; letters.push(L); }
+        order[L].push(t);
+      });
+      letters.forEach(function (L) {
+        grid += '<div class="cf-vrow"><span class="cf-vl">' + esc_(L) + '</span><div class="cf-vb">' +
+          order[L].map(function (t) {
+            var on = (curT && t.code === curT.code) ? ' on' : '';
+            var short = String(t.code || '').replace(/^[A-Za-z]-/, '');
+            return '<button type="button" class="cf-vt' + on + '" data-code="' + esc_(t.code) + '">' + esc_(short) + '</button>';
+          }).join('') + '</div></div>';
+      });
+    } else {
+      grid = '<div class="sub">유형·단가 자료를 불러오지 못했습니다. 아래 칸에 금액을 직접 적어 주세요.</div>';
+    }
+    var direct;
+    if (kind === 'voucher') {
+      direct = '<input id="cf_nv" value="' + esc_(curV) + '" placeholder="예) A-통합-➀형 연장" autocomplete="off">';
+    } else if (kind === 'days') {
+      direct = '<div class="cf-numrow">' +
+        '<label>서비스 일수<input id="cf_nd" inputmode="numeric" value="' + esc_(pf.days || '') + '" placeholder="15"></label>' +
+        '<label>총액<input id="cf_nt" inputmode="numeric" value="' + esc_(pf.total || '') + '" placeholder="0"></label></div>';
+    } else {
+      direct = '<div class="cf-numrow">' +
+        '<label>총액<input id="cf_nt" inputmode="numeric" value="' + esc_(pf.total || '') + '" placeholder="0"></label>' +
+        '<label>정부지원<input id="cf_ng" inputmode="numeric" value="' + esc_(pf.gov || '') + '" placeholder="0"></label>' +
+        '<label>본인부담<input id="cf_ns" inputmode="numeric" value="' + esc_(pf.self || '') + '" placeholder="0"></label></div>';
+    }
+    function periodsHtml(t) {
+      var ds = t.days || [], pr = t.price || [], sl = t.self || [];
+      var same = (typeByCode(pf.voucher) || {}).code === t.code;
+      var idx = same ? typePeriodIdx(pf.voucher) : -1;
+      return '<div class="cf-lbl">기간 <span>' + esc_(t.code) + '</span></div><div class="cf-vdays">' +
+        ds.map(function (dn, i) {
+          return '<button type="button" class="cf-vp' + (i === idx ? ' on' : '') + '" data-code="' + esc_(t.code) + '" data-idx="' + i + '">' +
+            '<b>' + PERIOD_LB[i] + ' ' + dn + '일</b>' +
+            '<span>총 ' + money(pr[i]) + '원</span>' +
+            '<span class="s">본인부담 ' + money(sl[i]) + '원</span></button>';
+        }).join('') + '</div>';
+    }
+    var sh = sheet('<h3>금액 · 유형 선택</h3>' +
+      '<div class="sub">바우처 유형과 기간을 고르면 총액·정부지원금·본인부담금·일수가 함께 채워집니다. 다르면 아래에서 직접 고칠 수 있습니다.</div>' +
+      (ts.length ? '<div class="cf-lbl">바우처 유형</div>' + grid : grid) +
+      '<div id="cf_vdays">' + (curT ? periodsHtml(curT) : '<div class="sub" style="margin-top:4px">유형을 고르면 기간과 금액이 나옵니다.</div>') + '</div>' +
+      '<div class="cf-lbl">직접 입력</div>' + direct +
+      '<div class="row2"><button class="btn ghost" id="cf_mc">취소</button><button class="btn" id="cf_mo">적용</button></div>');
+    function fillDoc() { recalc(); refreshValues(); }
+    function applyPeriod(code, i) {
+      var t = typeByCode(code);
+      if (!t) return;
+      var dn = Number((t.days || [])[i] || 0);
+      var tot = Number((t.price || [])[i] || 0), gov = Number((t.gov || [])[i] || 0);
+      var slf = (t.self || [])[i];
+      slf = (slf == null || slf === '') ? (tot - gov) : Number(slf);
+      pf.voucher = t.code + ' ' + PERIOD_LB[i];
+      if (kind !== 'voucher') {
+        if (dn) pf.days = String(dn);
+        pf.total = money(tot); pf.gov = money(gov); pf.self = money(slf);
+        CF.autoDays = false;
+      }
+      CF.lastMoney = '';
+      fillDoc();
+      sh.remove();
+      if (window.toast) {
+        toast(t.code + ' ' + PERIOD_LB[i] + ' 으로 채웠습니다' +
+          (kind !== 'voucher' ? ' · ' + (dn ? dn + '일 · ' : '') + '총 ' + money(tot) + '원' : ''));
+      }
+    }
+    function bindPeriods() {
+      Array.prototype.forEach.call(sh.querySelectorAll('.cf-vp'), function (b) {
+        b.onclick = function () { applyPeriod(b.getAttribute('data-code'), +b.getAttribute('data-idx')); };
+      });
+    }
+    Array.prototype.forEach.call(sh.querySelectorAll('.cf-vt'), function (b) {
+      b.onclick = function () {
+        var t = typeByCode(b.getAttribute('data-code'));
+        if (!t) return;
+        curT = t;
+        Array.prototype.forEach.call(sh.querySelectorAll('.cf-vt'), function (x) {
+          x.classList.toggle('on', x === b);
+        });
+        sh.querySelector('#cf_vdays').innerHTML = periodsHtml(t);
+        bindPeriods();
+      };
+    });
+    bindPeriods();
+    sh.querySelector('#cf_mc').onclick = function () { sh.remove(); };
+    sh.querySelector('#cf_mo').onclick = function () {
+      if (kind === 'voucher') {
+        pf.voucher = String((sh.querySelector('#cf_nv') || {}).value || '').trim();
+      } else if (kind === 'days') {
+        var nd = sh.querySelector('#cf_nd'), nt2 = sh.querySelector('#cf_nt');
+        pf.days = digits(nd ? nd.value : '');
+        CF.autoDays = false;
+        if (nt2) pf.total = money(nt2.value);
+      } else {
+        var it = sh.querySelector('#cf_nt'), ig = sh.querySelector('#cf_ng'), isf = sh.querySelector('#cf_ns');
+        pf.total = money(it ? it.value : '');
+        pf.gov = money(ig ? ig.value : '');
+        pf.self = money(isf ? isf.value : '');
+      }
+      CF.lastMoney = '';
+      fillDoc();
+      sh.remove();
+    };
+  }
+
   function edit(f) {
     var label = labelOf(f);
     var v = valOf(f);
     var s = slotOf(f);
     var moneyField = /^(total|gov|self|add)$/.test(s.pf || '') || /금액|부담|지원/.test(label);
+    var nf = isNameSrc(f) ? nameFields().length : 0;     /* v66: 같은 이름이 들어가는 칸 수 */
     var sh = sheet(
       '<h3>' + esc_(label) + '</h3>' +
       '<div class="sub">' + (isCalc(f) ? '자동으로 계산되는 칸입니다.' : (isAuto(f) ? '자동으로 채운 값입니다. 그대로 두거나 고칠 수 있습니다.' : '서류에 인쇄될 값을 적어 주세요.')) + '</div>' +
+      (nf > 1 ? '<div class="cf-link">성명·신청인·이용자명처럼 같은 이름이 들어가는 칸 <b>' + nf + '곳</b>에 함께 채웁니다.</div>' : '') +
       '<input id="cf_v" value="' + esc_(v) + '" inputmode="' + (moneyField ? 'numeric' : 'text') + '" autocomplete="off">' +
+      (nf > 1 ? '<label class="cf-only"><input type="checkbox" id="cf_only"' + (String((CF.data.prefill || {})['of:' + f.id] || '') ? ' checked' : '') + '> 이 칸만 다르게 적기</label>' : '') +
       (moneyField ? '<div class="cf-pick"><button data-k="clear">지우기</button></div>' : '') +
       '<div class="row2"><button class="btn ghost" id="cf_c">취소</button><button class="btn" id="cf_o">적용</button></div>');
     var inp = sh.querySelector('#cf_v');
+    var chk = sh.querySelector('#cf_only');
     setTimeout(function () { try { inp.focus(); inp.select(); } catch (e) { } }, 80);
-    sh.querySelector('#cf_c').onclick = function () { sh.remove(); };
-    sh.querySelector('#cf_o').onclick = function () {
-      apply(f, inp.value);
+    function go() {
+      apply(f, inp.value, { only: !!(chk && chk.checked) });
       sh.remove();
-    };
-    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') { apply(f, inp.value); sh.remove(); } });
+    }
+    sh.querySelector('#cf_c').onclick = function () { sh.remove(); };
+    sh.querySelector('#cf_o').onclick = go;
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') go(); });
     Array.prototype.forEach.call(sh.querySelectorAll('.cf-pick button'), function (b) {
       b.onclick = function () { inp.value = ''; inp.focus(); };
     });
   }
 
-  function apply(f, raw) {
+  function apply(f, raw, opt) {
     var v = String(raw == null ? '' : raw).trim();
     var s = slotOf(f);
+    var isName = isNameSrc(f);
     if (s.pf && /^(total|gov|self|add)$/.test(s.pf)) v = money(v);
     CF.lastMoney = s.pf || '';
     if (s.pf === 'days') { v = String(digits(v)); CF.autoDays = false; }
+    if (s.pf === 'txn') CF.txnManual = true;          /* 거래번호를 직접 고쳤으면 시작일이 바뀌어도 그대로 둡니다 */
     if (s.pf === 'beforePeriod') CF.autoBefore = false;
     if (s.pf === 'afterPeriod') CF.autoAfter = false;
     if (s.pf && /^(end|apply)[YMD]$/.test(s.pf)) v = digits(v).slice(0, /Y$/.test(s.pf) ? 4 : 2);
+    if (!(CF.data.prefill)) CF.data.prefill = {};
     setSlot(f, v);
-    /* 사람 정보도 같이 고칩니다(이름·주소 등은 서류 여러 곳에 함께 나옴) */
-    if (s.k === 'name') { if (CF.person) CF.person.n = v; if (CF.data.prefill.user && cfForm(CF.type) === 'close') CF.data.prefill.user = v; }
+    /* v66: 성명·신청인·이용자명 — 한 칸만 적어도 같은 이름이 들어가는 칸이 함께 채워집니다.
+       [이 칸만 다르게 적기]를 고르면 그 칸 id 로만 저장해 다른 칸은 그대로 둡니다. */
+    if (isName) {
+      if (opt && opt.only) {
+        CF.data.prefill['of:' + f.id] = v;
+      } else {
+        CF.data.prefill['of:' + f.id] = '';
+        CF.data.name = v;
+        CF.data.prefill.user = v;
+        if (CF.person) CF.person.n = v;
+        var nf = nameFields();
+        nf.forEach(function (x) { if (x.id !== f.id) CF.data.prefill['of:' + x.id] = ''; });
+        if (nf.length > 1 && window.toast) toast('같은 이름이 들어가는 ' + nf.length + '곳에 함께 넣었습니다');
+      }
+    }
     recalc();
     refreshValues();
   }
@@ -1158,6 +1475,17 @@
     return p;
   }
 
+  /* v66: '이 칸만 다르게' 적은 값과 서명일(작성일)을 prefill 에 함께 실어 보냅니다.
+     서버는 이 값을 그대로 보관하고, 수신자 화면·완료 PDF 가 app.js valOf 로 읽어 찍습니다. */
+  function prefillOv(base) {
+    var out = base || {}, pf = CF.data.prefill || {};
+    Object.keys(pf).forEach(function (k) {
+      if (k.indexOf('of:') === 0 && String(pf[k] == null ? '' : pf[k]).trim()) out[k] = pf[k];
+    });
+    if (dateOk(CF.data.wdate) && cfForm(CF.type) !== 'close') out.wdate = CF.data.wdate;
+    return out;
+  }
+
   function payloadCore() {
     var d = CF.data, form = cfForm(CF.type), pf = d.prefill || {};
     var mail = (q('#cf_mail') && q('#cf_mail').value || '').trim();
@@ -1166,21 +1494,21 @@
         action: 'create', sid: window.SID, type: CF.type, branch: CF.branch === '세종' ? '세종' : '공통',
         mail: mail, name: d.name, birth: d.birth, phone: d.phone, address: d.address,
         start: d.start, end: d.end, memo: '',
-        prefill: {
+        prefill: prefillOv({
           jisa: CF.branch === '세종' ? '세종' : '', birth: d.birth,
           days: digits(pf.days), total: pf.total || '', gov: pf.gov || '', self: pf.self || '',
           add: pf.add || '', addMemo: pf.addMemo || '',
           worker: pf.worker || '', workerPhone: pf.workerPhone || '',
           worker2: pf.worker2 || '', workerPhone2: pf.workerPhone2 || '',
           txn: pf.txn || (window.txnAuto ? window.txnAuto(d.start) : '')
-        },
+        }),
       };
     }
     if (form === 'close') {
       return {
         action: 'create', sid: window.SID, type: CF.type, mail: mail,
         name: d.name, phone: d.phone, start: d.start, end: d.end, memo: '',
-        prefill: {
+        prefill: prefillOv({
           user: pf.user || d.name, phone: pf.phone || d.phone, worker: pf.worker || '',
           voucher: pf.voucher || '', term: pf.term || '',
           endY: pf.endY || '', endM: pf.endM || '', endD: pf.endD || '',
@@ -1188,7 +1516,7 @@
           startDate: d.start, endDate: d.end,
           beforePeriod: pf.beforePeriod || '', beforeWorker: pf.beforeWorker || '',
           afterPeriod: pf.afterPeriod || '', afterWorker: pf.afterWorker || ''
-        }
+        })
       };
     }
     if (form === 'custom' && CF.tplId) {
@@ -1198,14 +1526,14 @@
         if (v) pf2[inp.getAttribute('data-var')] = v;
       });
       return { action: 'create', sid: window.SID, templateId: CF.tplId, type: CF.type, branch: '공통', mail: mail,
-        name: d.name, phone: d.phone, start: d.start, end: d.end, prefill: pf2 };
+        name: d.name, phone: d.phone, start: d.start, end: d.end, prefill: prefillOv(pf2) };
     }
     return {
       action: 'create', sid: window.SID, type: CF.type, mail: mail,
       branch: form === 'sejong' ? '세종' : cfBranch(CF.type),
       name: d.name, jumin: d.jumin, phone: d.phone, address: d.address,
       start: d.start, end: d.end, memo: '',
-      prefill: form === 'sejong' ? { jisa: '세종' } : {}
+      prefill: prefillOv(form === 'sejong' ? { jisa: '세종' } : {})
     };
   }
 

@@ -80,6 +80,10 @@
    · v68(2026-12-11, 홍대리 지적): 이미 로그인된 세션(sessionStorage SID)으로 바로 목록에 들어올 때도
           작성 화면의 자료(people)를 미리 연결합니다(EsignPpl.warm). 새로고침·재입장에서
           '자료 연결이 필요합니다' 배너가 다시 뜨지 않습니다.
+   · v70(2026-12-11, 예찬님 슬랙 지시 4건): 작성 화면에서 고른 서명일(작성일)을 문서가 그대로 씁니다.
+          예전에는 날짜 칸이 늘 '오늘'로 고정이었습니다. 이제 작성 화면에서 날짜를 고르면
+          prefill.wdate 에 담겨 수신자 화면·완료 PDF 에도 그 날짜가 찍힙니다.
+          '이 칸만 다르게' 적은 이름은 prefill['of:필드id'] 로 담겨 그 칸에서만 다르게 보입니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -615,6 +619,11 @@ function txnAuto(start) {
 function valOf(f, c) {
   var t = todayParts();
   var pf = (c && c.prefill) || {};
+  /* v70(2026-12-11): 작성 화면에서 '이 칸만 다르게' 적은 값은 칸 id 로 저장해 그 칸에서만 씁니다 */
+  if (f && f.id && pf['of:' + f.id] != null && pf['of:' + f.id] !== '') return String(pf['of:' + f.id]);
+  /* v70: 서명일(작성일) — 작성 화면에서 고른 날짜가 있으면 오늘 대신 그 날짜를 씁니다 */
+  var wd = String(pf.wdate || (c && c.wdate) || '');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(wd)) wd = '';
   if (f.src && f.src.indexOf('p:') === 0) {
     var k0 = f.src.slice(2);
     return pf[k0] == null ? '' : String(pf[k0]);
@@ -626,10 +635,10 @@ function valOf(f, c) {
     case 'jumin': return c.jumin || '';
     case 'address': return c.address || '';
     case 'phone': return c.phone || '';
-    case 'yyyy': return String(t.y);
-    case 'yy': return String(t.y).slice(2);
-    case 'mm': return pad2(t.m);
-    case 'dd': return pad2(t.d);
+    case 'yyyy': return wd ? wd.slice(0, 4) : String(t.y);
+    case 'yy': return wd ? wd.slice(2, 4) : String(t.y).slice(2);
+    case 'mm': return wd ? wd.slice(5, 7) : pad2(t.m);
+    case 'dd': return wd ? wd.slice(8, 10) : pad2(t.d);
     case 'startY': return c.start ? c.start.slice(0, 4) : '';
     case 'startM': return c.start ? c.start.slice(5, 7) : '';
     case 'startD': return c.start ? c.start.slice(8, 10) : '';
