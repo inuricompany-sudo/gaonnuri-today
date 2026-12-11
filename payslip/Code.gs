@@ -1,5 +1,7 @@
 /**
- * 가온누리 급여명세서 API (v2.1.0 · 2026-12-09 · 최선임)
+ * 가온누리 급여명세서 API (v2.2.0 · 2026-12-11 · 최선임)
+ *  - v2.2.0: 전자계약(esign) 작성 화면이 쓰는 `people` — 이름으로 산모·관리사 인적사항과
+ *      바우처 가격(2026바우처가격)을 한 번에 받아 갑니다(로그인 필요, 10분 캐시).
  *  - v2.1.0 (예찬 님 지시 21:24): 만근수당은 **그 달 전체 근무일수 합**으로, 기본급·차비는 **산모 기준(이월 포함)** 으로 나눠 계산합니다.
  *      · `prefill` 이 산모별 `당월 일수 + 전월 일수`를 함께 돌려주고, `monthly` 가 그 달 총 근무일수를 알려 줍니다(오늘앱 단일 산모 진입용).
  *      · 이월은 직전 1~2개월 근무표에서 같은 산모의 근무일을 그 산모의 사례 기간(관리현황 시작~종료) 안에서만 더합니다.
@@ -14,8 +16,9 @@
 var SHEET_ID = '1KIsVvsgzZJjvQIdK_kzv8mP-Ll-6ijGI_e9m-vRYD5A';   // 가온누리 급여명세서
 var WORK_SS = '1b-sqwi56j6zYC_ACx94xZA0Qdh7W2T4vMoZKV1P8ZNg';   // 탄야깐 협업 파일 (근무표)
 var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리관리시트(메인) (관리현황)
+var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리 (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.1.0';
+var VER = '2.2.0';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -84,6 +87,7 @@ function route_(r) {
   if (a === 'admins') return { ok: true, admins: admins_(!!r.refresh) };
   if (a === 'rules') return { ok: true, rules: rules_() };
   if (a === 'mothers') return { ok: true, mothers: mothers_() };
+  if (a === 'people') return people_(!!r.refresh);
   if (a === 'prefill') return prefill_(r);
   if (a === 'monthly') return monthly_(r);
   if (a === 'history.list') return list_(r);
@@ -749,4 +753,192 @@ function remove_(id) {
     }
   }
   return { ok: false, error: 'not_found', id: id };
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   전자계약 작성 도우미 (v2.2.0) — 이름 → 주민번호 선택 → 자동완성
+   · 산모: 가온누리관리시트(메인) `산모정보`(이름·주민번호·연락처·지역·주소·진행여부)
+           + `관리현황`(기간·바우처유형·일수·관리사) + 탄야깐 산모관리 `산모예약현황`
+   · 관리사: 탄야깐 협업 파일 `관리사목록`(성명·전화번호·주민번호·주소)
+   · 금액: 가온누리관리시트(메인) `2026바우처가격`(유형별 단축/표준/연장 가격·정부지원·본인부담)
+   · 개인정보라 로그인(session) 없이는 돌려주지 않습니다.
+   ══════════════════════════════════════════════════════════════════ */
+var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
+function hd_(sh, r) {
+  var v = sh.getRange(r, 1, 1, Math.max(1, sh.getLastColumn())).getValues()[0], m = {};
+  for (var i = 0; i < v.length; i++) { var k = str_(v[i]).replace(/\s+/g, ''); if (k && m[k] == null) m[k] = i; }
+  return m;
+}
+function cl_(row, i) { return (i == null || i < 0) ? '' : row[i]; }
+function d10_(v) { var s = stamp_(v, 'yyyy-MM-dd'); return s ? s.slice(0, 10) : ''; }
+/* 주민번호 → 생년월일 (7번째 자리 3·4·7·8 = 2000년대) */
+function birthOf_(j) {
+  var d = String(j || '').replace(/[^0-9]/g, '');
+  if (d.length < 7) return '';
+  var g = Number(d.charAt(6)), y = ((g === 3 || g === 4 || g === 7 || g === 8) ? 2000 : 1900) + Number(d.slice(0, 2));
+  return y + '-' + d.slice(2, 4) + '-' + d.slice(4, 6);
+}
+function pMothers_(out) {
+  try {
+    var sh = SpreadsheetApp.openById(MGMT_SS).getSheetByName('산모정보');
+    if (!sh || sh.getLastRow() < 6) return;
+    var h = hd_(sh, 5), v = sh.getRange(6, 1, sh.getLastRow() - 5, Math.max(sh.getLastColumn(), 12)).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i], n = str_(cl_(r, h['이름']));
+      if (!n) continue;
+      out.push({ n: n, j: str_(cl_(r, h['주민번호'])), ph: str_(cl_(r, h['연락처'])),
+        rg: str_(cl_(r, h['지역'])), ad: str_(cl_(r, h['주소'])),
+        due: d10_(cl_(r, h['출산예정일'])), st: str_(cl_(r, h['진행여부'])) });
+    }
+  } catch (e) {}
+}
+function pMgmt_(by) {
+  try {
+    var sh = SpreadsheetApp.openById(MGMT_SS).getSheetByName('관리현황');
+    if (!sh || sh.getLastRow() < 6) return;
+    var v = sh.getRange(6, 2, sh.getLastRow() - 5, 17).getValues();    // B..R
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i], n = str_(r[1]);
+      if (!n) continue;
+      (by[n] = by[n] || []).push({ no: str_(r[0]), st: str_(r[3]), region: str_(r[2]),
+        start: d10_(r[4]), end: d10_(r[5]), voucher: str_(r[8]),
+        days: String(num_(r[9]) || ''), worker: str_(r[13]) });
+    }
+  } catch (e) {}
+}
+function pBook_(by) {
+  try {
+    var sh = SpreadsheetApp.openById(BOOK_SS).getSheetByName('산모예약현황');
+    if (!sh || sh.getLastRow() < 2) return;
+    var h = hd_(sh, 1), v = sh.getRange(2, 1, sh.getLastRow() - 1, Math.max(sh.getLastColumn(), 15)).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i], n = str_(cl_(r, h['산모명']));
+      if (!n) continue;
+      (by[n] = by[n] || []).push({ st: str_(cl_(r, h['상태'])), region: str_(cl_(r, h['지역'])),
+        start: d10_(cl_(r, h['시작일'])), end: d10_(cl_(r, h['종료예정'])),
+        days: String(num_(cl_(r, h['일수'])) || ''), worker: str_(cl_(r, h['매칭관리사'])),
+        phone: str_(cl_(r, h['연락처'])), jumin: str_(cl_(r, h['주민번호'])),
+        address: str_(cl_(r, h['주소'])) });
+    }
+  } catch (e) {}
+}
+/* 2026바우처가격: 유형(소득유형)별 [단축·표준·연장] 기간·가격·정부지원·본인부담 */
+function pTypes_() {
+  var out = [];
+  try {
+    var sh = SpreadsheetApp.openById(MGMT_SS).getSheetByName('2026바우처가격');
+    if (!sh || sh.getLastRow() < 6) return out;
+    var v = sh.getRange(6, 1, sh.getLastRow() - 5, 16).getValues();
+    var days = ['', '', ''];      // 기간은 묶음 첫 줄에만 적혀 있어 아래로 이어 줍니다
+    for (var i = 0; i < v.length; i++) {
+      var r = v[i];
+      if (num_(r[4])) days = [num_(r[4]), num_(r[5]), num_(r[6])];
+      var code = str_(r[3]);
+      if (!code || !/형$/.test(code)) continue;
+      var gp = [num_(r[10]), num_(r[12]), num_(r[14])];
+      var sp = [num_(r[11]), num_(r[13]), num_(r[15])];
+      var pp = [num_(r[7]), num_(r[8]), num_(r[9])];
+      var row = { code: code, days: days, price: [], gov: [], self: [] };
+      for (var k = 0; k < 3; k++) {
+        row.gov.push(gp[k] || 0);
+        row.self.push(sp[k] || 0);
+        row.price.push(pp[k] || (gp[k] + sp[k]));      // 서비스가격 = 정부지원 + 본인부담
+      }
+      out.push(row);
+    }
+  } catch (e) {}
+  return out;
+}
+function pWorkers_() {
+  var out = [], seen = {};
+  try {
+    var sh = SpreadsheetApp.openById(WORK_SS).getSheetByName('관리사목록');
+    if (!sh || sh.getLastRow() < 2) return out;
+    var v = sh.getRange(2, 1, sh.getLastRow() - 1, 12).getValues();
+    for (var i = 0; i < v.length; i++) {
+      var n = str_(v[i][0]);
+      if (!n || seen[n]) continue;
+      seen[n] = 1;
+      out.push({ n: n, ph: str_(v[i][8]), j: str_(v[i][9]), ad: str_(v[i][10]) });
+    }
+  } catch (e) {}
+  return out;
+}
+function people_(refresh) {
+  var c = CacheService.getScriptCache();
+  if (!refresh) {
+    var hit = c.get('ps_people');
+    if (hit) { try { return JSON.parse(hit); } catch (e) {} }
+  }
+  var mothers = [], mgmt = {}, book = {};
+  pMothers_(mothers); pMgmt_(mgmt); pBook_(book);
+
+  var by = {}, order = [];
+  function key(n, j) { return n + '|' + String(j || '').replace(/[^0-9]/g, ''); }
+  function seed(n, j) {
+    var k = key(n, j);
+    if (!by[k]) {
+      by[k] = { n: n, j: str_(j), ph: '', ad: '', rg: '', due: '', b: '', st: '',
+        start: '', end: '', days: '', worker: '', voucher: '', periods: [] };
+      order.push(k);
+    }
+    return by[k];
+  }
+  var i, k;
+  for (i = 0; i < mothers.length; i++) {
+    var m = mothers[i], r0 = seed(m.n, m.j);
+    if (!r0.ph && m.ph) r0.ph = m.ph;
+    if (!r0.ad && m.ad) r0.ad = m.ad;
+    if (!r0.rg && m.rg) r0.rg = m.rg;
+    if (!r0.due && m.due) r0.due = m.due;
+    if (!r0.st && m.st) r0.st = m.st;
+  }
+  /* 예약현황: 같은 이름·같은 주민번호 줄에 채우고, 없으면 새 줄 */
+  for (var nm in book) {
+    var list = book[nm].slice().sort(function (a, b) { return String(b.start || '').localeCompare(String(a.start || '')); });
+    var L = list[0], tgt = null;
+    for (k = 0; k < order.length; k++) {
+      var rr = by[order[k]];
+      if (rr.n !== nm) continue;
+      if (!tgt) tgt = rr;
+      if (L.jumin && rr.j.replace(/[^0-9]/g, '') === String(L.jumin).replace(/[^0-9]/g, '')) { tgt = rr; break; }
+    }
+    var r1 = tgt || seed(nm, L.jumin);
+    if (!r1.ph && L.phone) r1.ph = L.phone;
+    if (!r1.ad && L.address) r1.ad = L.address;
+    if (!r1.rg && L.region) r1.rg = L.region;
+    if (L.jumin && !r1.j.replace(/[^0-9]/g, '')) r1.j = L.jumin;
+    if (L.start) { r1.start = L.start; r1.end = L.end || ''; r1.days = L.days || ''; r1.worker = L.worker || ''; }
+    if (!r1.st && L.st) r1.st = L.st;
+  }
+  /* 관리현황: 진행중 우선·최근 시작일 순 */
+  for (k = 0; k < order.length; k++) {
+    var r2 = by[order[k]], rows = (mgmt[r2.n] || []).slice();
+    if (!rows.length) continue;
+    rows.sort(function (a, b) {
+      var sa = a.st === '진행중' ? 2 : (a.st === '대기' ? 1 : 0), sb = b.st === '진행중' ? 2 : (b.st === '대기' ? 1 : 0);
+      if (sa !== sb) return sb - sa;
+      return String(b.start || '').localeCompare(String(a.start || ''));
+    });
+    var best = rows[0];
+    r2.periods = rows.slice(0, 6);
+    if (!r2.start && best.start) { r2.start = best.start; r2.end = best.end || ''; }
+    if (!r2.worker && best.worker) r2.worker = best.worker;
+    if (!r2.voucher && best.voucher) r2.voucher = best.voucher;
+    if (!r2.days && best.days) r2.days = best.days;
+    if (!r2.rg && best.region) r2.rg = best.region;
+    if (!r2.st && best.st) r2.st = best.st;
+  }
+  var out = [];
+  for (k = 0; k < order.length; k++) {
+    var o = by[order[k]];
+    if (!o.n) continue;
+    if (!o.b) o.b = birthOf_(o.j);
+    o.j = str_(o.j); o.days = String(o.days || '').replace(/[^0-9]/g, '');
+    out.push(o);
+  }
+  out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
+  var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_() };
+  try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
+  return res;
 }
