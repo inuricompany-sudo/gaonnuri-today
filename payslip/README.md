@@ -111,7 +111,7 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 | --- | --- |
 | 프로젝트 | `가온누리 급여명세서 API (v2)` — youjinyena2 소유 (스크립트 ID `10Osw4kYq8PD1z_iyB-tnvwl_wWG94bhWR6LWvKTY765kyD9gA1zeZlRT`) |
 | 배포(exec) | `https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec` |
-| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 10 (v2.2.2) |
+| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 11 (v2.2.3) |
 | 소스 | 이 폴더의 `Code.gs` (배포본과 같은 내용) |
 | 비밀값 | 코드에 두지 않고 **스크립트 속성**에 둡니다: `PS_SECRET`(세션 서명키·32바이트 랜덤), `PS_GENERAL_SHA`·`PS_ADMIN_SHA`(비밀번호 SHA-256). Project Settings → 스크립트 속성에서 관리합니다. |
 | 이전 v1 | 탄야깐의 `가온누리 급여명세서 API`(10cw9iQc…, inuricompany 소유)는 그대로 두었습니다. 화면은 v2 주소를 봅니다 |
@@ -124,6 +124,12 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `setup` 은 `설정`·`급여설정`·`교통비단가` 탭이 없을 때 기본값으로 만듭니다(여러 번 실행해도 안전).
 - 응답은 `CacheService` 로 10분 캐시해 시트 읽기를 줄입니다(구동 속도).
 
+
+## API v2.2.3 (2026-12-11) — 전자계약 자동 자료연결 복구
+- `esignRole_()`(전자서명 관리자 토큰 `esign` 으로 `people` 허용)이 **막혀 있던 원인**: 이 스크립트의 OAuth 권한에 `script.external_request` 가 없어 `UrlFetchApp` 호출이 예외로 떨어졌습니다.
+- 해결: `appsscript.json` 에 `oauthScopes`(Sheets + `script.external_request`)를 명시하고 소유자(youjinyena2) 재승인 후 재배포(버전 11, 배포 ID/exec 주소 그대로).
+- `esign` API(`/exec`)는 POST 에 302 로 답하므로 `followRedirects: true`(기본값)로 따라가 JSON 을 받습니다. 무효한 토큰은 `unauthorized` 로 거부됩니다.
+- 주의: 앞으로 새 Google API(예: DriveApp, GmailApp)를 쓰려면 `appsscript.json` 의 `oauthScopes` 에 해당 범위를 직접 추가해야 합니다.
 
 ## API v2.2.2 (2026-12-11) — 보안: 비밀값 코드 밖으로
 - 세션 서명키(`SECRET`)와 비밀번호 SHA-256 해시를 `Code.gs` 에서 지우고 스크립트 속성(`PS_SECRET`·`PS_GENERAL_SHA`·`PS_ADMIN_SHA`)에서 읽습니다.
