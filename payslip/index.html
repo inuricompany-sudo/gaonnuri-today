@@ -191,11 +191,12 @@
       <b id="imgTitle">정식 급여명세서</b>
       <button id="imgClose" class="xbtn" data-img-close aria-label="닫기">✕</button>
     </div>
-    <p class="imgTip" id="imgTip">이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다. 카톡으로 보내려면 [카톡으로 보내기]를 누르세요.</p>
+    <p class="imgTip" id="imgTip">아래 이미지를 길게 눌러 저장하거나, [PNG로 저장]을 누르면 바로 저장됩니다.</p>
     <div class="imgBox"><img id="imgPreview" alt="급여명세서 이미지"></div>
     <div class="imgBtns">
-      <button id="imgShare" class="primary">카톡으로 보내기</button>
-      <button id="imgSave" class="secondary">PNG로 저장</button>
+      <button id="imgSave" class="primary">PNG로 저장</button>
+      <button id="imgShare" class="secondary">카톡으로 보내기</button>
+      <button id="imgClose2" class="secondary" data-img-close>닫기</button>
     </div>
   </div>
 </div>
@@ -203,6 +204,6 @@
 <script src="vendor/html2canvas.min.js"></script>
 <!-- v3.5: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
 <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js"></script>
-<script src="payslip.js?v=34"></script>
+<script src="payslip.js?v=35"></script>
 </body>
 </html>

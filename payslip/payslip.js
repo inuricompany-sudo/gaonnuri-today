@@ -1,4 +1,6 @@
-/* 가온누리 급여명세서 — v3.5 (2026-12-10 · 최선임)
+/* 가온누리 급여명세서 — v3.5.3 (2026-12-11 · 최선임)
+ *  v3.5.3: [PNG 저장]은 휴대폰에서도 미리보기(카톡으로 보내기) 시트를 거치지 않고 **바로 파일로 저장**합니다. (2026-12-11 예찬님 지시)
+ *          · 미리보기 시트의 주 버튼도 [PNG로 저장](직접 다운로드)으로 바꿔 오해가 없게 했습니다.
  *  v3.5: [카톡으로 보내기]를 전자서명 앱(esign)과 같은 카카오 공유(Kakao.Share)로 통일 —
  *        명세서 PNG를 카카오에 올려(uploadImage) '이미지 카드'로 보내고, 카카오톡 친구/채팅방 선택창이 뜹니다.
  *  모바일 인라인 편집: 화면에 급여명세표 한 장만 두고, 표의 값을 눌러 그 자리에서 고칩니다.
@@ -6,7 +8,7 @@
  *  - **만근수당은 그 달 전체 근무일수 합**(산모가 달라도 20일↑), **기본급·차비는 산모 기준**(전달 이월 포함)으로 계산합니다.
  *  - 기본급·차비지원·소득세·만근수당은 표/규칙대로 자동 계산되고, 직접 고칠 수도 있습니다.
  *  - 이미지(PNG)로 저장할 때는 편집 힌트를 지운 깨끗한 정식 명세표만 담습니다.
- *  - 모바일에서는 `blob:`·`data:` 주소로 이동하지 않고 화면 안 미리보기(길게 눌러 저장)·[카톡으로 보내기](Web Share)만 씁니다.
+ *  - 모바일에서도 [PNG 저장]은 `a.download` 로 바로 저장하고, 미리보기에서는 길게 눌러 저장합니다. [카톡으로 보내기]는 카카오 공유(Kakao.Share)·Web Share를 씁니다.
  *    (Android WebView·인앱 브라우저에서 "열 수 있는 앱이 없습니다"가 뜨던 문제)
  *  - 오늘앱 연동 규격 그대로: `?from=today&name=…&mom=…&days=…` · `localStorage['gn_ps_draft']`
  */
@@ -15,7 +17,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.5';
+  var VER = 'v3.5.3';
 
   /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
   var PASS_SHA = {
@@ -1051,34 +1053,31 @@
     }, 1500);
   }
 
-  /* PC(마우스)에서만 파일로 내려받습니다.
-   *  휴대폰·WebView에서는 `<a download>`가 "열 수 있는 앱이 없습니다"를 띄우거나 아무 일도 일어나지 않아 쓰지 않습니다. */
+  /* blob 을 파일로 내려받습니다 — PC는 [다운로드] 폴더, 휴대폰은 갤러리(다운로드)에 바로 저장됩니다.
+   *  v3.5.3(2026-12-11 예찬님 지시): 휴대폰에서도 미리보기 시트를 거치지 않고 `a.download` 로 곧바로 저장합니다. */
   function downloadPng(blob) {
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url; a.download = fileName(); a.rel = 'noopener';
+    a.style.display = 'none';
     document.body.appendChild(a);
     try { a.click(); } catch (e) {}
     a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 6000);
   }
 
+  /* [PNG 저장] — PC·휴대폰 모두 카톡 시트 없이 곧바로 저장합니다. (v3.5.3, 2026-12-11 예찬님 지시) */
   function savePng() {
     var btn = $('btnPng');
-    if (btn.disabled) return;
-    btn.disabled = true;
-    if (!isTouchDevice()) toast('이미지를 만드는 중…');
+    if (btn && btn.disabled) return;
+    if (btn) btn.disabled = true;
+    toast('이미지를 만드는 중…');
     getPng().then(function (blob) {
-      btn.disabled = false;
-      if (isTouchDevice()) {
-        /* 휴대폰: 다운로드 대신 화면 안에 띄워 길게 눌러 저장하게 합니다 */
-        openImgSheet(blob, '아래 이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다. 카톡으로 보내려면 [카톡으로 보내기]를 누르세요.');
-        return;
-      }
+      if (btn) btn.disabled = false;
       downloadPng(blob);
-      toast('PNG 파일을 저장했습니다. (다운로드 · 갤러리)');
+      toast(isTouchDevice() ? 'PNG를 저장했습니다 · 갤러리(다운로드)에서 확인하세요' : 'PNG 파일을 저장했습니다. (다운로드 · 갤러리)');
     }).catch(function () {
-      btn.disabled = false;
+      if (btn) btn.disabled = false;
       toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
     });
   }
@@ -1271,11 +1270,11 @@
           navigator.share({ files: [new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() })], title: shareTitle() })
             .catch(function () {});
         } catch (e) {
-          openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓸 수 있습니다.');
+          openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓰거나, [PNG로 저장]을 누르면 바로 저장됩니다.');
         }
         return;
       }
-      openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓸 수 있습니다.');
+      openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓰거나, [PNG로 저장]을 누르면 바로 저장됩니다.');
     });
   }
 
@@ -1408,9 +1407,9 @@
     var show = function (dataUrl) {
       var img = $('imgPreview');
       if (img && dataUrl) img.src = dataUrl;
-      $('imgTip').textContent = tip || '이미지를 길게 누르면 [이미지 저장]·[공유] 메뉴가 열립니다.';
+      $('imgTip').textContent = tip || '아래 이미지를 길게 눌러 저장하거나, [PNG로 저장]을 누르면 바로 저장됩니다.';
       $('imgShare').classList.toggle('hidden', !shareSupported() && !kakaoInit());
-      $('imgSave').classList.toggle('hidden', isTouchDevice());   /* 휴대폰은 길게 눌러 저장 */
+      $('imgSave').classList.remove('hidden');   /* v3.5.3: 휴대폰에서도 [PNG로 저장]으로 바로 저장 */
       wrap.classList.remove('hidden');
     };
     if (!blob) { show(''); return; }
@@ -1726,15 +1725,15 @@
       toast('새 명세서입니다. 관리사 성명을 적고 [불러오기]를 눌러 주세요.');
     });
     $('btnLock').addEventListener('click', lock);
-    $('btnPng').addEventListener('click', savePng);
+    $('btnPng').addEventListener('click', function () { savePng(); });
     $('btnShare').addEventListener('click', function () { startShare(); });
     $('btnCopy').addEventListener('click', copyPng);
     $('btnSave').addEventListener('click', save);
     /* 정식 이미지 미리보기 시트 */
     $('imgShare').addEventListener('click', function () { closeImgSheet(); startShare(); });
     $('imgSave').addEventListener('click', function () {
-      if (isTouchDevice()) { toast('이미지를 길게 눌러 [이미지 저장]을 눌러 주세요.'); return; }
-      closeImgSheet(); savePng();
+      closeImgSheet();
+      savePng();
     });
     document.addEventListener('click', function (e) {
       var closer = e.target.closest ? e.target.closest('[data-img-close]') : null;
