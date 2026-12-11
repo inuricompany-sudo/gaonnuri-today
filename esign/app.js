@@ -63,6 +63,16 @@
            ② 성공·실패와 관계없이 **항상** 안내문 확인 시트: 전문 표시(길게 눌러 복사 가능),
               복사 성공/실패 안내, [안내문 다시 복사]와 [카톡 배너 보내기] 버튼 분리
            ③ 배너는 사용자가 [카톡 배너 보내기]를 직접 눌렀을 때만 전송
+   · v62(2026-12-11, 예찬님 슬랙 지시): 이폼사인 원본과 전수 대조해 빠졌던 두 칸을 이식하고,
+          세종(봄다움) 산모계약서 4쪽 제공기관 소재지·연락처를 바로잡았습니다.
+          ① 5쪽 제6조 `산모님의 1일 환급 금액은 (    ) 입니다` — 표준 본인부담금 ÷ 서비스 일수
+             (원 미만 버림, 예: 893,000÷15=59,533원)를 자동 기입 (calc:refund).
+             부가서비스가 있어도 4·5·7쪽과 같이 표준 본인부담 기준으로 계산합니다(작성규칙).
+          ② 7쪽 본인부담 영수증 `거래번호` — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면
+             -1부터 차례대로 (예: 20261211-1). 작성 화면에서 자동으로 채우고 고칠 수 있습니다.
+          ③ sanmo_sejong.pdf 4쪽 `소재지·연락처` — 논산 주소(042-980-2779)로 남아 있던 것을
+             제공자 등록신청서·세종시 제공기관 목록의 봄다움 본사 주소
+             `세종특별자치시 소담로 93, 4층 411호(아이콤스타시티타워)` / `044-865-0212`로 수정.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -565,8 +575,35 @@ function calcVal(key, pf) {
     case 'price_auto': return has ? '해당없음' : '';              // ➁ 총 가격 - 자율
     case 'selfp_std': return hasS ? moneyFmt(m.s) : '';           // ➁ 본인부담금 - 기준
     case 'selfp_auto': return hasS ? '해당없음' : '';             // ➁ 본인부담금 - 자율
+    case 'refund': {                                              // 5쪽 제6조 — 1일 환급 금액
+      var d0 = parseInt(pfNum((pf || {}).days), 10);
+      if (!hasS || !(d0 > 0)) return '';
+      return moneyFmt(Math.floor(m.s / d0)) + '원';               // 원 미만 버림 (작성규칙: 893,000÷15=59,533원)
+    }
   }
   return '';
+}
+/* v62: 영수증(7쪽) 거래번호 — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면 -1부터 차례대로
+   (계약서_작성규칙: 20261130-1 ~ 20261130-4). 목록(계약목록)의 같은 시작일 산모계약서 수로 셉니다. */
+var TXN_SEQ = null;
+function txnSeqBase() {
+  if (TXN_SEQ) return TXN_SEQ;
+  var m = {};
+  (_lastList || []).forEach(function (c) {
+    var s = String((c && c.start) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return;
+    if (!isSanmoType(c)) return;
+    m[s] = (m[s] || 0) + 1;
+  });
+  TXN_SEQ = m;
+  return m;
+}
+function txnAuto(start) {
+  var s = String(start || '').replace(/[^0-9]/g, '');
+  if (s.length !== 8) return '';
+  s = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+  var m = txnSeqBase();
+  return s.replace(/-/g, '') + '-' + ((m[s] || 0) + 1);
 }
 function valOf(f, c) {
   var t = todayParts();
@@ -2367,6 +2404,8 @@ function renderCreate() {
       '<div class="g2"><div class="formrow"><label>제공인력(2) 성명 (선택)</label><input id="s_worker2" placeholder="쌍둥이(C형) 등 2인 배정 시"></div>' +
       '<div class="formrow"><label>제공인력(2) 연락처 (선택)</label><input id="s_workerPhone2" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
       '<div class="muted small" style="margin:-4px 0 10px 2px">두 분을 적으면 4쪽 계약서에 제공인력(1)·(2)로 나란히 찍힙니다. 한 분이면 (2)는 비워 두세요(인쇄란 그대로 빈칸).</div>' +
+      '<div class="formrow"><label>영수증 거래번호 (7쪽)</label><input id="s_txn" autocomplete="off" placeholder="비우면 시작일 기준 자동 (예: 20261211-1)">' +
+      '<div class="muted small" style="margin:4px 0 0 2px;line-height:1.5">서비스시작일(YYYYMMDD)-순번입니다. 같은 날 여러 건이면 -1부터 차례로 붙습니다(계약서_작성규칙).</div></div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
     '</div>' +
     '<div class="formrow" style="margin-top:14px"><label>회신받을 이메일 (선택)</label>' +
@@ -2412,9 +2451,24 @@ function renderCreate() {
     if (n > 0) el2.value = String(n);
   }
   function cv0(id) { var e = b.querySelector('#' + id); return e ? String(e.value || '').trim() : ''; }
+  /* v62: 거래번호 — 시작일이 들어오면 비어 있는 칸에 YYYYMMDD-순번을 자동으로 채웁니다 */
+  function syncTxn() {
+    var te = b.querySelector('#s_txn');
+    if (!te || te.dataset.touched) return;
+    var v = txnAuto(cv0('s_start').replace(/\./g, '-'));
+    if (v) te.value = v;
+  }
   ['s_start', 's_end'].forEach(function (id) {
     var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncDays);
   });
+  ['s_start'].forEach(function (id) {
+    var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncTxn);
+  });
+  var txnEl0 = b.querySelector('#s_txn');
+  if (txnEl0) {
+    txnEl0.addEventListener('input', function () { txnEl0.dataset.touched = '1'; });
+    syncTxn();
+  }
   var sdEl = b.querySelector('#s_days');
   if (sdEl) sdEl.addEventListener('input', function () { sdEl.dataset.touched = '1'; });
 
@@ -2562,7 +2616,8 @@ function renderCreate() {
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
           add: cv('s_add'), addMemo: cv('s_addMemo'),
           worker: cv('s_worker'), workerPhone: cv('s_workerPhone'),
-          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2')
+          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2'),
+          txn: cv('s_txn') || txnAuto(cv('s_start'))   // v62: 영수증 거래번호(비우면 시작일-순번 자동)
         }
       };
       if (!p.name) { toast('이용자(산모) 성명을 입력해 주세요'); return; }
@@ -2627,6 +2682,9 @@ function renderCreate() {
         if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
         item.token = r.token;
         item.branch = '계룡+논산';
+        if (sanmo && p.prefill && p.prefill.txn) {
+          var sq2 = txnSeqBase(); sq2[p.start] = (sq2[p.start] || 0) + 1;
+        }
         showCreated(item, '');
       }).catch(function () { doneBtn(); toast('네트워크 오류'); });
       return;
@@ -2635,6 +2693,9 @@ function renderCreate() {
       doneBtn();
       if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
       item.token = r.token;
+      if (sanmo && p.prefill && p.prefill.txn) {          // v62: 다음 건이 같은 날 -2로 이어지게 순번을 올립니다
+        var sq = txnSeqBase(); sq[p.start] = (sq[p.start] || 0) + 1;
+      }
       showCreated(item, '');
     }).catch(function () { doneBtn(); toast('네트워크 오류'); });
   });
