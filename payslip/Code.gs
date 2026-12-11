@@ -1152,3 +1152,5 @@ function people_(refresh) {
   try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
   return res;
 }
+
+function authWarm_(){var r=UrlFetchApp.fetch(ESIGN_API,{method:"post",contentType:"text/plain",muteHttpExceptions:true,followRedirects:false,payload:JSON.stringify({action:"list",sid:"zzzzzzzz"})});Logger.log("code="+r.getResponseCode()+" txt="+String(r.getContentText()).slice(0,200));}
