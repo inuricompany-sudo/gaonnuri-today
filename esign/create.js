@@ -656,9 +656,23 @@
     if (!box) return;
     var form = cfForm(CF.type);
     if (form === 'custom') {
-      box.innerHTML = '<div class="cf-hint">내가 만든 양식은 <b>양식 편집</b>에서 만든 뒤, 여기 이름만 넣어 발송합니다.</div>' +
+      box.innerHTML = '<div class="cf-hint">내가 만든 양식입니다. 자동입력 항목 말고 따로 적을 값이 있으면 아래에 채워 주세요.</div>' +
+        '<div id="cf_vars" style="margin:0 12px"></div>' +
         '<div style="margin:12px"><button class="btn" id="cf_custom">이 양식으로 링크 만들기</button></div>';
       q('#cf_custom').onclick = create;
+      if (CF.tplId && window.CustomDoc && CustomDoc.getTemplate) {
+        CustomDoc.getTemplate(CF.tplId).then(function (r) {
+          var hole = q('#cf_vars');
+          if (!hole || !r || !r.ok) return;
+          var skip = ['이름', '성명', '연락처', '전화', '휴대폰', '시작일', '계약시작', '종료일', '계약종료', '기간', '작성일'];
+          var vars = ((r.template || {}).vars || []).filter(function (v) { return skip.indexOf(v) < 0; });
+          if (!vars.length) return;
+          hole.innerHTML = vars.map(function (v) {
+            return '<div style="margin-bottom:8px"><div style="font-size:12px;color:#6b7280;margin:2px 0 4px">' + esc_(v) + '</div>' +
+              '<input class="cf-var" data-var="' + esc_(v) + '" placeholder="' + esc_(v) + '" style="width:100%;box-sizing:border-box;border:1px solid #d1d5db;border-radius:10px;padding:10px;font-size:16px"></div>';
+          }).join('');
+        }).catch(function () { });
+      }
       return;
     }
     var branch = cfBranch(CF.type);
@@ -1008,8 +1022,13 @@
       };
     }
     if (form === 'custom' && CF.tplId) {
+      var pf2 = {};
+      Array.prototype.forEach.call(document.querySelectorAll('.cf-var'), function (inp) {
+        var v = String(inp.value || '').trim();
+        if (v) pf2[inp.getAttribute('data-var')] = v;
+      });
       return { action: 'create', sid: window.SID, templateId: CF.tplId, type: CF.type, branch: '공통', mail: mail,
-        name: d.name, phone: d.phone, start: d.start, end: d.end, prefill: {} };
+        name: d.name, phone: d.phone, start: d.start, end: d.end, prefill: pf2 };
     }
     return {
       action: 'create', sid: window.SID, type: CF.type, mail: mail,
