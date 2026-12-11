@@ -607,7 +607,7 @@
       : '') + SUG.map(function (p, i) {
       var jj = p.j ? maskJ(p.j) : (p.b ? p.b : '');
       var meta = (p.from === '관리사')
-        ? [jj, p.ph || '', p.ad || ''].filter(Boolean).join(' · ')
+        ? [p.ph || '', p.ad || ''].filter(Boolean).join(' · ')   /* 주민번호는 앞에 이미 찍힙니다 */
         : [p.rg || '', (p.start ? p.start + ' ~ ' + (p.end || '') : ''), (p.days ? p.days + '일' : '')].filter(Boolean).join(' · ');
       return '<div class="s" data-i="' + i + '">' +
         '<div><div class="nm">' + esc_(p.n) + '</div>' +
