@@ -15,6 +15,7 @@
   var DOC = { pages: [], fields: [], form: '', els: {} };
   var PPL = null;         // people 자료(산모·관리사·가격표)
   var PPL_ST = '';        // '' | 'load' | 'ok' | 'need' | 'err'
+  var PPL_JOB = null;     // 진행 중인 요청(한 번만)
   var SUG = [];
   var SUG_HOLD = false;
 
@@ -60,10 +61,11 @@
 
   /* ------------------------------ 자료 불러오기 ------------------------------ */
   function pplGet() {
+    if (PPL_JOB) return PPL_JOB;
     var sess = ls(SESS_KEY);
     if (!sess) { PPL_ST = 'need'; return Promise.resolve(null); }
     PPL_ST = 'load';
-    return fetch(PPL_API, {
+    PPL_JOB = fetch(PPL_API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ action: 'people', session: sess })
     }).then(function (r) { return r.json(); }).then(function (d) {
@@ -71,7 +73,9 @@
       if (d && (d.error === 'need_login' || d.error === 'bad_session')) { ls(SESS_KEY, null); }
       PPL_ST = 'need';
       return null;
-    }).catch(function () { PPL_ST = 'err'; return null; });
+    }).catch(function () { PPL_ST = 'err'; return null; })
+      .then(function (r) { PPL_JOB = null; return r; });
+    return PPL_JOB;
   }
   function pplLogin(pw) {
     return fetch(PPL_API, {
