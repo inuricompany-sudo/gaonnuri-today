@@ -350,7 +350,7 @@
     price_std: '총 가격(기준)', price_auto: '총 가격(자율)', selfp_std: '본인부담(기준)', selfp_auto: '본인부담(자율)'
   };
 
-  window.EsignPpl = { warm: pplWarm, data: function () { return PPL; }, state: function () { return PPL_ST; } };
+  window.EsignPpl = { warm: pplWarm, login: pplLogin, data: function () { return PPL; }, state: function () { return PPL_ST; } };
 
   /* ------------------------------ 화면 ------------------------------ */
   function newCF(type) {
