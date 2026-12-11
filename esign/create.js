@@ -427,6 +427,7 @@
         CF = newCF(keepType);
         CF.type = keepType;
         var qi2 = q('#cf_q'); if (qi2) qi2.value = '';
+        showSug('');                       /* v64.6: 종류를 바꾸면 지난 후보 목록(산모↔관리사)을 지웁니다 */
       } else if (CF.person) {
         pick(CF.person);
         return;
