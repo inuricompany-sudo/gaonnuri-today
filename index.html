@@ -6,6 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>가온누리 오늘 현황</title>
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
+  <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -332,6 +333,8 @@
     .bg.miss{background:#fdecea;color:#B3261E}
     .bg.wait{background:#fdf3e0;color:#8a5300}   /* v33: 전자서명 앱 링크를 보내고 서명을 기다림 */
     .cdnote{margin-top:5px;font-size:10.5px;color:#9aa09a;line-height:1.45}
+    /* v66: 일반산모는 보건소 메일·종료안내문 대상이 아님 — 목록 아래 한 줄 안내 */
+    .cdnx{margin:2px 2px 8px;font-size:10.5px;color:#8a8f8a;line-height:1.45}
     /* ── v62 (2026-12-09): [종료] 화면도 근무쌍(산모─관리사) 한 줄 + 종료일·서류 배지 한 줄 ──
        관리사 이름은 누르면 급여명세서 기본사항이 뜹니다. (예정 화면과 같은 동작) */
     /* v62.3: 근무쌍 줄의 열 위치를 [오늘] 줄과 같게 맞춥니다.
@@ -1147,7 +1150,7 @@
     /* 이 산모의 상태 — 'miss'(빨강) · 'sent'(검붉음) · 'ok'(검정) */
     function motherState_(it) {
       if (!it) return 'ok';
-      var general = isNormalVoucher_(it.voucher);
+      var general = isGeneralMother_(it);   // v66: 일반산모 — 계약서·종료안내문 모두 대상 아님
       var miss = false, sent = false, i, v, st;
       for (i = 0; i < DOC_KEYS_.length; i++) {
         if (general && DOC_KEYS_[i] === 'contract') continue;
@@ -1160,7 +1163,7 @@
          '서명대기'·'발송'처럼 보내고 답신을 기다리는 것만 검붉은 쪽으로 보고,
          '완료'는 이미 끝난 것이라 색을 흔들지 않습니다(지난 근무의 완료 기록이 남아 있어도 그대로). */
       var lt = it.letter;
-      if (lt && typeof lt === 'object') {
+      if (lt && typeof lt === 'object' && !general) {   // v66: 일반산모는 종료안내문을 보내지 않으므로 빨강으로 만들지 않음
         var ltWait = (lt.state === 'wait') || (docState_('letter', lt.text || '') === DOC_SENT);
         if (ltWait) sent = true;
         else if (!lt.done && it.endToday) miss = true;                  // 오늘 종료인데 안내문 미발송 → 빨강
@@ -1499,6 +1502,38 @@
          계약서 값이 이미 '완료'여도 일반 산모면 '계약서 일반' 하나로 통일합니다.
          (바우처 '일반예정'처럼 뒤에 '예정'이 붙은 값도 voucherText_ 로 떼어 내 같은 규칙) */
     function isNormalVoucher_(v) { return /^일반$/.test(voucherText_(v)); }
+    /* ── v66 (2026-12-11, 예찬님 슬랙 지시): 일반산모는 보건소 메일·종료안내문을 보내지 않음 ──
+       "일반산모는 이메일과 종료안내문을 보내지 않아도 돼 / 오늘앱과 계룡알림앱에도 이를 반영해줘"
+       → 판정은 홍대리 계룡알림 v1.1.3(isGeneralMother_) 과 같은 기준입니다.
+         ① 관리현황 I열 바우처등록여부가 '일반' ('일반예정' 도 같은 뜻으로 봅니다)
+         ② 또는 관리현황 J열 바우처유형이 '일반…' (일반 · 일반연장 · 일반20일 · 일반3일 …)
+       [종료] 화면의 closeDocs 는 바우처등록여부(voucher)만 실려 오므로, 유형(vtype)은
+       이미 받아 둔 [오늘]·[예정]·[종료] 자료에서 이름으로 찾아 씁니다.
+       ※ 급여명세서(🧾)는 일반산모도 필요하므로 이 규칙에서 건드리지 않습니다. */
+    var GENERAL_RE = /^일반/;
+    function vtypeOf_(mother) {
+      if (!mother) return '';
+      var src = [ALL.today, ALL.upcoming, ALL.ended], i, j, k, it, a;
+      for (i = 0; i < src.length; i++) {
+        if (!src[i]) continue;
+        a = [src[i].items || [], src[i].startsNext || [], src[i].continuing || [], src[i].closeDocs || []];
+        for (j = 0; j < a.length; j++) {
+          for (k = 0; k < a[j].length; k++) {
+            it = a[j][k];
+            if (it && it.mother === mother && it.vtype) return String(it.vtype).trim();
+          }
+        }
+      }
+      return '';
+    }
+    /* 이 산모(또는 closeDocs 한 줄)가 일반산모인가 — 보건소 메일·종료안내문 제외 대상 */
+    function isGeneralMother_(o) {
+      o = o || {};
+      if (GENERAL_RE.test(voucherText_(o.voucher))) return true;
+      var t = String(o.vtype == null ? '' : o.vtype).trim();
+      if (t) return GENERAL_RE.test(t);
+      return GENERAL_RE.test(vtypeOf_(o.mother));
+    }
     function contractBadge_(voucher, contract) {
       if (isNormalVoucher_(voucher)) {
         return '<span class="pbadge ok" title="일반 산모 · 계약서 서명 대상 아님(서류 완비로 봄)">' +
@@ -2776,9 +2811,18 @@
       var h = '<section class="tsec"><div class="thead">' +
         '<span class="ttl green">🗂 종료 서류 발송</span><span class="tsub">' + sub + '</span>' +
         '</div>';
+      var genN = 0;   // v66: 일반산모(보건소 메일·종료안내문 제외) 건수
       for (var i = 0; i < cd.length; i++) {
         var c = cd[i];
         var isTodayEnd = !!(td && c.end === td);
+        /* v66 (2026-12-11 예찬님 지시): 일반산모는 보건소 메일·종료안내문을 보내지 않습니다.
+           배지(미발송·서명대기) 대신 '일반산모 제외' 하나만 회색으로 두고, 아래에 몇 건인지 적습니다.
+           급여명세서(🧾)는 일반산모도 필요하므로 그대로 둡니다. */
+        var gen = isGeneralMother_(c);
+        if (gen) genN++;
+        var docBadges = gen
+          ? '<span class="bg none" title="일반산모 — 보건소 메일·종료안내문을 보내지 않습니다">일반산모 제외</span>'
+          : (mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter));
         var due = '';
         if (isTodayEnd) due = '<span class="cdue">오늘 종료</span>';
         /* v62: 근무쌍(산모─관리사). 서버가 closeDocs 에 관리사를 실어 주면 그것을,
@@ -2831,7 +2875,7 @@
               '<span class="cm">' + esc(c.mother) + '</span>' +
               '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
             '</div>' +
-            '<div class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</div>' +
+            '<div class="cdbs">' + docBadges + '</div>' +
             (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
           '</div>';
           continue;
@@ -2844,12 +2888,12 @@
           '</div>' +
           '<div class="cdmeta">' +
             '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
-            '<span class="cdbs">' + mailBadgeHtml(c.mail) + badgeHtml('종료안내문', c.letter) + '</span>' +
+            '<span class="cdbs">' + docBadges + '</span>' +
           '</div>' +
           (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
-      return h + '</section>';
+      return h + (genN ? '<div class="cdnx">일반산모 ' + genN + '건은 보건소 메일·종료안내문 대상이 아니라 빼 두었습니다.</div>' : '') + '</section>';
     }
 
     /* ── v19: 산모별 카드체크 일수·날짜별 내역은 화면이 뜬 뒤 따로 ──────
@@ -3889,8 +3933,11 @@
         (brk.length ? '<div class="mbreak">' + esc(brk.join(' · ')) + '</div>' : '') +
         (note ? '<div class="mnote">' + (noteHtml || esc(note)) + '</div>' : '') +
         (as && as.end
-          ? '<div class="mnote">종료 ' + esc(as.end) + ' · 보건소메일 ' + esc(sendText_(as.mail)) +
-            ' · 종료안내문 ' + esc(sendText_(as.letter)) + '</div>'
+          ? '<div class="mnote">종료 ' + esc(as.end) +
+            (isGeneralMother_(it)
+              ? ' · 일반산모 — 보건소메일·종료안내문 제외'   // v66
+              : ' · 보건소메일 ' + esc(sendText_(as.mail)) + ' · 종료안내문 ' + esc(sendText_(as.letter))) +
+            '</div>'
           : '') +
         docLineHtml_(it) +
         '<div class="mlisthead"><span>날짜별 체크</span><span>' + (days.length ? '최신순' : '') + '</span></div>' +
