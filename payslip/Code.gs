@@ -843,7 +843,8 @@ function pTypes_(dbg) {
       if (num_(r[4])) days = [num_(r[4]), num_(r[5]), num_(r[6])];
       var code = str_(r[3]);
       if (dbg && i < 3) dbg.push('code:' + code + '|' + (code.length ? code.charCodeAt(code.length - 1) : -1));
-      if (!code || code.indexOf('형') < 0) continue;
+      if (!code) continue;
+      if (!(num_(r[10]) + num_(r[11]) + num_(r[12]) + num_(r[13]))) continue;   // 정부지원·본인부담이 있는 줄만
       var gp = [num_(r[10]), num_(r[12]), num_(r[14])];
       var sp = [num_(r[11]), num_(r[13]), num_(r[15])];
       var pp = [num_(r[7]), num_(r[8]), num_(r[9])];
