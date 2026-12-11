@@ -2039,7 +2039,12 @@ function showAdmin() {
   loadRole();
   if (SID) {
     api({ action: 'list', sid: SID }).then(function (r) {
-      if (r && r.ok) { if (r.role) saveRole(r.role); return renderDash(r.list); }
+      if (r && r.ok) {
+        if (r.role) saveRole(r.role);
+        /* v68: 새로고침·재진입(이미 로그인된 세션)에서도 자료(people)를 자동으로 연결해 둡니다 */
+        try { if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
+        return renderDash(r.list);
+      }
       clearSession();          // 세션만 만료된 경우 — 저장된 비밀번호로 조용히 다시 들어갑니다
       autoLogin();
     }).catch(function () { showPass(''); });
