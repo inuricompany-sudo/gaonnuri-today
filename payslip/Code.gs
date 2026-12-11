@@ -89,14 +89,7 @@ function route_(r) {
   /* v2.2.1: 전자서명 앱에 관리자로 로그인한 토큰이면 따로 연결하지 않아도 자료를 봅니다.
      (esign 화면에서 이미 계약서·개인정보를 볼 수 있는 사람이라 권한이 늘지 않습니다) */
   if (!role && (a === 'people') && (r.esign || r.esig)) role = esignRole_(r.esign || r.esig);
-  if (!role) {
-    var no = { ok: false, error: 'need_login' };
-    var et0 = String(r.esign || r.esig || '');
-    if (a === 'people' && et0) {
-      try { no.esig_dbg = CacheService.getScriptCache().get('es_dbg_' + sha_(et0).slice(0, 24)) || ''; } catch (e8) {}
-    }
-    return no;
-  }
+  if (!role) return { ok: false, error: 'need_login' };
 
   if (a === 'admins') return { ok: true, admins: admins_(!!r.refresh) };
   if (a === 'rules') return { ok: true, rules: rules_() };
@@ -203,20 +196,14 @@ function esignRole_(tok) {
       txt = r3.getContentText() || '';
     } catch (e2) { txt = ''; }
   }
-  if (!txt) {
-    try { c.put(ck, '', 1); c.put('es_dbg_' + sha_(t).slice(0, 24), 'empty', 300); } catch (e5) {}
-    return '';
-  }
+  if (!txt) return '';
   try {
     var d = JSON.parse(txt);
     if (d && d.ok) {
       var rl = String(d.role || 'admin');        /* list 가 role 을 주면 그 값, 없으면 통과한 토큰으로 뭅니다 */
       if (rl === 'admin' || rl === 'general') { try { c.put(ck, rl, 1800); } catch (e3) {} return rl; }
     }
-    try { c.put('es_dbg_' + sha_(t).slice(0, 24), String(txt).slice(0, 300), 300); } catch (e6) {}
-  } catch (e4) {
-    try { c.put('es_dbg_' + sha_(t).slice(0, 24), String(txt).slice(0, 300), 300); } catch (e7) {}
-  }
+  } catch (e4) {}
   return '';
 }
 
@@ -1152,5 +1139,3 @@ function people_(refresh) {
   try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
   return res;
 }
-
-function authWarm_(){var r=UrlFetchApp.fetch(ESIGN_API,{method:"post",contentType:"text/plain",muteHttpExceptions:true,followRedirects:false,payload:JSON.stringify({action:"list",sid:"zzzzzzzz"})});Logger.log("code="+r.getResponseCode()+" txt="+String(r.getContentText()).slice(0,200));}
