@@ -573,6 +573,8 @@
           d.prefill.total = money(pr.total);
           d.prefill.gov = money(pr.gov);
           d.prefill.self = money(pr.self);
+          /* 바우처 유형이 단축·표준·연장이면 그 기간 일수로 맞춥니다(금액과 일수가 어긋나지 않게) */
+          if (!rec && Number(pr.days)) days = Number(pr.days);
         }
       }
       d.prefill.worker = who;
