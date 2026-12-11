@@ -837,11 +837,13 @@ function pTypes_(dbg) {
     if (!sh || sh.getLastRow() < 6) { if (dbg) dbg.push('no_sheet'); return out; }
     var v = sh.getRange(6, 1, sh.getLastRow() - 5, 16).getValues();
     var days = ['', '', ''];      // 기간은 묶음 첫 줄에만 적혀 있어 아래로 이어 줍니다
+    if (dbg) { dbg.push('rows:' + v.length + ' sheet:' + sh.getName()); }
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
       if (num_(r[4])) days = [num_(r[4]), num_(r[5]), num_(r[6])];
       var code = str_(r[3]);
-      if (!code || !/형$/.test(code)) continue;
+      if (dbg && i < 3) dbg.push('code:' + code + '|' + (code.length ? code.charCodeAt(code.length - 1) : -1));
+      if (!code || code.indexOf('형') < 0) continue;
       var gp = [num_(r[10]), num_(r[12]), num_(r[14])];
       var sp = [num_(r[11]), num_(r[13]), num_(r[15])];
       var pp = [num_(r[7]), num_(r[8]), num_(r[9])];
