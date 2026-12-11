@@ -83,7 +83,7 @@
    · v70(2026-12-11, 예찬님 슬랙 지시 4건): 작성 화면에서 고른 서명일(작성일)을 문서가 그대로 씁니다.
           예전에는 날짜 칸이 늘 '오늘'로 고정이었습니다. 이제 작성 화면에서 날짜를 고르면
           prefill.wdate 에 담겨 수신자 화면·완료 PDF 에도 그 날짜가 찍힙니다.
-          '이 칸만 다르게' 적은 이름은 prefill['of:필드id'] 로 담겨 그 칸에서만 다르게 보입니다.
+          '이 칸만 다르게' 적은 이름은 prefill['ov_필드id'] 로 담겨 그 칸에서만 다르게 보입니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -620,7 +620,11 @@ function valOf(f, c) {
   var t = todayParts();
   var pf = (c && c.prefill) || {};
   /* v70(2026-12-11): 작성 화면에서 '이 칸만 다르게' 적은 값은 칸 id 로 저장해 그 칸에서만 씁니다 */
-  if (f && f.id && pf['of:' + f.id] != null && pf['of:' + f.id] !== '') return String(pf['of:' + f.id]);
+  if (f && f.id) {
+    var ov = pf['ov_' + f.id];
+    if (ov == null || ov === '') ov = pf['of:' + f.id];
+    if (ov != null && ov !== '') return String(ov);
+  }
   /* v70: 서명일(작성일) — 작성 화면에서 고른 날짜가 있으면 오늘 대신 그 날짜를 씁니다 */
   var wd = String(pf.wdate || (c && c.wdate) || '');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(wd)) wd = '';
