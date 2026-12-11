@@ -6,7 +6,7 @@
 
 - 주소: https://inuricompany-sudo.github.io/gaonnuri-today/payslip/
 - 화면: `index.html` · `payslip.css` · `payslip.js` · `vendor/html2canvas.min.js` (외부 CDN 없이 저장소에 포함)
-- 비밀번호: 일반 `1q2w3e4r**` / 관리자 `Qawsedrf1!1` · 30일 자동로그인(서버 서명 토큰) · 5회 오류 10분 잠금
+- 비밀번호: 관리자에게 문의(공개 저장소에 두지 않습니다) · 30일 자동로그인(서버 서명 토큰) · 5회 오류 10분 잠금
 
 ## v3 화면 (모바일 인라인 편집 · 2026-12-09)
 
