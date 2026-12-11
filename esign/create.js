@@ -1135,7 +1135,30 @@
     return miss;
   }
 
+  /* v65.1: 계약서에 실제로 적힌 값을 'sheet' 키로 함께 보냅니다.
+     지금 전자서명 서버는 이 키를 쓰지 않습니다(무시). 계약서 내용으로 시트(관리현황·공유시트)를
+     최신화할 때 그대로 읽어 쓸 수 있도록 값만 실어 둡니다 — 백엔드 반영은 탄야깐 측 작업입니다. */
+  function sheetVals() {
+    var d = CF.data, pf = d.prefill || {};
+    function n(v) { return String(digits(v || '')); }
+    return {
+      type: CF.type || '', branch: CF.branch || '공통',
+      name: String(d.name || ''), jumin: n(d.jumin), phone: String(d.phone || ''),
+      address: String(d.address || ''), start: d.start || '', end: d.end || '',
+      voucher: String(pf.voucher || ''), days: n(pf.days), worker: String(pf.worker || ''),
+      workerPhone: String(pf.workerPhone || ''), worker2: String(pf.worker2 || ''),
+      total: n(pf.total), gov: n(pf.gov), self: n(pf.self), add: n(pf.add),
+      addMemo: String(pf.addMemo || ''), txn: String(pf.txn || '')
+    };
+  }
+
   function payload() {
+    var p = payloadCore();
+    try { if (p) p.sheet = sheetVals(); } catch (e) { }
+    return p;
+  }
+
+  function payloadCore() {
     var d = CF.data, form = cfForm(CF.type), pf = d.prefill || {};
     var mail = (q('#cf_mail') && q('#cf_mail').value || '').trim();
     if (form === 'sanmo') {
