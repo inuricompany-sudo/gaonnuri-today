@@ -1,5 +1,5 @@
 /**
- * 가온누리 급여명세서 API (v2.2.1 · 2026-12-11 · 최선임)
+ * 가온누리 급여명세서 API (v2.2.2 · 2026-12-11 · 최선임)
  *  - v2.2.1: 전자계약 작성 화면의 '로그인만 하면 자료 자동 연결' — esign 관리자 토큰(esign)으로도 people 을 엽니다.
  *      · 재등록 줄 '동일' 이어받기, 잘못 적힌 주민번호 칸 무시, 관리사 이름 정리(곽서영(카드) → 곽서영),
  *        급여및매출현황 총매출(일반 건 금액)·산모추가부담금(부가서비스), 공휴일 목록을 함께 돌려줍니다.
@@ -22,7 +22,7 @@ var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리�
 var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
 var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';   // 가온누리 전자서명(esign) API (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.2.1';
+var VER = '2.2.2';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -40,10 +40,10 @@ var C = { id: 0, name: 1, month: 2, from: 3, to: 4, hours: 5,
   note: 19, data: 20, by: 21, created: 22, updated: 23 };
 
 var PASS_SHA = {
-  general: '4bea892882c0214c3a38a228ee02ef7a608c5de15948e3fdb1b10bacb2498ed4',
-  admin: '7272293d6a5a7bc2c377b28900d9d2473bdea20f2f272980f73cd58a86bb6952'
+  general: PropertiesService.getScriptProperties().getProperty('PS_GENERAL_SHA') || '',
+  admin: PropertiesService.getScriptProperties().getProperty('PS_ADMIN_SHA') || ''
 };
-var SECRET = 'gaonnuri-payslip-2026-12-08-5c81b0e7a24f';
+var SECRET = PropertiesService.getScriptProperties().getProperty('PS_SECRET') || '';
 
 /* 기본값 — `설정` 탭이 비어 있을 때 쓰는 값 (예찬 님 지시: 일당 11만원, 만근 20일 이상 5만원) */
 var DEF = {
@@ -81,7 +81,7 @@ function out_(o) {
 }
 
 function route_(r) {
-  var a = String(r.action || '');
+  var a = String(r.action || ''); if (!SECRET && a !== 'meta') return { ok: false, error: 'not_configured' };
   if (a === 'login') return login_(r.password);
   if (a === 'meta') return { ok: true, version: VER, time: now_() };
 

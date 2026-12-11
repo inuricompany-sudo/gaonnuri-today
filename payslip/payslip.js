@@ -1,4 +1,5 @@
-/* 가온누리 급여명세서 — v3.5.3 (2026-12-11 · 최선임)
+/* 가온누리 급여명세서 — v3.5.4 (2026-12-11 · 최선임)
+ *  v3.5.4: 비밀번호 확인을 서버에만 맡기고 화면 코드에서 비밀번호 해시를 없앴습니다(공개 저장소 노출 제거).
  *  v3.5.3: [PNG 저장]은 휴대폰에서도 미리보기(카톡으로 보내기) 시트를 거치지 않고 **바로 파일로 저장**합니다. (2026-12-11 예찬님 지시)
  *          · 미리보기 시트의 주 버튼도 [PNG로 저장](직접 다운로드)으로 바꿔 오해가 없게 했습니다.
  *  v3.5: [카톡으로 보내기]를 전자서명 앱(esign)과 같은 카카오 공유(Kakao.Share)로 통일 —
@@ -17,13 +18,9 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.5.3';
+  var VER = 'v3.5.4';
 
-  /* 비밀번호의 SHA-256 — 서버와 같은 값(평문은 저장하지 않습니다) */
-  var PASS_SHA = {
-    general: '4bea892882c0214c3a38a228ee02ef7a608c5de15948e3fdb1b10bacb2498ed4',
-    admin: '7272293d6a5a7bc2c377b28900d9d2473bdea20f2f272980f73cd58a86bb6952'
-  };
+  /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
   /* 오늘앱(홍대리)이 같은 오리진에 써 두는 초안 키 — 규격을 그대로 받아 씁니다 */
   var K_TODAY = 'gn_ps_draft';
@@ -159,27 +156,21 @@
     if (!pw) { gateMsg('비밀번호를 입력하세요.'); return; }
     gateMsg('확인 중…');
     $('btnLogin').disabled = true;
-    sha256(pw).then(function (h) {
-      if (h !== PASS_SHA.general && h !== PASS_SHA.admin) {
-        gateMsg('비밀번호가 맞지 않습니다.');
-        $('btnLogin').disabled = false;
-        return;
-      }
-      return api('login', { password: pw }).then(function (r) {
-        $('btnLogin').disabled = false;
-        if (!r || !r.ok) {
-          if (r && r.error === 'locked') { gateMsg('5회 틀렸습니다. 10분 뒤에 다시 열어 주세요.'); return; }
-          if (r && r.error === 'bad_password') { gateMsg('비밀번호가 맞지 않습니다. (' + (r.left || '') + '회 남음)'); return; }
-          gateMsg('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.'); return;
-        }
-        setSession(r.session, $('remember').checked, r.exp);
-        enter(false);
-      });
-    }).catch(function () {
-      /* 서버에 못 닿아도 명세서 만들기·이미지 저장은 되게 한다(불러오기·이력만 안 됨) */
+    api('login', { password: pw }).then(function (r) {
       $('btnLogin').disabled = false;
-      setSession('', false);
-      enter(true);
+      if (!r || !r.ok) {
+        if (r && r.error === 'locked') { gateMsg('5회 틀렸습니다. 10분 뒤에 다시 열어 주세요.'); return; }
+        if (r && r.error === 'bad_password') { gateMsg('비밀번호가 맞지 않습니다. (' + (r.left || '') + '회 남음)'); return; }
+        gateMsg('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.'); return;
+      }
+      setSession(r.session, $('remember').checked, r.exp);
+      enter(false);
+    }).catch(function () {
+      /* 서버에 못 닿았을 때: 이미 로그인한 적이 있는 기기만 오프라인으로 연다
+         (불러오기·이력만 안 되고 명세서 만들기·이미지 저장은 된다) */
+      $('btnLogin').disabled = false;
+      if (read(K_SESS)) { enter(true); return; }
+      gateMsg('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
     });
   }
 

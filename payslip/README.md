@@ -6,7 +6,7 @@
 
 - 주소: https://inuricompany-sudo.github.io/gaonnuri-today/payslip/
 - 화면: `index.html` · `payslip.css` · `payslip.js` · `vendor/html2canvas.min.js` (외부 CDN 없이 저장소에 포함)
-- 비밀번호: 일반 `1q2w3e4r**` / 관리자 `Qawsedrf1!1` · 30일 자동로그인(서버 서명 토큰) · 5회 오류 10분 잠금
+- 비밀번호: 관리자에게 문의(공개 저장소에 두지 않습니다) · 30일 자동로그인(서버 서명 토큰) · 5회 오류 10분 잠금
 
 ## v3 화면 (모바일 인라인 편집 · 2026-12-09)
 
@@ -111,8 +111,9 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 | --- | --- |
 | 프로젝트 | `가온누리 급여명세서 API (v2)` — youjinyena2 소유 (스크립트 ID `10Osw4kYq8PD1z_iyB-tnvwl_wWG94bhWR6LWvKTY765kyD9gA1zeZlRT`) |
 | 배포(exec) | `https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec` |
-| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 2 (v2.1.0) |
+| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 10 (v2.2.2) |
 | 소스 | 이 폴더의 `Code.gs` (배포본과 같은 내용) |
+| 비밀값 | 코드에 두지 않고 **스크립트 속성**에 둡니다: `PS_SECRET`(세션 서명키·32바이트 랜덤), `PS_GENERAL_SHA`·`PS_ADMIN_SHA`(비밀번호 SHA-256). Project Settings → 스크립트 속성에서 관리합니다. |
 | 이전 v1 | 탄야깐의 `가온누리 급여명세서 API`(10cw9iQc…, inuricompany 소유)는 그대로 두었습니다. 화면은 v2 주소를 봅니다 |
 
 `action`: `login` · `meta` · `admins` · `rules` · `mothers` · `prefill` · `monthly` · `history.list` · `history.get` · `history.save` · `history.delete` · `setup`
@@ -123,6 +124,12 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `setup` 은 `설정`·`급여설정`·`교통비단가` 탭이 없을 때 기본값으로 만듭니다(여러 번 실행해도 안전).
 - 응답은 `CacheService` 로 10분 캐시해 시트 읽기를 줄입니다(구동 속도).
 
+
+## API v2.2.2 (2026-12-11) — 보안: 비밀값 코드 밖으로
+- 세션 서명키(`SECRET`)와 비밀번호 SHA-256 해시를 `Code.gs` 에서 지우고 스크립트 속성(`PS_SECRET`·`PS_GENERAL_SHA`·`PS_ADMIN_SHA`)에서 읽습니다.
+- `SECRET` 은 새로 만든 32바이트 랜덤 값이라, 예전에 공개된 키로 위조한 `admin` 토큰은 이제 `need_login` 으로 거부됩니다. 비밀번호 자체는 그대로입니다(재로그인 1회만 필요).
+- 속성이 비어 있으면 `meta` 외 모든 요청을 `not_configured` 로 거부합니다.
+- 화면(`payslip.js` v3.5.4)에서도 비밀번호 해시를 없애고 확인은 서버에만 맡깁니다.
 
 ## API v2.2.0 (2026-12-11) — 전자계약 작성 도우미 `people`
 
