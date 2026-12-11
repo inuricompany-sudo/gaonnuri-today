@@ -27,10 +27,12 @@
     /* 모든 행이 같은 열 폭을 씁니다: 산모(왼쪽) — 연결선 — 관리사(오른쪽) — 📩 — 체크박스
        --mw = 일반 행에서 산모·관리사 칸이 차지하는 폭.
        (행 안쪽 폭 - 📩26 - 간격8 - 체크26 - 간격8) 의 34% = 34% - 23.12px */
-    .row{--g:8px;--sms:26px;--chk:26px;
-      --side:calc(var(--sms) + var(--g) + var(--chk) + var(--g));
-      --mw:calc(34% - 23.12px);
-      display:grid;grid-template-columns:var(--mw) minmax(6px,1fr) var(--mw) var(--sms) var(--chk);
+    /* v65 (2026-12-11 이예찬 님 지시): 오늘 줄 오른쪽 끝에 '근무일수/총일수'(00/00) 한 칸.
+       새 칸 폭(--dys 34px)은 산모·관리사 칸(--mw)에서 조금만 덜어 와 이름이 잘리지 않게 합니다. */
+    .row{--g:8px;--sms:26px;--chk:26px;--dys:34px;
+      --side:calc(var(--sms) + var(--g) + var(--chk) + var(--g) + var(--dys) + var(--g));
+      --mw:calc(31% - 18px);
+      display:grid;grid-template-columns:var(--mw) minmax(6px,1fr) var(--mw) var(--sms) var(--chk) var(--dys);
       column-gap:var(--g);align-items:center;
       background:#fff;border:1px solid #e8eae6;border-radius:12px;
       padding:9px 10px;margin:0 10px 7px;min-height:46px}
@@ -51,6 +53,9 @@
       padding:3px 0;margin:-3px 0}
     .mother.tap:active{opacity:.5}
     .line{height:2px;background:#ccd1cb;border-radius:2px;min-width:6px;max-width:100%}
+    /* v65: 오늘 줄 근무일수/총일수 — 위젯 v2.15~v2.17 과 같은 두 자리 고정폭·숫자 정렬 */
+    .days{font-size:11px;font-weight:700;color:#5f6368;text-align:right;white-space:nowrap;
+      font-variant-numeric:tabular-nums;letter-spacing:-.01em;min-width:0}
     .care{text-align:left;font-size:13.5px;font-weight:600;color:#3c4043;white-space:nowrap;min-width:0;
       overflow:hidden;text-overflow:ellipsis;background:none;border:0;padding:0;font-family:inherit;cursor:pointer}
     /* v35: 관리사 이름에 '(카드만)' 이 붙은 표기 — 실근무자가 아니라 바우처 카드 명의자만
@@ -105,7 +110,7 @@
     .row.twin{padding:7px 10px;grid-template-columns:var(--mw) minmax(6px,1fr) calc(var(--mw) + var(--side))}
     .mcell{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:3px;min-width:0}
     .twinmark{font-size:10px;font-weight:700;color:#2e6b2e;background:#e8f3e6;border-radius:6px;padding:1px 5px;line-height:1.4}
-    .tlist{display:grid;grid-template-columns:minmax(0,1fr) var(--sms) var(--chk);column-gap:var(--g);
+    .tlist{display:grid;grid-template-columns:minmax(0,1fr) var(--sms) var(--chk) var(--dys);column-gap:var(--g);
       row-gap:4px;align-items:center;min-width:0}
     .tline{display:contents}
     /* ── v18: 내일 시작 (오늘 목록 아님 · 참고용) ── */
@@ -872,8 +877,73 @@
       var boxes = document.querySelectorAll('.chk input:not([data-normal])');
       var all = boxes.length, on = 0;
       for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) on++;
+      // v65 (2026-12-11 이예찬 님 지시): 종료 탭 '카드체크 8/10 +3' 처럼 오늘 탭도 일반 산모를 '+N' 으로.
+      var normal = document.querySelectorAll('.chk input[data-normal]').length;
       // v28: 주말에 근무표 기록이 없으면 카드체크 0/0 대신 '주말 휴무'로 보여 줍니다.
-      document.getElementById('count').textContent = (IS_WEEKEND && !all) ? '주말 휴무' : '카드체크 ' + on + '/' + all;
+      document.getElementById('count').textContent = (IS_WEEKEND && !all && !normal) ? '주말 휴무'
+        : '카드체크 ' + on + '/' + all + (normal ? ' +' + normal : '');
+    }
+
+    /* ── v65 (2026-12-11 이예찬 님 지시): [오늘] 줄마다 '근무일수/총일수' NN/NN ──
+       위젯 v2.16·v2.17 과 같은 규칙입니다.
+         · 총일수 = 줄 note 의 대괄호 [n]
+         · 바우처 산모 = motherStats[산모].totalDays (카드 찍힌 날 수) — 0 이거나 총일수를 넘으면 00
+         · 일반 산모 = [배정정보] 시작일부터 화면 날짜까지 주말·공휴일을 뺀 영업일 수(총일수 상한)
+       두 자리 고정폭(00/00)은 위젯 v2.15 와 같습니다. */
+    var HOLIDAY_ISO_ = ('2025-01-01 2025-01-27 2025-01-28 2025-01-29 2025-01-30 2025-03-01 2025-03-03 2025-05-05 2025-05-06 2025-06-03 2025-06-06 2025-08-15 2025-10-03 2025-10-05 2025-10-06 2025-10-07 2025-10-08 2025-10-09 2025-12-25 2026-01-01 2026-02-16 2026-02-17 2026-02-18 2026-03-01 2026-03-02 2026-05-01 2026-05-05 2026-05-24 2026-05-25 2026-06-03 2026-06-06 2026-07-17 2026-08-15 2026-08-17 2026-09-24 2026-09-25 2026-09-26 2026-10-03 2026-10-05 2026-10-09 2026-12-25 2027-01-01 2027-02-06 2027-02-07 2027-02-08 2027-02-09 2027-03-01 2027-05-01 2027-05-03 2027-05-05 2027-05-13 2027-06-06 2027-07-17 2027-07-19 2027-08-15 2027-08-16 2027-09-14 2027-09-15 2027-09-16 2027-10-03 2027-10-04 2027-10-09 2027-10-11 2027-12-25 2027-12-27').split(' ');
+    function noteTotal_(note) {
+      var m = /\[\s*(\d{1,3})\s*\]/.exec(String(note == null ? '' : note));
+      return m ? Number(m[1]) : 0;
+    }
+    /* start(포함) ~ end(포함) 영업일 수 — 토·일·공휴일 제외, cap 이 있으면 그 값을 넘지 않음. */
+    function bizDays_(startIso, endIso, cap) {
+      var s = String(startIso || ''), e = String(endIso || ''), iso = s, n = 0, guard = 0, p, dow;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !/^\d{4}-\d{2}-\d{2}$/.test(e)) return 0;
+      while (iso && iso <= e && guard++ < 400) {
+        p = iso.split('-');
+        dow = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]))).getUTCDay();
+        if (dow !== 0 && dow !== 6 && HOLIDAY_ISO_.indexOf(iso) < 0) {
+          n++;
+          if (cap > 0 && n >= cap) break;
+        }
+        iso = isoAddDays_(iso, 1);
+      }
+      return n;
+    }
+    function daysText_(mom, note, isNormal) {
+      if (!mom) return '';
+      var a = (DATA.motherAssign || {})[mom] || {};
+      var nt = String(note == null ? '' : note).trim();
+      if (!nt) nt = String(a.note || '');                 // 위젯처럼 note 가 비면 [배정정보] note
+      var total = noteTotal_(nt), worked = 0, known = false;
+      if (isNormal) {
+        var start = String(a.start || '');
+        if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
+          known = true;
+          worked = bizDays_(start, String(VIEW.date || ''), total);
+        }
+      }
+      if (!known) {
+        var st = (DATA.motherStats || {})[mom] || {};
+        var w = Number(st.totalDays || 0);
+        if (w > 0 && w <= total) { known = true; worked = w; }
+      }
+      return pad2_(known ? worked : 0) + '/' + pad2_(total > 0 ? total : 0);
+    }
+    /* 카드 집계·[배정정보]는 목록보다 늦게 오므로, 칸을 먼저 두고 도착하면 글자만 채웁니다. */
+    function paintDays_() {
+      var els = document.querySelectorAll('.days'), i, el;
+      for (i = 0; i < els.length; i++) {
+        el = els[i];
+        el.textContent = daysText_(el.getAttribute('data-m'), el.getAttribute('data-n') || '',
+          el.getAttribute('data-x') === '1');
+      }
+    }
+    function daysHtml_(it) {
+      var m = (it && it.mother) || '';
+      if (!m) return '<span class="days"></span>';
+      return '<span class="days" data-m="' + esc(m) + '" data-n="' + esc(it.note || '') + '"' +
+        (it.isNormal ? ' data-x="1"' : '') + '></span>';
     }
 
     /* ── 잠금 화면 ── */
@@ -1144,6 +1214,7 @@
         '</div>' +
         '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
         chkHtml(it, idx) +
+        daysHtml_(it) +
       '</div>';
     }
 
@@ -1162,6 +1233,7 @@
           '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) + badge + '</button>' +
           '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
           chkHtml(it, idx) +
+          daysHtml_(it) +
         '</div>';
       }
       var gfixed = !!group[0].isNormal;
@@ -1289,10 +1361,10 @@
       list.innerHTML = html;
       if (VIEW.isPast && isAdmin_()) loadAutomations(false);   // v34: 자동화 ON/OFF 는 이때만 따로 받습니다
       var cEl = document.getElementById('count');
-      if (VIEW.isToday) updateCount();
+      if (VIEW.isToday) { updateCount(); paintDays_(); }
       else if (cEl) cEl.textContent = VIEW.isPast
         ? cardCountText_(data)                       // v34: 어제도 '카드체크 X/Y' (일반 산모는 +N)
-        : ('예정 ' + planCare_(data) + '명');
+        : ('예정 ' + planCare_(data) + '명' + planNormalSuffix_(data));   // v65: 일반 산모 '+M'
       // v34: 문자 안내 문구창은 [오늘] 탭에서만 보입니다. (종료·예정 탭에서는 감춥니다)
       var mbox = document.querySelector('.msgbox');
       if (mbox) mbox.style.display = VIEW.isToday ? '' : 'none';
@@ -1308,6 +1380,16 @@
     function sumCare_(d) { return (d && d.sum && typeof d.sum.caregivers === 'number') ? d.sum.caregivers : 0; }
     function sumMoms_(d) { return (d && d.sum && typeof d.sum.mothers === 'number') ? d.sum.mothers : 0; }
     function planCare_(d) { return (d && d.plan) ? ((d.plan.start || 0) + (d.plan.cont || 0)) : 0; }
+    /* v65 (2026-12-11 이예찬 님 지시): 예정 인원 옆에 일반 산모 수를 '+M' 으로 —
+       종료 탭 '카드체크 8/10 +3' 과 같은 표기입니다. 서버가 준 plan 숫자는 그대로 두고,
+       그 날 새로 시작(startsNext)·계속 진행(continuing) 중 isNormal 인 사람만 셉니다. */
+    function planNormal_(d) {
+      var n = 0, i, a, arr = [(d && d.startsNext) || [], (d && d.continuing) || []];
+      for (a = 0; a < arr.length; a++)
+        for (i = 0; i < arr[a].length; i++) if (arr[a][i] && arr[a][i].isNormal) n++;
+      return n;
+    }
+    function planNormalSuffix_(d) { var n = planNormal_(d); return n ? ' +' + n : ''; }
 
     /* v34: [종료] 화면 카드체크 — 서버가 센 값(sum.card)을 그대로 씁니다.
        checked = 근무표에 이름이 적힌 (산모·관리사) 짝, total = 그 날 배정된 짝,
@@ -2820,7 +2902,7 @@
         STATS_DONE[tab] = { sig: sig, at: STATS_AT };
         STATS_FAILED[tab] = 0;
         saveCache();
-        if (VIEW.isToday) refreshModal(); else repaintList_();   // v62: 예정·종료는 관리사가 늦게 옵니다
+        if (VIEW.isToday) { refreshModal(); paintDays_(); } else repaintList_();   // v62: 예정·종료는 관리사가 늦게 옵니다
         if (STATS_QUEUE) { STATS_QUEUE = false; loadStats(true); }
       }, function () { STATS_BUSY = false; STATS_QUEUE = false; STATS_FAILED[tab] = 1; if (!VIEW.isToday) repaintList_(); });
     }
