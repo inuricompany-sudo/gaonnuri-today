@@ -2110,7 +2110,13 @@ function showPass(msg0, opening) {
         savePin(r.token || '');            // 자동로그인용 30일 토큰 저장 (나가기 때 지움)
         /* v64: 로그인하면 작성 화면의 이름 자료(people)를 자동으로 연결해 둡니다 — 따로 [연결] 없이 자동완성
            (급여명세서 관리자 비밀번호가 전자서명 관리자 비밀번호와 같아, 방금 넣은 비밀번호로 조용히 연결합니다) */
-        try { if (window.EsignPpl && window.EsignPpl.login) window.EsignPpl.login(pw); else if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
+        try {
+          if (window.EsignPpl && window.EsignPpl.login) {
+            var _pr = window.EsignPpl.login(pw);
+            /* v68: 급여명세서 비밀번호가 달라 로그인 연결이 안 되면, 방금 받은 esign 토큰(SID)으로 대신 연결합니다 */
+            if (_pr && _pr.then) _pr.then(function (rr) { if (!rr || !rr.ok) { try { if (window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {} } }).catch(function () {});
+          } else if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm();
+        } catch (e) {}
         if (r.list) return renderDash(r.list);
         return api({ action: 'list', sid: SID }).then(function (l) {
           if (l && l.ok) { if (l.role) saveRole(l.role); return renderDash(l.list); }
