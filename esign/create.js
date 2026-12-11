@@ -1293,7 +1293,7 @@
       '<div class="sub">' + (isCalc(f) ? '자동으로 계산되는 칸입니다.' : (isAuto(f) ? '자동으로 채운 값입니다. 그대로 두거나 고칠 수 있습니다.' : '서류에 인쇄될 값을 적어 주세요.')) + '</div>' +
       (nf > 1 ? '<div class="cf-link">성명·신청인·이용자명처럼 같은 이름이 들어가는 칸 <b>' + nf + '곳</b>에 함께 채웁니다.</div>' : '') +
       '<input id="cf_v" value="' + esc_(v) + '" inputmode="' + (moneyField ? 'numeric' : 'text') + '" autocomplete="off">' +
-      (nf > 1 ? '<label class="cf-only"><input type="checkbox" id="cf_only"' + (String((CF.data.prefill || {})['of:' + f.id] || '') ? ' checked' : '') + '> 이 칸만 다르게 적기</label>' : '') +
+      (nf > 1 ? '<label class="cf-only"><input type="checkbox" id="cf_only"' + (String((CF.data.prefill || {})['ov_' + f.id] || '') ? ' checked' : '') + '> 이 칸만 다르게 적기</label>' : '') +
       (moneyField ? '<div class="cf-pick"><button data-k="clear">지우기</button></div>' : '') +
       '<div class="row2"><button class="btn ghost" id="cf_c">취소</button><button class="btn" id="cf_o">적용</button></div>');
     var inp = sh.querySelector('#cf_v');
@@ -1329,14 +1329,14 @@
        [이 칸만 다르게 적기]를 고르면 그 칸 id 로만 저장해 다른 칸은 그대로 둡니다. */
     if (isName) {
       if (opt && opt.only) {
-        CF.data.prefill['of:' + f.id] = v;
+        CF.data.prefill['ov_' + f.id] = v;
       } else {
-        CF.data.prefill['of:' + f.id] = '';
+        CF.data.prefill['ov_' + f.id] = '';
         CF.data.name = v;
         CF.data.prefill.user = v;
         if (CF.person) CF.person.n = v;
         var nf = nameFields();
-        nf.forEach(function (x) { if (x.id !== f.id) CF.data.prefill['of:' + x.id] = ''; });
+        nf.forEach(function (x) { if (x.id !== f.id) CF.data.prefill['ov_' + x.id] = ''; });
         if (nf.length > 1 && window.toast) toast('같은 이름이 들어가는 ' + nf.length + '곳에 함께 넣었습니다');
       }
     }
@@ -1484,7 +1484,7 @@
   function prefillOv(base) {
     var out = base || {}, pf = CF.data.prefill || {};
     Object.keys(pf).forEach(function (k) {
-      if (k.indexOf('of:') === 0 && String(pf[k] == null ? '' : pf[k]).trim()) out[k] = pf[k];
+      if (k.indexOf('ov_') === 0 && String(pf[k] == null ? '' : pf[k]).trim()) out[k] = pf[k];
     });
     if (dateOk(CF.data.wdate) && cfForm(CF.type) !== 'close') out.wdate = CF.data.wdate;
     return out;
