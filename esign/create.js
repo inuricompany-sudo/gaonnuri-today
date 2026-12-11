@@ -18,6 +18,7 @@
   var PPL_ST = '';        // '' | 'load' | 'ok' | 'need' | 'err'
   var PPL_JOB = null;     // 진행 중인 요청(한 번만)
   var SUG = [];
+  var SUG_TOTAL = 0;
   var SUG_HOLD = false;
 
   /* ------------------------------ 작은 도우미 ------------------------------ */
@@ -569,16 +570,19 @@
         if (!p || !p.n) return false;
         return p.n.indexOf(text) >= 0;
       });
-      /* 이름이 정확히 같은 사람을 먼저, 그다음 진행중·최근 */
+      /* 이름이 정확히 같은 사람 → 이름이 그 글자로 시작 → 포함, 그다음 진행중·최근 */
+      function rank(p) { return p.n === text ? 0 : (p.n.indexOf(text) === 0 ? 1 : 2); }
       list.sort(function (a, b) {
-        var ea = a.n === text ? 0 : 1, eb = b.n === text ? 0 : 1;
+        var ea = rank(a), eb = rank(b);
         if (ea !== eb) return ea - eb;
         var sa = a.st === '진행중' ? 0 : 1, sb = b.st === '진행중' ? 0 : 1;
         if (sa !== sb) return sa - sb;
         return String(b.start || '').localeCompare(String(a.start || ''));
       });
     }
-    SUG = list.slice(0, 12);
+    var MAXSUG = 40;                       /* v64.4: '김'처럼 흔한 글자로도 시트의 산모·관리사가 빠짐없이 보이게 */
+    SUG = list.slice(0, MAXSUG);
+    SUG_TOTAL = list.length;
     if (!SUG.length && PPL_ST === 'load') {
       box.style.display = 'block';
       box.innerHTML = '<div class="none">이름 자료를 불러오는 중입니다…</div>';
@@ -590,7 +594,9 @@
       return;
     }
     box.style.display = 'block';
-    box.innerHTML = SUG.map(function (p, i) {
+    box.innerHTML = (SUG_TOTAL > SUG.length
+      ? '<div class="none" style="text-align:left;padding:6px 10px">' + SUG_TOTAL + '명 중 ' + SUG.length + '명 표시 — 글자를 더 넣어 좁혀 주세요</div>'
+      : '') + SUG.map(function (p, i) {
       var jj = p.j ? maskJ(p.j) : (p.b ? p.b : '');
       var meta = (p.from === '관리사')
         ? [jj, p.ph || '', p.ad || ''].filter(Boolean).join(' · ')
