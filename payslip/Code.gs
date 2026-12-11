@@ -171,15 +171,39 @@ function esignRole_(tok) {
   var c = CacheService.getScriptCache(), ck = 'es_auth_' + sha_(t).slice(0, 24);
   var hit = c.get(ck);
   if (hit) return hit;
+  var txt = '';
   try {
+    /* Apps Script 웹앱은 POST 에 302 로 답하고 결과는 그 주소를 GET 해야 옵니다 */
     var res = UrlFetchApp.fetch(ESIGN_API, {
-      method: 'post', contentType: 'text/plain', muteHttpExceptions: true, followRedirects: true,
+      method: 'post', contentType: 'text/plain', muteHttpExceptions: true, followRedirects: false,
       payload: JSON.stringify({ action: 'list', sid: t })
     });
-    var d = JSON.parse(res.getContentText() || '{}');
-    var rl = String((d && d.ok && d.role) || '');
-    if (rl === 'admin' || rl === 'general') { try { c.put(ck, rl, 1800); } catch (e) {} return rl; }
-  } catch (e) {}
+    var code = res.getResponseCode();
+    txt = res.getContentText() || '';
+    if (code >= 300 && code < 400) {
+      var hd = res.getHeaders() || {}, loc = hd['Location'] || hd['location'];
+      if (loc) {
+        var r2 = UrlFetchApp.fetch(loc, { method: 'get', muteHttpExceptions: true, followRedirects: true });
+        txt = r2.getContentText() || '';
+      }
+    }
+  } catch (e) {
+    try {
+      var r3 = UrlFetchApp.fetch(ESIGN_API, {
+        method: 'post', contentType: 'text/plain', muteHttpExceptions: true, followRedirects: true,
+        payload: JSON.stringify({ action: 'list', sid: t })
+      });
+      txt = r3.getContentText() || '';
+    } catch (e2) { txt = ''; }
+  }
+  if (!txt) return '';
+  try {
+    var d = JSON.parse(txt);
+    if (d && d.ok) {
+      var rl = String(d.role || 'admin');        /* list 가 role 을 주면 그 값, 없으면 통과한 토큰으로 뭅니다 */
+      if (rl === 'admin' || rl === 'general') { try { c.put(ck, rl, 1800); } catch (e3) {} return rl; }
+    }
+  } catch (e4) {}
   return '';
 }
 
