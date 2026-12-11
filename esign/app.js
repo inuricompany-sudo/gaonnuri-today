@@ -2030,6 +2030,7 @@ function autoLogin() {
     if (r && r.ok) {
       SID = tok; saveRole(r.role || '');
       try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
+      try { if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
       return renderDash(r.list);
     }
     clearSavedPin();
@@ -2073,6 +2074,8 @@ function showPass(msg0, opening) {
         SID = r.token || r.sid; saveRole(r.role || '');
         try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
         savePin(r.token || '');            // 자동로그인용 30일 토큰 저장 (나가기 때 지움)
+        /* v64: 로그인하면 작성 화면의 이름 자료(people)를 미리 연결해 둡니다 — 따로 [연결] 없이 자동완성 */
+        try { if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
         if (r.list) return renderDash(r.list);
         return api({ action: 'list', sid: SID }).then(function (l) {
           if (l && l.ok) { if (l.role) saveRole(l.role); return renderDash(l.list); }

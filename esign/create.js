@@ -1,5 +1,6 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-11 v64 (이예찬 님 슬랙 지시 — 로그인만 하면 자료 자동 연결 · 시트 값 그대로)
    2026-12-11 v63 (이예찬 님 슬랙 지시)
    · 보낼 서류(계약서·종료안내문)를 화면에 그대로 띄우고, 그 위 값을 눌러 고칩니다.
    · 이름을 넣으면 산모·관리사 자료(가온누리관리시트·탄야깐 시트)에서 후보를 찾아
@@ -59,15 +60,22 @@
     return m ? { y: m[1], m: m[2], d: m[3] } : { y: '', m: '', d: '' };
   }
 
-  /* ------------------------------ 자료 불러오기 ------------------------------ */
-  function pplGet() {
-    if (PPL_JOB) return PPL_JOB;
-    var sess = ls(SESS_KEY);
-    if (!sess) { PPL_ST = 'need'; return Promise.resolve(null); }
+  /* ------------------------------ 자료 불러오기 ------------------------------
+     v64: 전자서명 앱에 관리자로 로그인하면 그 로그인 토큰(window.SID)만으로 자료가 연결됩니다.
+          (따로 [연결] 버튼을 누르거나 비밀번호를 다시 넣지 않습니다. 새로고침·재진입도 그대로)
+          급여명세서 관리자 세션(30일)이 있으면 그것을 먼저 쓰고, 없거나 만료되면 토큰으로 갑니다.
+     -------------------------------------------------------------------------- */
+  function esignTok() { return String(window.SID || ''); }
+  function pplGet(force) {
+    if (PPL_JOB && !force) return PPL_JOB;
+    var sess = ls(SESS_KEY) || '', tok = esignTok();
+    if (!sess && !tok) { PPL_ST = 'need'; return Promise.resolve(null); }
     PPL_ST = 'load';
+    var body = { action: 'people', session: sess, esign: tok };
+    if (force) body.refresh = true;
     PPL_JOB = fetch(PPL_API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ action: 'people', session: sess })
+      body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok) { PPL = d; PPL_ST = 'ok'; return d; }
       if (d && (d.error === 'need_login' || d.error === 'bad_session')) { ls(SESS_KEY, null); }
@@ -77,6 +85,8 @@
       .then(function (r) { PPL_JOB = null; return r; });
     return PPL_JOB;
   }
+  /* 로그인 직후 미리 불러 둡니다 — 새 문서를 열면 바로 이름 검색이 됩니다 */
+  function pplWarm() { if (!PPL) pplGet(); }
   function pplLogin(pw) {
     return fetch(PPL_API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
@@ -135,13 +145,42 @@
   }
   function workersAll() { return (PPL && PPL.workers) || []; }
 
+  /* '곽서영(카드)' · '강현영지정(지정비X)' · '김용미(계룡)' 같은 표기에서 이름만 남겨 찾습니다 */
+  function normWorkerName(v) {
+    return String(v == null ? '' : v)
+      .replace(/\([^)]*\)/g, ' ').replace(/\[[^\]]*\]/g, ' ')
+      .replace(/관리사님|관리사|님|지정|요청|대타|희망|가능|배정/g, '')
+      .replace(/[0-9]+/g, '').replace(/\s+/g, '').trim();
+  }
   function workerInfo(name) {
-    var n = String(name || '').trim();
+    var n = normWorkerName(name);
     if (!n) return null;
     var ws = workersAll();
-    for (var i = 0; i < ws.length; i++) if (ws[i].n === n) return ws[i];
-    for (var j = 0; j < ws.length; j++) if (ws[j].n && (ws[j].n.indexOf(n) === 0 || n.indexOf(ws[j].n) === 0)) return ws[j];
+    for (var i = 0; i < ws.length; i++) if (normWorkerName(ws[i].n) === n) return ws[i];
+    for (var j = 0; j < ws.length; j++) {
+      var wn = normWorkerName(ws[j].n);
+      if (wn && (wn.indexOf(n) === 0 || n.indexOf(wn) === 0)) return ws[j];
+    }
     return null;
+  }
+  /* 제공인력 목록 — 서버가 관리사목록과 대조해 정리한 wn(이름)·wp(연락처)를 우선 씁니다.
+     C형(쌍둥이)은 담당 2명, 그 밖에는 1명(양식 작성규칙) */
+  function pickWorkers(p, form) {
+    var names = (p && p.wn && p.wn.length) ? p.wn.slice(0) : [p && p.w1, p && p.w2].filter(Boolean);
+    var out = [], seen = {};
+    names.forEach(function (n, i) {
+      var k = normWorkerName(n);
+      if (!k || seen[k]) return;
+      seen[k] = 1;
+      var ph = (p.wp && p.wp[i]) || '';
+      if (!ph) {                       /* 서버가 못 준 경우에만 — 같은 이름이 한 명일 때만 번호를 씁니다 */
+        var w = workerInfo(n);
+        if (w && normWorkerName(w.n) === k) ph = w.ph || '';
+      }
+      out.push({ n: n, ph: ph });
+    });
+    var max = (form === 'sanmo' && /^C/.test(String(p.voucher || '').replace(/\s+/g, ''))) ? 2 : 1;
+    return out.slice(0, max);
   }
 
   /* 바우처 유형 + 일수 → 서비스가격·정부지원·본인부담 (가온누리관리시트 > 2026바우처가격) */
@@ -170,6 +209,26 @@
     }
     var total = (hit.price && hit.price[k]) || ((hit.gov[k] || 0) + (hit.self[k] || 0));
     return { total: total, gov: hit.gov[k] || 0, self: hit.self[k] || 0, days: (hit.days || [])[k] || '', code: hit.code };
+  }
+
+  /* 공휴일 목록(탄야깐 산모관리 > 공휴일) — 자료 응답에 함께 옵니다 */
+  function holidaySet() {
+    var m = {};
+    ((PPL && PPL.holidays) || []).forEach(function (d) { m[d] = 1; });
+    return m;
+  }
+  /* 시작일 포함, 주말·공휴일을 뺀 실제 서비스 일수 (양식 작성규칙) */
+  function workDays(a, b) {
+    var m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a || ''), m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b || '');
+    if (!m1 || !m2) return 0;
+    var d = new Date(+m1[1], +m1[2] - 1, +m1[3]), e = new Date(+m2[1], +m2[2] - 1, +m2[3]);
+    var hol = holidaySet(), n = 0, guard = 0;
+    while (d <= e && guard++ < 800) {
+      var w = d.getDay(), s = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+      if (w !== 0 && w !== 6 && !hol[s]) n++;
+      d.setDate(d.getDate() + 1);
+    }
+    return n;
   }
 
   /* ------------------------------ 문서 정의 ------------------------------ */
@@ -291,6 +350,8 @@
     price_std: '총 가격(기준)', price_auto: '총 가격(자율)', selfp_std: '본인부담(기준)', selfp_auto: '본인부담(자율)'
   };
 
+  window.EsignPpl = { warm: pplWarm, data: function () { return PPL; }, state: function () { return PPL_ST; } };
+
   /* ------------------------------ 화면 ------------------------------ */
   function newCF(type) {
     return {
@@ -347,9 +408,18 @@
 
     q('#cf_back').onclick = function () { window.refreshList && window.refreshList(); };
     q('#cf_type').value = CF.type;
+    function setFindHint() {
+      var qi0 = q('#cf_q');
+      if (!qi0) return;
+      qi0.setAttribute('placeholder', /관리사/.test(String(CF.type || ''))
+        ? '관리사 이름을 넣으면 주민번호·연락처로 골라 채웁니다'
+        : '이름을 넣으면 주민번호로 골라 채웁니다');
+    }
+    setFindHint();
     q('#cf_type').onchange = function () {
       var wasWorker = /관리사/.test(CF.type), nowWorker = /관리사/.test(this.value);
       CF.type = this.value;
+      setFindHint();
       CF.tplId = this.value.indexOf('tpl:') === 0 ? this.value.slice(4) : '';
       if (wasWorker !== nowWorker) {           /* 산모 ↔ 관리사 서류는 받는 분이 달라 새로 시작합니다 */
         var keepType = CF.type;
@@ -445,7 +515,9 @@
     if (!CF.person) {
       who.className = 'cf-who empty';
       if (PPL_ST === 'need') { renderStatus(); return; }
-      who.innerHTML = '<div><div class="big">받는 분을 골라 주세요</div><div class="sub">이름을 넣고 후보에서 주민번호로 고르면 나머지를 채웁니다</div></div>';
+      var wk = /관리사/.test(String(CF.type || ''));
+      who.innerHTML = '<div><div class="big">' + (wk ? '관리사를 골라 주세요' : '받는 분을 골라 주세요') + '</div><div class="sub">' +
+        (wk ? '관리사 이름을 넣고 후보에서 고르면 주민번호·연락처·주소가 채워집니다' : '이름을 넣고 후보에서 주민번호로 고르면 나머지를 채웁니다') + '</div></div>';
       return;
     }
     var p = CF.person;
@@ -478,27 +550,34 @@
     if (!text || CF.person) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
     if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; pplGet().then(function () { var b2 = q('#cf_q'); if (b2 && b2.value.trim()) showSug(b2.value); }); }
     var use = !!(CF && CF.type && CF.type.indexOf('관리사') >= 0);
-    var list = allPeople().filter(function (p) {
-      if (!p || !p.n) return false;
-      return p.n.indexOf(text) >= 0;
-    });
+    var list;
     if (use) {
+      /* v64: 관리사님 계약서식은 산모가 아니라 관리사(관리사목록)에서 고릅니다 */
+      list = [];
       workersAll().forEach(function (w) {
         if (!w || !w.n || w.n.indexOf(text) < 0) return;
-        var dup = list.some(function (x) { return x.n === w.n && digits(x.j) === digits(w.j); });
-        if (!dup) list.push({ n: w.n, j: w.j, ph: w.ph, ad: w.ad, from: '관리사' });
+        list.push({ n: w.n, j: w.j, b: birthOfJumin(w.j), ph: w.ph, ad: w.ad, from: '관리사', st: '' });
+      });
+      list.sort(function (a, b) {
+        var ea = a.n === text ? 0 : (a.n.indexOf(text) === 0 ? 1 : 2);
+        var eb = b.n === text ? 0 : (b.n.indexOf(text) === 0 ? 1 : 2);
+        if (ea !== eb) return ea - eb;
+        return a.n.localeCompare(b.n, 'ko');
+      });
+    } else {
+      list = allPeople().filter(function (p) {
+        if (!p || !p.n) return false;
+        return p.n.indexOf(text) >= 0;
+      });
+      /* 이름이 정확히 같은 사람을 먼저, 그다음 진행중·최근 */
+      list.sort(function (a, b) {
+        var ea = a.n === text ? 0 : 1, eb = b.n === text ? 0 : 1;
+        if (ea !== eb) return ea - eb;
+        var sa = a.st === '진행중' ? 0 : 1, sb = b.st === '진행중' ? 0 : 1;
+        if (sa !== sb) return sa - sb;
+        return String(b.start || '').localeCompare(String(a.start || ''));
       });
     }
-    /* 이름이 정확히 같은 사람을 먼저, 그다음 진행중·최근 */
-    list.sort(function (a, b) {
-      var wa = a.from === '관리사' ? 0 : 1, wb = b.from === '관리사' ? 0 : 1;
-      if (use && wa !== wb) return wa - wb;
-      var ea = a.n === text ? 0 : 1, eb = b.n === text ? 0 : 1;
-      if (ea !== eb) return ea - eb;
-      var sa = a.st === '진행중' ? 0 : 1, sb = b.st === '진행중' ? 0 : 1;
-      if (sa !== sb) return sa - sb;
-      return String(b.start || '').localeCompare(String(a.start || ''));
-    });
     SUG = list.slice(0, 12);
     if (!SUG.length && PPL_ST === 'load') {
       box.style.display = 'block';
@@ -513,7 +592,9 @@
     box.style.display = 'block';
     box.innerHTML = SUG.map(function (p, i) {
       var jj = p.j ? maskJ(p.j) : (p.b ? p.b : '');
-      var meta = [p.rg || '', (p.start ? p.start + ' ~ ' + (p.end || '') : ''), (p.days ? p.days + '일' : '')].filter(Boolean).join(' · ');
+      var meta = (p.from === '관리사')
+        ? [jj, p.ph || '', p.ad || ''].filter(Boolean).join(' · ')
+        : [p.rg || '', (p.start ? p.start + ' ~ ' + (p.end || '') : ''), (p.days ? p.days + '일' : '')].filter(Boolean).join(' · ');
       return '<div class="s" data-i="' + i + '">' +
         '<div><div class="nm">' + esc_(p.n) + '</div>' +
         '<div class="meta">' + esc_(jj || '주민번호 없음') + (meta ? ' · ' + esc_(meta) : '') + '</div></div>' +
@@ -587,10 +668,12 @@
     d.today = {};
     d.prefill = {};
     var form = cfForm(CF.type);
-    var days = Number(digits(p.days)) || daysBetween(d.start, d.end);
-    var who = p.w1 || p.worker || '';
-    who = String(who).split(',')[0].replace(/\([^)]*\)/g, '').trim();
-    var winfo = workerInfo(who);
+    /* 일수: 시트(관리현황 K열·예약현황 일수)가 있으면 그 값을 그대로 쓰고,
+       없을 때만 주말·공휴일을 뺀 실제 근무일수로 셉니다(달력 날짜 차이로 세지 않습니다) */
+    var days = Number(digits(p.days)) || Number(digits(rec && rec.days)) || 0;
+    var wlist = pickWorkers(p, form);
+    var who = wlist[0] ? wlist[0].n : '';
+    var winfo = wlist[0] || null;
 
     if (form === 'sanmo') {
       d.prefill.birth = d.birth;
@@ -600,13 +683,22 @@
         d.prefill.gov = money(pr.gov);
         d.prefill.self = money(pr.self);
         /* 바우처 유형이 단축·표준·연장이면 그 기간 일수로 맞춥니다(금액과 일수가 어긋나지 않게) */
-        if (!rec && Number(pr.days)) days = Number(pr.days);
+        if (!days && Number(pr.days)) days = Number(pr.days);
+      } else if (Number(digits(p.total)) > 0) {
+        /* 바우처가 아닌 일반 건 — 급여및매출현황 총매출이 곧 계약금액(정부지원 0) */
+        var tot = Number(digits(p.total));
+        d.prefill.total = money(tot);
+        d.prefill.gov = '0';
+        d.prefill.self = money(tot);
       }
+      if (!days) days = workDays(d.start, d.end);
       d.prefill.days = days ? String(days) : '';
       d.prefill.worker = who;
       d.prefill.workerPhone = winfo ? winfo.ph : '';
-      var w2 = (String(p.worker || '').split(',')[1] || '').replace(/\([^)]*\)/g, '').trim();
-      if (w2) { d.prefill.worker2 = w2; var w2i = workerInfo(w2); if (w2i) d.prefill.workerPhone2 = w2i.ph; }
+      if (wlist[1]) { d.prefill.worker2 = wlist[1].n; d.prefill.workerPhone2 = wlist[1].ph; }
+      /* 부가서비스(산모추가부담금) — 급여및매출현황 M열에 금액이 있으면 6쪽에 반영 */
+      var addAmt = Number(digits(p.add));
+      if (addAmt > 0) { d.prefill.add = money(addAmt); d.prefill.addMemo = p.addMemo || '부가서비스(산모추가부담금)'; }
       d.prefill.txn = window.txnAuto ? window.txnAuto(d.start) : '';
       d.prefill.jisa = CF.branch === '세종' ? '세종' : '';
       markFilled(['birth', 'p:birth', 'p:days', 'p:total', 'p:gov', 'p:self', 'p:worker', 'p:workerPhone', 'p:worker2', 'p:workerPhone2', 'p:txn', 'name', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
@@ -626,6 +718,7 @@
       markFilled(['p:user', 'p:phone', 'p:worker', 'p:voucher', 'p:term', 'p:endY', 'p:endM', 'p:endD', 'p:applyY', 'p:applyM', 'p:applyD', 'p:beforePeriod', 'p:afterPeriod', 'p:beforeWorker', 'p:afterWorker', 'name', 'phone', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
     } else {
       /* 관리사 계약서식 — 계약기간은 오늘부터 1년(인쇄된 관례), 서류 위에서 고칠 수 있습니다 */
+      d.name = String(p.n || '').replace(/\d+$/, '');     /* 관리사목록 동명이인 구분 숫자(김용미66)는 서류에 쓰지 않습니다 */
       if (!d.start) d.start = todayStr();
       if (!d.end) d.end = addYear(d.start);
       markFilled(['name', 'jumin', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
@@ -645,6 +738,11 @@
       ['days', 'total', 'gov', 'self', 'add', 'addMemo', 'worker', 'workerPhone', 'worker2', 'workerPhone2', 'voucher', 'term'].forEach(function (k) {
         if (pf[k] && !d.prefill[k]) { d.prefill[k] = pf[k]; markFilled(['p:' + k]); }
       });
+      /* 기존 문서의 일수('15일')가 있으면 달력으로 센 값 대신 그 값을 씁니다 */
+      var pfDays = Number(digits(pf.days || pf.term));
+      if (pfDays && cfForm(CF.type) === 'sanmo' && !Number(digits(p.days))) {
+        d.prefill.days = String(pfDays); markFilled(['p:days']);
+      }
       if (cfForm(CF.type) === 'sanmo' && !d.prefill.txn && window.txnAuto) d.prefill.txn = window.txnAuto(d.start);
       renderDoc();
     }).catch(function () { });
