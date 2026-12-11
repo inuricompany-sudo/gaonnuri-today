@@ -16,6 +16,7 @@
   var PPL = null;         // people 자료(산모·관리사·가격표)
   var PPL_ST = '';        // '' | 'load' | 'ok' | 'need' | 'err'
   var SUG = [];
+  var SUG_HOLD = false;
 
   /* ------------------------------ 작은 도우미 ------------------------------ */
   function q(s) { return document.querySelector(s); }
@@ -364,7 +365,7 @@
     /* 이름 찾기 */
     var qi = q('#cf_q');
     qi.addEventListener('input', function () { showSug(this.value); });
-    qi.addEventListener('focus', function () { if (this.value.trim()) showSug(this.value); });
+    qi.addEventListener('focus', function () { if (SUG_HOLD) return; if (this.value.trim()) showSug(this.value); });
     q('#cf_qx').onclick = function () { qi.value = ''; showSug(''); qi.focus(); };
 
     q('#cf_pv').onclick = preview;
@@ -518,6 +519,9 @@
       n.onclick = function () {
         var p = SUG[+n.getAttribute('data-i')];
         box.style.display = 'none';
+        SUG_HOLD = true;
+        try { q('#cf_q').blur(); } catch (e) { }
+        setTimeout(function () { SUG_HOLD = false; }, 500);
         pick(p);
       };
     });
@@ -577,17 +581,15 @@
 
     if (form === 'sanmo') {
       d.prefill.birth = d.birth;
-      d.prefill.days = days ? String(days) : '';
-      if (p.voucher) {
-        var pr = priceFor(p.voucher, days);
-        if (pr) {
-          d.prefill.total = money(pr.total);
-          d.prefill.gov = money(pr.gov);
-          d.prefill.self = money(pr.self);
-          /* 바우처 유형이 단축·표준·연장이면 그 기간 일수로 맞춥니다(금액과 일수가 어긋나지 않게) */
-          if (!rec && Number(pr.days)) days = Number(pr.days);
-        }
+      var pr = p.voucher ? priceFor(p.voucher, days) : null;
+      if (pr) {
+        d.prefill.total = money(pr.total);
+        d.prefill.gov = money(pr.gov);
+        d.prefill.self = money(pr.self);
+        /* 바우처 유형이 단축·표준·연장이면 그 기간 일수로 맞춥니다(금액과 일수가 어긋나지 않게) */
+        if (!rec && Number(pr.days)) days = Number(pr.days);
       }
+      d.prefill.days = days ? String(days) : '';
       d.prefill.worker = who;
       d.prefill.workerPhone = winfo ? winfo.ph : '';
       var w2 = (String(p.worker || '').split(',')[1] || '').replace(/\([^)]*\)/g, '').trim();
