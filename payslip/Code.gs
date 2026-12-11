@@ -823,11 +823,18 @@ function pBook_(by) {
   } catch (e) {}
 }
 /* 2026바우처가격: 유형(소득유형)별 [단축·표준·연장] 기간·가격·정부지원·본인부담 */
-function pTypes_() {
+function pTypes_(dbg) {
   var out = [];
   try {
-    var sh = SpreadsheetApp.openById(MGMT_SS).getSheetByName('2026바우처가격');
-    if (!sh || sh.getLastRow() < 6) return out;
+    var book = SpreadsheetApp.openById(MGMT_SS), sh = book.getSheetByName('2026바우처가격');
+    if (!sh) {
+      var all = book.getSheets();
+      for (var q = 0; q < all.length; q++) {
+        var nm = all[q].getName();
+        if (nm.indexOf('바우처가격') >= 0) { sh = all[q]; break; }
+      }
+    }
+    if (!sh || sh.getLastRow() < 6) { if (dbg) dbg.push('no_sheet'); return out; }
     var v = sh.getRange(6, 1, sh.getLastRow() - 5, 16).getValues();
     var days = ['', '', ''];      // 기간은 묶음 첫 줄에만 적혀 있어 아래로 이어 줍니다
     for (var i = 0; i < v.length; i++) {
@@ -846,7 +853,7 @@ function pTypes_() {
       }
       out.push(row);
     }
-  } catch (e) {}
+  } catch (e) { if (dbg) dbg.push(String(e)); }
   return out;
 }
 function pWorkers_() {
@@ -863,6 +870,10 @@ function pWorkers_() {
     }
   } catch (e) {}
   return out;
+}
+function firstPhone_(v) {
+  var m = String(v || '').replace(/\s+/g, ' ').match(/0\d{1,2}-?\d{3,4}-?\d{4}/);
+  return m ? m[0] : str_(String(v || '').split('\n')[0]);
 }
 function people_(refresh) {
   var c = CacheService.getScriptCache();
@@ -935,10 +946,17 @@ function people_(refresh) {
     if (!o.n) continue;
     if (!o.b) o.b = birthOf_(o.j);
     o.j = str_(o.j); o.days = String(o.days || '').replace(/[^0-9]/g, '');
+    o.ph = firstPhone_(o.ph);
+    var wl = String(o.worker || '').split(/[,·\/]/).map(function (x) { return String(x).replace(/\([^)]*\)/g, '').trim(); });
+    wl = wl.filter(function (x) { return !!x; });
+    o.w1 = wl[0] || ''; o.w2 = wl[1] || '';
+    o.worker = o.worker || '';
     out.push(o);
   }
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
-  var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_() };
+  var dbg = [];
+  var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_(dbg) };
+  if (dbg.length) res.dbg = dbg;
   try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
   return res;
 }
