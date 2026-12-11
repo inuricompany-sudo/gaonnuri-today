@@ -217,10 +217,10 @@
     var v = String(voucher || '').replace(/\s+/g, ' ').trim();
     if (!v) return null;
     var hit = null;
+    var nv = normCode(v);          /* v66: '➀'와 '1'을 같은 것으로 봅니다 (시트 표기 흔들림 대응) */
     for (var i = 0; i < types.length; i++) {
-      var code = String(types[i].code || '');
-      if (code && v.indexOf(code.replace(/\s+/g, '')) >= 0) { hit = types[i]; break; }
-      if (code && code.replace(/\s+/g, '') === v.replace(/\s+/g, '')) { hit = types[i]; break; }
+      var nc = normCode(types[i].code);
+      if (nc && nv.indexOf(nc) >= 0) { hit = types[i]; break; }
     }
     if (!hit) return null;
     var k = -1;
@@ -815,6 +815,9 @@
 
     if (form === 'sanmo') {
       d.prefill.birth = d.birth;
+      /* v66: 이용유형(바우처)을 그대로 담아 둡니다 — 금액 유형 선택에서 지금 유형을 보여 주고,
+         탄야깐 시트 최신화(payload.sheet.voucher)에도 그대로 실립니다 */
+      if (p.voucher) d.prefill.voucher = p.voucher;
       var pr = p.voucher ? priceFor(p.voucher, days) : null;
       if (pr) {
         d.prefill.total = money(pr.total);
@@ -1320,7 +1323,8 @@
     if (s.pf === 'afterPeriod') CF.autoAfter = false;
     if (s.pf && /^(end|apply)[YMD]$/.test(s.pf)) v = digits(v).slice(0, /Y$/.test(s.pf) ? 4 : 2);
     if (!(CF.data.prefill)) CF.data.prefill = {};
-    setSlot(f, v);
+    /* '이 칸만 다르게'는 공통 이름(d.name·prefill.user)을 건드리지 않습니다 */
+    if (!(isName && opt && opt.only)) setSlot(f, v);
     /* v66: 성명·신청인·이용자명 — 한 칸만 적어도 같은 이름이 들어가는 칸이 함께 채워집니다.
        [이 칸만 다르게 적기]를 고르면 그 칸 id 로만 저장해 다른 칸은 그대로 둡니다. */
     if (isName) {
