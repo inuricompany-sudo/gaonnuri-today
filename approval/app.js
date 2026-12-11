@@ -242,8 +242,11 @@ function renderList() {
     var sum = it.summary || '';
     var toLine = '';
     if (it.type === 'health_mail') {
+      /* 보건소 + 사본(nol2521) 두 주소를 모두 적는다 — 카드만 보고 보건소로만 가는 줄 알고 오해하지 않게 */
+      var ccAddr = it.copyTo || 'nol2521@naver.com';
       toLine = '<div class="card-to">' + (it.to
-        ? '→ ' + esc(it.to) + (it.branchName ? ' · ' + esc(it.branchName) : '') +
+        ? '→ <b>' + esc(it.to) + '</b><span class="cc">, ' + esc(ccAddr) + '(사본)</span>' +
+          (it.branchName ? ' · ' + esc(it.branchName) : '') +
           ' · ' + (it.attachCount ? '첨부 ' + it.attachCount + '개' : '첨부 없음')
         : '→ 발송지 아직 없음(준비 전)') + '</div>';
     }
@@ -310,7 +313,7 @@ function openModal(it) {
   $('mType').textContent = it.typeName || it.type || '';
   $('mTarget').textContent = it.target || '(대상자 없음)';
   $('mStatus').innerHTML = statusChip(it.status);
-  $('mToDt').textContent = it.type === 'health_mail' ? '발송지' : (it.type === 'closing_notice' || it.type === 'contract' ? '연락처' : '수신자');
+  $('mToDt').textContent = it.type === 'health_mail' ? '받는 곳(보건소)' : (it.type === 'closing_notice' || it.type === 'contract' ? '연락처' : '수신자');
   $('mTo').textContent = (it.to || '—') + (it.branchName ? '  (' + it.branchName + ')' : '');
   var isMail = it.type === 'health_mail';
   $('mCopyDt').classList.toggle('hidden', !isMail);
