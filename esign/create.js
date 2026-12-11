@@ -549,7 +549,14 @@
     if (!box) return;
     var text = String(qtxt || '').trim();
     if (!text || CF.person) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
-    if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; pplGet().then(function () { var b2 = q('#cf_q'); if (b2 && b2.value.trim()) showSug(b2.value); }); }
+    if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; }
+    if (!PPL) {
+      /* 자료가 늦게 와도 지금 친 이름으로 다시 찾습니다(첫 검색이 계약목록만 보이던 문제) */
+      pplGet().then(function () {
+        var b2 = q('#cf_q');
+        if (b2 && b2.value.trim() && !CF.person) showSug(b2.value);
+      });
+    }
     var use = !!(CF && CF.type && CF.type.indexOf('관리사') >= 0);
     var list;
     if (use) {
