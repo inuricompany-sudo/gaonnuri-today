@@ -958,7 +958,6 @@ function people_(refresh) {
     out.push(o);
   }
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
-  var dbg = [];
   var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_() };
   try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
   return res;
