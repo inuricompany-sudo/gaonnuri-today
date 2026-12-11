@@ -1,5 +1,5 @@
 /**
- * 가온누리 급여명세서 API (v2.2.2 · 2026-12-11 · 최선임)
+ * 가온누리 급여명세서 API (v2.2.3 · 2026-12-11 · 최선임) — v2.2.3: esign 토큰 확인(esignRole_)이 UrlFetchApp 권한(script.external_request) 없이 막히던 문제 수정 · followRedirects: true
  *  - v2.2.1: 전자계약 작성 화면의 '로그인만 하면 자료 자동 연결' — esign 관리자 토큰(esign)으로도 people 을 엽니다.
  *      · 재등록 줄 '동일' 이어받기, 잘못 적힌 주민번호 칸 무시, 관리사 이름 정리(곽서영(카드) → 곽서영),
  *        급여및매출현황 총매출(일반 건 금액)·산모추가부담금(부가서비스), 공휴일 목록을 함께 돌려줍니다.
@@ -22,7 +22,7 @@ var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리�
 var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
 var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';   // 가온누리 전자서명(esign) API (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.2.2';
+var VER = '2.2.3';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -175,7 +175,7 @@ function esignRole_(tok) {
   try {
     /* Apps Script 웹앱은 POST 에 302 로 답하고 결과는 그 주소를 GET 해야 옵니다 */
     var res = UrlFetchApp.fetch(ESIGN_API, {
-      method: 'post', contentType: 'text/plain', muteHttpExceptions: true, followRedirects: false,
+      method: 'post', contentType: 'text/plain', muteHttpExceptions: true, followRedirects: true,
       payload: JSON.stringify({ action: 'list', sid: t })
     });
     var code = res.getResponseCode();
