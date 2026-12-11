@@ -849,10 +849,11 @@
       node.setAttribute('data-f', f.id);
       if (!calc) node.onclick = function () { edit(f); };
     } else if (f.t === 'sign') {
+      /* v64.1: 서명 영역도 수신자 화면과 같은 점선 박스로 표시합니다(예전에는 빨간 '서명' 글자만 보였습니다) */
       node = document.createElement('div');
       node.className = 'f sign edf';
       node.setAttribute('style', st);
-      node.innerHTML = '<span class="lbl">서명</span>';
+      node.innerHTML = '<span class="box"></span><span class="lbl">서명</span><img alt="">';
     } else {
       node = document.createElement('div');
       node.className = 'f ' + (f.t === 'radio' ? 'radio' : 'chk') + ' edf';
