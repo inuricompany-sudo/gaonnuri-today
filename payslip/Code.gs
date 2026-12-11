@@ -823,32 +823,33 @@ function pBook_(by) {
   } catch (e) {}
 }
 /* 2026바우처가격: 유형(소득유형)별 [단축·표준·연장] 기간·가격·정부지원·본인부담 */
-function pTypes_(dbg) {
-  var out = [];
+function pTypes_() {
+  var out = [], seen = {};
   try {
     var book = SpreadsheetApp.openById(MGMT_SS), sh = book.getSheetByName('2026바우처가격');
     if (!sh) {
       var all = book.getSheets();
       for (var q = 0; q < all.length; q++) {
-        var nm = all[q].getName();
-        if (nm.indexOf('바우처가격') >= 0) { sh = all[q]; break; }
+        if (all[q].getName().indexOf('바우처가격') >= 0) { sh = all[q]; break; }
       }
     }
-    if (!sh || sh.getLastRow() < 6) { if (dbg) dbg.push('no_sheet'); return out; }
-    var v = sh.getRange(6, 1, sh.getLastRow() - 5, 16).getValues();
-    var days = ['', '', ''];      // 기간은 묶음 첫 줄에만 적혀 있어 아래로 이어 줍니다
-    if (dbg) { dbg.push('rows:' + v.length + ' sheet:' + sh.getName()); }
+    if (!sh || sh.getLastRow() < 6) return out;
+    /* 칸: A(빈칸) B태아유형 C출산순위 D소득구간 E소득유형 F·G·H 단축·표준·연장 기간
+           I·J·K 가격  L·M 단축 정부·본인  N·O 표준  P·Q 연장 */
+    var v = sh.getRange(6, 1, sh.getLastRow() - 5, 17).getValues();
+    var days = [0, 0, 0];      // 기간은 묶음 첫 줄에만 적혀 있어 아래로 이어 줍니다
     for (var i = 0; i < v.length; i++) {
       var r = v[i];
-      if (num_(r[4])) days = [num_(r[4]), num_(r[5]), num_(r[6])];
-      var code = str_(r[3]);
-      if (dbg && i < 3) dbg.push('code:' + code + '|' + (code.length ? code.charCodeAt(code.length - 1) : -1));
+      if (num_(r[5])) days = [num_(r[5]), num_(r[6]), num_(r[7])];
+      var code = str_(r[4]);
       if (!code) continue;
-      if (!(num_(r[10]) + num_(r[11]) + num_(r[12]) + num_(r[13]))) continue;   // 정부지원·본인부담이 있는 줄만
-      var gp = [num_(r[10]), num_(r[12]), num_(r[14])];
-      var sp = [num_(r[11]), num_(r[13]), num_(r[15])];
-      var pp = [num_(r[7]), num_(r[8]), num_(r[9])];
-      var row = { code: code, days: days, price: [], gov: [], self: [] };
+      var gp = [num_(r[11]), num_(r[13]), num_(r[15])];
+      var sp = [num_(r[12]), num_(r[14]), num_(r[16])];
+      var pp = [num_(r[8]), num_(r[9]), num_(r[10])];
+      if (!(gp[0] + gp[1] + gp[2] + sp[0] + sp[1] + sp[2])) continue;
+      if (seen[code]) continue;
+      seen[code] = 1;
+      var row = { code: code, days: days.slice(), price: [], gov: [], self: [] };
       for (var k = 0; k < 3; k++) {
         row.gov.push(gp[k] || 0);
         row.self.push(sp[k] || 0);
@@ -856,7 +857,7 @@ function pTypes_(dbg) {
       }
       out.push(row);
     }
-  } catch (e) { if (dbg) dbg.push(String(e)); }
+  } catch (e) {}
   return out;
 }
 function pWorkers_() {
@@ -958,8 +959,7 @@ function people_(refresh) {
   }
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
   var dbg = [];
-  var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_(dbg) };
-  if (dbg.length) res.dbg = dbg;
+  var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: pWorkers_(), types: pTypes_() };
   try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
   return res;
 }
