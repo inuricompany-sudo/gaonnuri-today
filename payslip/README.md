@@ -118,6 +118,15 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `setup` 은 `설정`·`급여설정`·`교통비단가` 탭이 없을 때 기본값으로 만듭니다(여러 번 실행해도 안전).
 - 응답은 `CacheService` 로 10분 캐시해 시트 읽기를 줄입니다(구동 속도).
 
+
+## API v2.2.0 (2026-12-11) — 전자계약 작성 도우미 `people`
+
+전자서명 앱(`../esign/`)의 새 작성 화면이 이름 → 주민번호 선택 → 자동완성에 씁니다. 로그인(session)이 있어야 돌려줍니다(10분 캐시).
+
+- `people` → `{ mothers:[{n,j,b,ph,ad,rg,due,st,start,end,days,worker,w1,w2,voucher,periods[]}], workers:[{n,ph,j,ad}], types:[{code,days[],price[],gov[],self[]}] }`
+- 어디서 읽나: `산모정보`·`관리현황`·`2026바우처가격`(가온누리관리시트(메인)), `산모예약현황`(탄야깐 산모관리), `관리사목록`(탄야깐 협업 파일)
+- `2026바우처가격` 칸: A빈칸 / B태아유형 / C출산순위 / D소득구간 / **E소득유형** / F·G·H 단축·표준·연장 기간 / I·J·K 가격 / L·M 단축 정부·본인 / N·O 표준 / P·Q 연장
+
 ## 시트
 
 `가온누리 급여명세서` — `1KIsVvsgzZJjvQIdK_kzv8mP-Ll-6ijGI_e9m-vRYD5A` (inuricompany 소유, 2026-12-09 youjinyena2에 편집 권한 공유)
