@@ -391,7 +391,7 @@
       if (!q('#cf_q')) return;
       renderStatus();
       var cur = q('#cf_q');
-      if (cur && cur.value.trim()) showSug(cur.value);      /* 자료가 늦게 와도 지금 친 이름으로 다시 찾습니다 */
+      if (cur && cur.value.trim() && !CF.person) showSug(cur.value);      /* 자료가 늦게 와도 지금 친 이름으로 다시 찾습니다 */
     });
   }
 
@@ -471,7 +471,7 @@
     var box = q('#cf_sug');
     if (!box) return;
     var text = String(qtxt || '').trim();
-    if (!text) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
+    if (!text || CF.person) { box.style.display = 'none'; box.innerHTML = ''; SUG = []; return; }
     if (!PPL && PPL_ST !== 'need' && PPL_ST !== 'err') { PPL_ST = 'load'; pplGet().then(function () { var b2 = q('#cf_q'); if (b2 && b2.value.trim()) showSug(b2.value); }); }
     var use = !!(CF && CF.type && CF.type.indexOf('관리사') >= 0);
     var list = allPeople().filter(function (p) {
