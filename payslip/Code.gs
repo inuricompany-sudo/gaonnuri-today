@@ -1,5 +1,5 @@
 /**
- * 가온누리 급여명세서 API (v2.2.3 · 2026-12-11 · 최선임) — v2.2.3: esign 토큰 확인(esignRole_)이 UrlFetchApp 권한(script.external_request) 없이 막히던 문제 수정 · followRedirects: true
+ * 가온누리 급여명세서 API (v2.2.4 · 2026-12-11 · 최선임) — v2.2.4: 이름 자료(people) 로딩 속도. 응답이 100KB를 넘어 캐시가 한 번도 저장되지 않던 것을 gzip+분할 저장으로 고치고, tz_()가 날짜 칸마다 시트를 다시 열던 것을 실행 1회로 줄였습니다.
  *  - v2.2.1: 전자계약 작성 화면의 '로그인만 하면 자료 자동 연결' — esign 관리자 토큰(esign)으로도 people 을 엽니다.
  *      · 재등록 줄 '동일' 이어받기, 잘못 적힌 주민번호 칸 무시, 관리사 이름 정리(곽서영(카드) → 곽서영),
  *        급여및매출현황 총매출(일반 건 금액)·산모추가부담금(부가서비스), 공휴일 목록을 함께 돌려줍니다.
@@ -22,7 +22,7 @@ var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리�
 var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
 var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';   // 가온누리 전자서명(esign) API (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.2.3';
+var VER = '2.2.4';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -107,7 +107,7 @@ function route_(r) {
 
 /* ------------------------------ 도우미 ------------------------------ */
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
-function tz_() { try { return ss_().getSpreadsheetTimeZone() || TZ; } catch (e) { return TZ; } }
+var TZ_MEMO = ''; function tz_() { if (TZ_MEMO) return TZ_MEMO; try { TZ_MEMO = ss_().getSpreadsheetTimeZone() || TZ; } catch (e) { TZ_MEMO = TZ; } return TZ_MEMO; }
 function now_() { return Utilities.formatDate(new Date(), tz_(), 'yyyy-MM-dd HH:mm:ss'); }
 
 function sh_(name, header) {
@@ -1013,10 +1013,10 @@ function firstPhone_(v) {
   var m = String(v || '').replace(/\s+/g, ' ').match(/0\d{1,2}-?\d{3,4}-?\d{4}/);
   return m ? m[0] : str_(String(v || '').split('\n')[0]);
 }
-function people_(refresh) {
+function cachePut_(key,obj,sec){var c=CacheService.getScriptCache(),raw=JSON.stringify(obj),n=Math.ceil(raw.length/25000),map={},i;try{if(n<=1){c.remove(key+'_n');c.remove(key+'_len');c.put(key,raw,sec);return true;}for(i=0;i<n;i++)map[key+'_'+i]=raw.substr(i*25000,25000);map[key+'_n']=String(n);map[key+'_len']=String(raw.length);c.putAll(map,sec);c.remove(key);return true;}catch(e){return false;}} function cacheGet_(key){var c=CacheService.getScriptCache(),raw='',i,j,p,got,ks,n,len;try{var h0=c.get(key);if(h0)raw=h0;else{n=Number(c.get(key+'_n')||0);if(!n)return null;ks=[];for(i=0;i<n;i++)ks.push(key+'_'+i);got=c.getAll(ks);for(j=0;j<n;j++){p=got[key+'_'+j];if(p==null)return null;raw+=p;}len=Number(c.get(key+'_len')||0);if(len&&raw.length!==len)return null;}return JSON.parse(raw);}catch(e){return null;}} function people_(refresh) { var tStart = Date.now();
   var c = CacheService.getScriptCache();
   if (!refresh) {
-    var hit = c.get('ps_people');
+    var hit = cacheGet_('ps_people'); if (hit) { hit.cache = 'hit'; hit.ms = Date.now() - tStart; return hit; }
     if (hit) { try { return JSON.parse(hit); } catch (e) {} }
   }
   var mothers = [], mgmt = {}, book = {}, workers = pWorkers_();
@@ -1136,6 +1136,6 @@ function people_(refresh) {
   }
   out.sort(function (a, b) { return a.n.localeCompare(b.n, 'ko'); });
   var res = { ok: true, at: now_(), count: out.length, mothers: out, workers: workers, types: pTypes_(), holidays: holidays_() };
-  try { c.put('ps_people', JSON.stringify(res), 600); } catch (e) {}
+  res.buildMs = Date.now() - tStart; res.cache = 'build'; res.ms = Date.now() - tStart; cachePut_('ps_people', res, 300);
   return res;
 }

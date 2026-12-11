@@ -1,5 +1,6 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-11 v65 (예찬 님 지시 — 이름 자료 로딩 속도: 탭 세션 5분 캐시로 즉시 열기)
    2026-12-11 v64 (이예찬 님 슬랙 지시 — 로그인만 하면 자료 자동 연결 · 시트 값 그대로)
    2026-12-11 v63 (이예찬 님 슬랙 지시)
    · 보낼 서류(계약서·종료안내문)를 화면에 그대로 띄우고, 그 위 값을 눌러 고칩니다.
@@ -67,7 +68,25 @@
           급여명세서 관리자 세션(30일)이 있으면 그것을 먼저 쓰고, 없거나 만료되면 토큰으로 갑니다.
      -------------------------------------------------------------------------- */
   function esignTok() { return String(window.SID || ''); }
+  /* v65: 한 번 받은 이름 자료를 탭 세션에 5분 동안 두고 씁니다.
+     새 문서를 열거나 화면을 다시 그릴 때 서버를 기다리지 않고 바로 이름 검색이 됩니다.
+     (5분이 지나면 다시 받아 옵니다 — 서버도 5분 캐시라 대개 1초 안에 옵니다) */
+  var PPL_LS = 'es_ppl_cache_v1', PPL_TTL = 5 * 60 * 1000;
+  function pplReadCache() {
+    try {
+      var o = JSON.parse(window.sessionStorage.getItem(PPL_LS) || 'null');
+      if (o && o.d && o.d.mothers && o.t && (Date.now() - o.t) < PPL_TTL) return o.d;
+    } catch (e) { }
+    return null;
+  }
+  function pplWriteCache(d) {
+    try { window.sessionStorage.setItem(PPL_LS, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { }
+  }
   function pplGet(force) {
+    if (!force && !PPL) {
+      var c0 = pplReadCache();
+      if (c0) { PPL = c0; PPL_ST = 'ok'; return Promise.resolve(c0); }
+    }
     if (PPL_JOB && !force) return PPL_JOB;
     var sess = ls(SESS_KEY) || '', tok = esignTok();
     if (!sess && !tok) { PPL_ST = 'need'; return Promise.resolve(null); }
@@ -78,8 +97,8 @@
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) { PPL = d; PPL_ST = 'ok'; return d; }
-      if (d && (d.error === 'need_login' || d.error === 'bad_session')) { ls(SESS_KEY, null); }
+      if (d && d.ok) { PPL = d; PPL_ST = 'ok'; pplWriteCache(d); return d; }
+      if (d && (d.error === 'need_login' || d.error === 'bad_session')) { ls(SESS_KEY, null); try { window.sessionStorage.removeItem(PPL_LS); } catch (e0) { } }
       PPL_ST = 'need';
       return null;
     }).catch(function () { PPL_ST = 'err'; return null; })

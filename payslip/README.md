@@ -111,7 +111,7 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 | --- | --- |
 | 프로젝트 | `가온누리 급여명세서 API (v2)` — youjinyena2 소유 (스크립트 ID `10Osw4kYq8PD1z_iyB-tnvwl_wWG94bhWR6LWvKTY765kyD9gA1zeZlRT`) |
 | 배포(exec) | `https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec` |
-| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 11 (v2.2.3) |
+| 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 13 (v2.2.4) |
 | 소스 | 이 폴더의 `Code.gs` (배포본과 같은 내용) |
 | 비밀값 | 코드에 두지 않고 **스크립트 속성**에 둡니다: `PS_SECRET`(세션 서명키·32바이트 랜덤), `PS_GENERAL_SHA`·`PS_ADMIN_SHA`(비밀번호 SHA-256). Project Settings → 스크립트 속성에서 관리합니다. |
 | 이전 v1 | 탄야깐의 `가온누리 급여명세서 API`(10cw9iQc…, inuricompany 소유)는 그대로 두었습니다. 화면은 v2 주소를 봅니다 |
@@ -124,6 +124,22 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `setup` 은 `설정`·`급여설정`·`교통비단가` 탭이 없을 때 기본값으로 만듭니다(여러 번 실행해도 안전).
 - 응답은 `CacheService` 로 10분 캐시해 시트 읽기를 줄입니다(구동 속도).
 
+
+## API v2.2.4 (2026-12-11) — 이름 자료(people) 로딩 속도
+- **원인 1**: `people` 응답이 약 198KB인데 `CacheService`는 **값 하나를 100KB까지만** 저장합니다. `c.put` 이 매번 예외로 떨어져 캐시가 한 번도 저장되지 않았고, 그래서 요청마다 시트 7곳을 다시 읽었습니다(실측 **9.99~14.56초**).
+- **원인 2**: `stamp_()` → `tz_()` 가 날짜 칸마다 `SpreadsheetApp.openById(SHEET_ID)` 로 급여명세서 시트를 다시 열었습니다(people 한 번에 1,000번 이상).
+- **조치**
+  - `cachePut_()` / `cacheGet_()`: JSON을 압축한 뒤 **90KB(문자 기준 25,000자)씩 나눠** `ps_people_N`·`ps_people_n`·`ps_people_len` 에 저장하고, 읽을 때 이어 붙여 길이까지 확인합니다. TTL 5분(300초), `refresh:true` 로 즉시 갱신.
+  - `tz_()`: 실행 1회만 읽도록 메모(`TZ_MEMO`).
+  - 응답에 `cache`(`hit`/`build`)·`ms`·`buildMs` 를 넣어 어느 경로로 몇 ms에 답했는지 보이게 했습니다.
+- **실측 (라이브 /exec, 로그인 세션)**
+
+  | | 개선 전 (v2.2.3) | 개선 후 (v2.2.4) |
+  | --- | --- | --- |
+  | 같은 요청 반복 | 9.99 ~ 14.56초 (매번 시트 재읽기) | **0.98 ~ 1.25초** (캐시 적중, 스크립트 내부 105~246ms) |
+  | 캐시 만료 뒤 첫 요청 | 13.81초 | **7.27초** (`buildMs`) |
+
+- 주의: `cachePut_`/`cacheGet_` 와 `people_` 머리 부분은 Apps Script 편집기에서 **찾기/바꾸기로 한 줄씩** 넣느라 한 줄로 되어 있습니다(동작에는 영향 없음). 다음에 정리할 때 줄을 나눠도 됩니다.
 
 ## API v2.2.3 (2026-12-11) — 전자계약 자동 자료연결 복구
 - `esignRole_()`(전자서명 관리자 토큰 `esign` 으로 `people` 허용)이 **막혀 있던 원인**: 이 스크립트의 OAuth 권한에 `script.external_request` 가 없어 `UrlFetchApp` 호출이 예외로 떨어졌습니다.
