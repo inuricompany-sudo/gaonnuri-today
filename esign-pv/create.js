@@ -86,9 +86,12 @@
 
   /* 계약목록(이미 만든 문서)도 사람 후보로 씁니다 — 금액·관리사가 이미 들어 있어요 */
   function pplFromDocs() {
-    var list = (window._lastList || []), out = [];
+    var list = (window._lastList || []), out = [], seen = {};
     list.forEach(function (c) {
       if (!c || !c.name) return;
+      var k = c.name + '|' + digits(c.jumin || c.birth) + '|' + (c.start || '');
+      if (seen[k]) return;
+      seen[k] = 1;
       out.push({
         n: c.name, j: c.jumin || '', b: c.birth || '', ph: c.phone || '', ad: c.address || '',
         start: c.start || '', end: c.end || '', token: c.token, st: '계약 ' + (c.status || ''),
@@ -112,8 +115,13 @@
     pplFromDocs().forEach(function (d) {
       var k = key(d);
       if (seen[k]) return;
-      /* 같은 이름·같은 생년이면 계약 쪽은 건너뜁니다 */
-      var dup = out.some(function (o) { return o.n === d.n && (digits(o.j || o.b) || 'x') === (digits(d.j || d.b) || 'y'); });
+      /* 같은 이름이면서 주민번호·생년월일이 같거나, 계약 쪽에 인적사항이 없으면 건너뜁니다 */
+      var dup = out.some(function (o) {
+        if (o.n !== d.n) return false;
+        if (digits(o.j) && digits(d.j)) return digits(o.j) === digits(d.j);
+        if (o.b && d.b) return o.b === d.b;
+        return !d.j && !d.b;
+      });
       if (dup) return;
       seen[k] = 1;
       out.push(d);
@@ -588,7 +596,7 @@
     var fields = fieldsOf(form).filter(function (f) { return pages.indexOf(f.p) >= 0; });
     DOC = { pages: pages, fields: fields, form: form, els: {}, branch: branch };
     box.innerHTML = '<div class="cf-hint" id="cf_hint">서류 위 값을 <b>누르면 그 자리에서</b> 고칠 수 있습니다. 파란 점선은 <b>자동으로 채운 값</b>, 회색 점선은 계산값입니다.</div>' +
-      '<div class="docwrap" id="cf_pages"></div>';
+      '<div class="docwrap" id="cf_pages" style="display:flex;flex-direction:column;align-items:center;gap:14px"></div>';
     var pv = q('#cf_pages');
     var head = '';
     if (form === 'sanmo') {
@@ -623,6 +631,14 @@
         };
       }
       layout();
+      if (CF.person) {
+        var target = null;
+        for (var q2 = 0; q2 < pages.length; q2++) {
+          if (fields.some(function (f) { return f.p === pages[q2] && f.t === 'text'; })) { target = pages[q2]; break; }
+        }
+        var node = target && q('#cf_pages .page[data-p="' + target + '"]');
+        if (node && node.scrollIntoView) setTimeout(function () { node.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+      }
     }).catch(function () {
       var b = q('#cf_doc');
       if (b) b.innerHTML = '<div class="cf-hint" style="color:#b91c1c">서류를 불러오지 못했습니다. 새로고침해 주세요.</div>';
