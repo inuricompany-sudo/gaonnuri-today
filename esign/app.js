@@ -73,6 +73,10 @@
           ③ sanmo_sejong.pdf 4쪽 `소재지·연락처` — 논산 주소(042-980-2779)로 남아 있던 것을
              제공자 등록신청서·세종시 제공기관 목록의 봄다움 본사 주소
              `세종특별자치시 소담로 93, 4층 411호(아이콤스타시티타워)` / `044-865-0212`로 수정.
+   · v67(2026-12-11, 탄야깐): '서명 제출'이 '제출에 실패했습니다'로 막히던 문제 대응 —
+          서버는 서명 그림이 800자 미만이면 조용히 거절(sign_required)했는데, 화면은 '필수 7/7'로
+          통과시켜 원인을 알 수 없었습니다. ① 서명이 너무 작으면 서명 칸에서 바로 알려 주고,
+          ② 제출이 실패하면 서버가 알려 준 이유를 화면에 표시합니다(콘솔에도 남김).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -1308,6 +1312,9 @@ function openSignPad(f) {
     if (!drawn) { toast('서명을 먼저 해 주세요'); return; }
     var data = trimCanvas(cv);
     if (!data) { toast('서명을 먼저 해 주세요'); return; }
+    /* v67: 아주 작은 점만 찍으면 서버가 서명으로 받지 않습니다(내부 기준 250자).
+       그대로 보내면 '필수 7/7'인데도 제출이 실패해 원인을 알 수 없으므로, 여기서 먼저 알려 줍니다. */
+    if (data.length < 400) { toast('서명이 너무 작습니다. 칸 안에 조금 더 크게 서명해 주세요'); return; }
     sheet.remove();
     applySignAll(data, f.id);
     afterSignApply();
@@ -1445,8 +1452,9 @@ function doSubmit() {
       showDone(results);
       return;
     }
+    try { console.warn('[esign] 제출 실패', results); } catch (e) { }
     if (results.length === 1) {
-      toast(bad[0].error === 'already_done' ? '이미 저장된 계약서입니다' : '제출에 실패했습니다. 다시 시도해 주세요');
+      toast(submitErrorText(bad[0].error));
       return;
     }
     showSubmitPartial(results);
@@ -1455,6 +1463,24 @@ function doSubmit() {
     toast('제출 중 오류가 발생했습니다. 다시 시도해 주세요.');
     console.error(e);
   });
+}
+
+/* v67: 서버가 돌려준 실패 이유를 사람이 읽을 수 있는 문장으로 — '제출에 실패했습니다'만 보이면
+   무엇을 고쳐야 하는지 알 수 없어, 원인을 화면에 그대로 표시합니다. */
+function submitErrorText(code) {
+  var m = {
+    already_done: '이미 저장된 계약서입니다',
+    sign_required: '서명이 서버로 전달되지 않았습니다 — 서명 칸에서 다시 서명해 주세요',
+    consent_required: '동의 체크가 서버로 전달되지 않았습니다 — 체크를 다시 확인해 주세요',
+    pdf_invalid: '문서(PDF)가 서버로 제대로 전달되지 않았습니다 — 다시 시도해 주세요',
+    not_found: '문서를 찾을 수 없습니다(목록에서 삭제되었을 수 있습니다)',
+    template_missing: '문서 양식을 찾을 수 없습니다',
+    unauthorized: '권한이 없습니다 — 다시 로그인해 주세요',
+    server_error: '서버에서 처리하지 못했습니다 — 잠시 후 다시 시도해 주세요'
+  };
+  if (!code) return '제출에 실패했습니다. 다시 시도해 주세요';
+  if (/^(HTTP|network)/i.test(code)) return '서버에 연결하지 못했습니다 — 잠시 후 다시 시도해 주세요 (' + String(code).slice(0, 40) + ')';
+  return '제출에 실패했습니다: ' + (m[code] || code);
 }
 
 function showSubmitPartial(results) {      // 두 건 중 한 건만 저장된 경우
