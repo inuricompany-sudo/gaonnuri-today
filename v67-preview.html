@@ -1108,6 +1108,7 @@
        서버가 아직 tag 를 모르는 버전이어도(무시) 지금처럼 동작합니다 — 오류가 나지 않습니다. */
     var CARD_TAG = '';                        // '' | '(카드)' | '(소급)'  — [오늘] 체크 한 건에만 적용
     var TAG_NAME = { '': '실근무', '(카드)': '카드만', '(소급)': '소급' };
+    var TAG_INS = { '': '실근무로', '(카드)': '카드만으로', '(소급)': '소급으로' };   // 문장에 넣을 때
     function tagCls_(tag) { return tag === '(카드)' ? 'card' : (tag === '(소급)' ? 'retro' : ''); }
     /* '이소원(카드)' → { name:'이소원', tag:'(카드)' }  (근무표 칸에 적힌 표기를 이름과 표기로 나눔) */
     function tagSplit_(s) {
@@ -1147,7 +1148,7 @@
       return '<div class="tagbar' + (CARD_TAG ? ' warn' : '') + '" id="tagbar">' +
         '<span class="tbl">체크 구분</span>' +
         '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b> 로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
+        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
       '</div>';
     }
     /* 구분을 바꿀 때 목록을 다시 그리지 않고 이 줄만 고칩니다. (스크롤·체크 상태 유지) */
@@ -1157,7 +1158,7 @@
         bar.className = 'tagbar' + (CARD_TAG ? ' warn' : '');
         bar.innerHTML = '<span class="tbl">체크 구분</span>' +
           '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b> 로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
+          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
       }
       var cls = tagCls_(CARD_TAG);
       document.body.className = String(document.body.className || '').replace(/\s*tagmode-\w+/g, '') +
@@ -3291,7 +3292,7 @@
         if (cb.checked && tag) {
           CARD_TAG = '';
           paintTagBar_();
-          toast(TAG_NAME[tag] + ' 로 기록했어요 — 다음 체크는 실근무예요');
+          toast(TAG_INS[tag] + ' 기록했어요 — 다음 체크는 실근무예요');
         }
       }, function (e) {
         PENDING--;
@@ -4137,7 +4138,7 @@
     }
     /* v67: 고른 구분을 단추 글자에 그대로 씁니다 — 누르기 전에 무엇이 적힐지 보이게. */
     function retroAddLabel_() {
-      return RETRO.tag ? ('+ ' + TAG_NAME[RETRO.tag] + '로 넣기') : '+ 소급 추가';
+      return RETRO.tag ? ('+ ' + TAG_INS[RETRO.tag] + ' 넣기') : '+ 소급 추가';
     }
     function paintRetroTag_() {
       var box = document.querySelector('.retro');
@@ -4170,7 +4171,7 @@
           RETRO.mother = mother; RETRO.date = date; RETRO.helper = helper;
           if (checked) {
             toast(r.already ? (r.message || '이미 그 날짜에 기록돼 있어요')
-              : (tag ? (TAG_NAME[tag] + ' 로 기록했어요') : '소급 기록을 추가했어요'));
+              : (tag ? (TAG_INS[tag] + ' 기록했어요') : '소급 기록을 추가했어요'));
             RETRO.tag = '';          // v67: 한 건 넣은 뒤에는 다시 기본(실근무)으로
           } else toast('기록을 지웠어요');
           refreshModal();
