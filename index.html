@@ -116,8 +116,8 @@
     .tagbar .tb{flex:1 1 0;min-width:0;height:30px;border:1px solid #dfe4de;background:#fff;border-radius:9px;
       font-family:inherit;font-size:12px;font-weight:700;color:#5f6368;padding:0 4px;white-space:nowrap}
     .tagbar .tb.on{background:#eaf4e8;border-color:#2e7d32;color:#1f5d21;box-shadow:inset 0 0 0 1px #2e7d32}
-    .tagbar .tb.on.card{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
-    .tagbar .tb.on.retro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
+    .tagbar .tb.on.tagcard{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
+    .tagbar .tb.on.tagretro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
     .tagbar.warn{background:#fff8ee;border-color:#f0d5aa}
     .tagbar .thint{display:none;flex:1 1 100%;font-size:10.5px;color:#8a5300;line-height:1.45}
     .tagbar.warn .thint{display:block}
@@ -126,8 +126,8 @@
     body.tagmode-retro .row .chk input:not(:checked) + .mark{border-color:#3b6ea5;border-style:dashed}
     /* 근무표 칸에 적힌 '(카드)'·'(소급)' 꼬리 — 모달 날짜별 칩 옆에 작게 */
     .chip .ctag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:0 4px;line-height:1.6;white-space:nowrap}
-    .chip .ctag.card{background:#fdf3e0;color:#8a5300}
-    .chip .ctag.retro{background:#e8eef6;color:#2f4f6f}
+    .chip .ctag.tagcard{background:#fdf3e0;color:#8a5300}
+    .chip .ctag.tagretro{background:#e8eef6;color:#2f4f6f}
     /* v16: 모달의 '일반' 배지 (쌍둥이 배지와 같은 모양) */
     .nbadge{font-size:10px;font-weight:700;color:#2f4f6f;background:#e8eef6;border-radius:6px;
       padding:1px 5px;line-height:1.4}
@@ -226,8 +226,8 @@
     .retro .rtb{flex:1 1 0;min-width:0;height:32px;border:1px solid #dfe4de;background:#fff;border-radius:9px;
       font-family:inherit;font-size:12px;font-weight:700;color:#5f6368;padding:0 4px;white-space:nowrap}
     .retro .rtb.on{background:#eaf4e8;border-color:#2e7d32;color:#1f5d21;box-shadow:inset 0 0 0 1px #2e7d32}
-    .retro .rtb.on.card{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
-    .retro .rtb.on.retro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
+    .retro .rtb.on.tagcard{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
+    .retro .rtb.on.tagretro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
     .mnone{padding:24px 6px;text-align:center;color:#8a8f8a;font-size:13px;line-height:1.6}
     .st.ok{background:#e8f3e6;color:#2e6b2e}
     .st.expired{background:#fdecea;color:#D93025}
@@ -1109,7 +1109,8 @@
     var CARD_TAG = '';                        // '' | '(카드)' | '(소급)'  — [오늘] 체크 한 건에만 적용
     var TAG_NAME = { '': '실근무', '(카드)': '카드만', '(소급)': '소급' };
     var TAG_INS = { '': '실근무로', '(카드)': '카드만으로', '(소급)': '소급으로' };   // 문장에 넣을 때
-    function tagCls_(tag) { return tag === '(카드)' ? 'card' : (tag === '(소급)' ? 'retro' : ''); }
+    var TAG_PART = { '': '로', '(카드)': '로', '(소급)': '으로' };                     // '(카드)'·'(소급)' 뒤 조사
+    function tagCls_(tag) { return tag === '(카드)' ? 'tagcard' : (tag === '(소급)' ? 'tagretro' : ''); }
     /* '이소원(카드)' → { name:'이소원', tag:'(카드)' }  (근무표 칸에 적힌 표기를 이름과 표기로 나눔) */
     function tagSplit_(s) {
       var t = String(s == null ? '' : s).trim();
@@ -1148,7 +1149,7 @@
       return '<div class="tagbar' + (CARD_TAG ? ' warn' : '') + '" id="tagbar">' +
         '<span class="tbl">체크 구분</span>' +
         '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
+        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
       '</div>';
     }
     /* 구분을 바꿀 때 목록을 다시 그리지 않고 이 줄만 고칩니다. (스크롤·체크 상태 유지) */
@@ -1158,11 +1159,11 @@
         bar.className = 'tagbar' + (CARD_TAG ? ' warn' : '');
         bar.innerHTML = '<span class="tbl">체크 구분</span>' +
           '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
+          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
       }
-      var cls = tagCls_(CARD_TAG);
+      var mode = CARD_TAG === '(카드)' ? 'card' : (CARD_TAG === '(소급)' ? 'retro' : '');
       document.body.className = String(document.body.className || '').replace(/\s*tagmode-\w+/g, '') +
-        (cls ? ' tagmode-' + cls : '');
+        (mode ? ' tagmode-' + mode : '');
     }
 
     /* ── 화면 그리기 ── */
@@ -1466,6 +1467,7 @@
         html += tomorrowSection(data);   // v18: 내일 시작 (있을 때만)
       }
       list.innerHTML = html;
+      paintTagBar_();   // v67: 오늘 탭이 아니거나 보기 전용이면 구분 줄이 없으므로 몸통 표시만 정리합니다
       if (VIEW.isPast && isAdmin_()) loadAutomations(false);   // v34: 자동화 ON/OFF 는 이때만 따로 받습니다
       var cEl = document.getElementById('count');
       if (VIEW.isToday) { updateCount(); paintDays_(); }
@@ -4141,7 +4143,7 @@
       return RETRO.tag ? ('+ ' + TAG_INS[RETRO.tag] + ' 넣기') : '+ 소급 추가';
     }
     function paintRetroTag_() {
-      var box = document.querySelector('.retro');
+      var box = document.querySelector('.sheetbox .retro');
       if (box) {
         var g = box.querySelector('.rtags'), bs, i;
         if (g) g.innerHTML = '<span class="rlbl">구분</span>' + tagButtons_(TAG_LIST, RETRO.tag || '', 'rtag');
