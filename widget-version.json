@@ -1,9 +1,9 @@
 {
-  "versionCode": 34,
-  "versionName": "2.18",
+  "versionCode": 35,
+  "versionName": "2.19",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.18 — 급여명세서의 [카톡으로 보내기]·[PNG 저장]이 \"이 링크를 열 수 있는 앱이 없습니다.\" 로 실패하던 것을 고쳤습니다. ① 카톡 공유가 여는 intent:// 주소(…scheme=kakaolink;package=com.kakao.talk…)를 안드로이드 규칙대로 풀어 카카오톡 선택창이 열립니다(카톡이 없으면 설치 화면으로 안내). ② PNG 저장은 브라우저로 넘기지 않고 앱이 갤러리(사진 > 가온누리)에 바로 저장합니다. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 129건·APK 검증 통과. versionCode 34.",
-  "size": 102724,
-  "sha256": "9e1a31b611722aba4e2570c192db80cf39015cfd95ed5d59af49d82077693ce6",
-  "updatedAt": "2026-12-11"
+  "notes": "v2.19 — 일반산모는 종료 열에서도 흰색으로 보입니다. 바우처가 '일반'·'일반예정'인 산모는 종료안내문과 보건소 메일을 보내지 않으므로 그 두 가지를 '문제 없음'으로 보고, 자부담금에 문제가 없으면 흰색으로 씁니다(자부담금이 아직이면 그때만 빨강). 바우처 산모의 색 규칙은 그대로입니다. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 135건 통과. versionCode 35.",
+  "size": 103052,
+  "sha256": "ec836dec6cfd0bc6ec2a6c241b64ed0f40b5e42f60112563a2a47db1b6339f45",
+  "updatedAt": "2026-12-12"
 }
