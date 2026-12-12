@@ -1,5 +1,5 @@
 /* 태국어 첫걸음 — 오프라인 캐시 (PWA) */
-const CACHE = 'thai-learner-v1.0.0';
+const CACHE = 'thai-learner-v1.0.1';
 const ASSETS = [
   './',
   './index.html',
