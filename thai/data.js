@@ -1,6 +1,6 @@
 /* 태국어 첫걸음 — 커리큘럼 데이터 (왕초보 6유닛) */
 window.THAI_DATA = {
-  version: "1.0.0",
+  version: "1.1.0",
   updated: "2026-12-12",
   units: [
     {
