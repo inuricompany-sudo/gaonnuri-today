@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="태국어 첫걸음">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6FDD12"/>
+      <stop offset="1" stop-color="#48B400"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#g)"/>
+  <circle cx="256" cy="252" r="188" fill="#FFFFFF" opacity="0.10"/>
+  <g transform="translate(127.3 392.8) scale(0.44 -0.44)">
+    <path d="M76 0V190Q76 253 104.0 281.5Q132 310 175 321L176 324L66 366V399Q66 440 93.0 476.5Q120 513 170.5 535.5Q221 558 291 558Q352 558 404.0 538.5Q456 519 487.5 477.5Q519 436 519 369V0H430V360Q430 427 389.5 455.5Q349 484 290 484Q229 484 193.0 458.5Q157 433 157 394L265 340L257 292Q220 292 192.5 267.5Q165 243 165 190V0Z" fill="#FFFFFF"/>
+  </g>
+  <circle cx="398" cy="118" r="22" fill="#FFC800"/>
+</svg>
