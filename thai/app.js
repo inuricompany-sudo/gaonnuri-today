@@ -228,9 +228,18 @@
       var v = thaiVoice();
       if (v) u.voice = v;
       synth.speak(u);
-      if (!v && !warnedVoice) {
-        warnedVoice = true;
-        toast('기기에 태국어 음성이 없어요. 폰 설정 › 언어 › 텍스트 음성 변환에서 태국어를 설치하면 들려요.');
+      if (!v) {
+        // 음성이 없으면 듣기 문제는 글자를 함께 보여 준다 (답을 못 고르는 일 방지)
+        var sb = document.getElementById('scriptBox');
+        if (sb && sb.style.display === 'none') {
+          sb.style.display = 'block';
+          var sbBtn = document.getElementById('showScript');
+          if (sbBtn) sbBtn.textContent = '글자 숨기기';
+        }
+        if (!warnedVoice) {
+          warnedVoice = true;
+          toast('이 기기엔 태국어 음성이 없어 글자로 보여 드려요.');
+        }
       }
     } catch (e) { }
   }
@@ -757,15 +766,23 @@
 
   function audioQHTML(st) {
     var it = ITEMS[st.id];
+    // 음성 목록은 있는데 태국어 음성이 없으면 처음부터 글자를 함께 보여 준다
+    var knownNoVoice = voices.length > 0 && !thaiVoice();
     return '<div class="lesson">' + lessonTop(true) +
       '<div class="lesson-body">' +
       '<div class="prompt-label">듣기 · 태국어를 듣고 뜻을 고르세요</div>' +
       '<div class="q-card" style="padding:22px 14px">' +
-      '<div style="font-size:44px;line-height:1" data-autoplay aria-hidden="true">🔊</div>' +
-      '<div class="q-sub">' + (st.requeued ? '다시 한 번 들어볼까요?' : '버튼을 눌러 다시 들어도 돼요') + '</div>' +
+      '<div style="font-size:40px;line-height:1" aria-hidden="true">🔊</div>' +
+      '<div class="q-sub">' + (knownNoVoice
+        ? '이 기기에는 태국어 음성이 없어 글자로 보여 드려요'
+        : (st.requeued ? '다시 한 번 들어볼까요?' : '버튼을 눌러 다시 들어도 돼요')) + '</div>' +
       '<div class="speak-row">' +
       '<button class="speak" data-speak="1">🔊</button>' +
       '<button class="speak slow" data-speak="0.6">🐢 천천히</button></div>' +
+      '<div id="scriptBox" style="margin-top:12px;display:' + (knownNoVoice ? 'block' : 'none') + '">' +
+      '<div class="q-thai small">' + esc(it.th) + '</div>' +
+      '<div class="q-sub">' + esc(it.ko) + ' · ' + esc(it.roman) + '</div></div>' +
+      '<button class="btn small ghost" id="showScript" style="margin-top:12px">' + (knownNoVoice ? '글자 숨기기' : '글자 보기') + '</button>' +
       '</div>' +
       optsHTML(st.id, 'meaning', false) +
       '</div></div>';
@@ -837,7 +854,15 @@
       $$('.option').forEach(function (b) {
         b.onclick = function () { answerOption(b, st); };
       });
-      if (st.type === 'audio') setTimeout(function () { speak(ITEMS[st.id].th, 1); }, 320);
+      if (st.type === 'audio') {
+        var sb = $('#scriptBox'), sbBtn = $('#showScript');
+        if (sbBtn) sbBtn.onclick = function () {
+          var show = sb.style.display === 'none';
+          sb.style.display = show ? 'block' : 'none';
+          sbBtn.textContent = show ? '글자 숨기기' : '글자 보기';
+        };
+        setTimeout(function () { speak(ITEMS[st.id].th, 1); }, 320);
+      }
     } else if (st.type === 'match') {
       $$('.match-item').forEach(function (b) {
         b.onclick = function () { onMatchTap(b, st); };
@@ -939,6 +964,8 @@
     L.hearts = Math.max(0, L.hearts - 1);
     state.hearts = L.hearts;
     save();
+    var hp = $('.lesson-top .hp');
+    if (hp) hp.textContent = '❤️ ' + L.hearts;
   }
 
   function showHeartsOut() {
