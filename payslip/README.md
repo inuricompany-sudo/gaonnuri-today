@@ -152,6 +152,7 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 - `prefill` 응답에 `excluded{days, byMother, list}`·`schedule.cardDays`·행별 `cardDays`, `monthly` 응답에 `cardDays`·`cardByMother` 를 더했습니다(기존 필드 그대로).
 - 회귀 없음: 표기가 없던 기존 근무표는 이전과 같은 일수·금액입니다. 단위 시험 45건 통과(`payslip/test/parse_and_days_test.py`).
 - 배포: 기존 배포 ID/exec 주소 그대로 **버전 14**(2026-12-12 09:17)로 올렸습니다. `doGet` 이 `version: 2.3.0` 을 돌려주는 것을 확인했습니다.
+- 참고: 라이브 스크립트 끝에는 v2.2.3 무렵에 편집기에서만 넣은 시험용 함수 1개(`ESIGN_API` 를 부르고 `Logger.log` 만 하는, 어디서도 호출되지 않는 코드)가 저장소에 없는 채로 남아 있습니다. 동작에는 영향이 없어 그대로 두었습니다.
 
 ## API v2.2.4 (2026-12-11) — 이름 자료(people) 로딩 속도
 - **원인 1**: `people` 응답이 약 198KB인데 `CacheService`는 **값 하나를 100KB까지만** 저장합니다. `c.put` 이 매번 예외로 떨어져 캐시가 한 번도 저장되지 않았고, 그래서 요청마다 시트 7곳을 다시 읽었습니다(실측 **9.99~14.56초**).
