@@ -1,5 +1,8 @@
 /**
- * 가온누리 급여명세서 API (v2.2.4 · 2026-12-11 · 최선임) — v2.2.4: 이름 자료(people) 로딩 속도. 응답이 100KB를 넘어 캐시가 한 번도 저장되지 않던 것을 gzip+분할 저장으로 고치고, tz_()가 날짜 칸마다 시트를 다시 열던 것을 실행 1회로 줄였습니다.
+ * 가온누리 급여명세서 API (v2.3.0 · 2026-12-12 · 최선임) — v2.3.0: `[N월근무표]`를 실근무(급여) 기준으로 보고,
+ *    산모 이름 뒤 `(카드)`·`(소급)`·`(실근무X)` 가 붙은 칸은 **급여 일수에서 뺍니다**(예찬 님 확정 2026-12-11, 슬랙 스레드 1796976014.654469).
+ *    뺀 날은 `excluded`/`cardByMother` 로 참고만 돌려줍니다(바우처 카드체크 확인용).
+ *  - v2.2.4: 이름 자료(people) 로딩 속도. 응답이 100KB를 넘어 캐시가 한 번도 저장되지 않던 것을 gzip+분할 저장으로 고치고, tz_()가 날짜 칸마다 시트를 다시 열던 것을 실행 1회로 줄였습니다.
  *  - v2.2.1: 전자계약 작성 화면의 '로그인만 하면 자료 자동 연결' — esign 관리자 토큰(esign)으로도 people 을 엽니다.
  *      · 재등록 줄 '동일' 이어받기, 잘못 적힌 주민번호 칸 무시, 관리사 이름 정리(곽서영(카드) → 곽서영),
  *        급여및매출현황 총매출(일반 건 금액)·산모추가부담금(부가서비스), 공휴일 목록을 함께 돌려줍니다.
@@ -22,7 +25,7 @@ var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리�
 var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
 var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';   // 가온누리 전자서명(esign) API (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.2.4';
+var VER = '2.3.0';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -56,6 +59,11 @@ var DEF = {
 
 /* 근무표 칸에 산모 이름 대신 들어갈 수 있는 표시 — 근무일수로 세지 않습니다. */
 var NOT_MOTHER = ['휴', '휴무', '휴가', '연차', '반차', '병가', '결근', 'x', 'X', '-', '–', 'o', 'O', '0'];
+
+/* 근무표 칸에서 **급여 일수에서 빼는** 표기 — 산모 이름 뒤 괄호 안에 들어갑니다.
+ *   선지혜(카드) · 선지혜(소급) · 선지혜(실근무X) → 바우처 카드체크만 한 날(실제 출근 아님)이라 급여에서 뺍니다.
+ *   소문자로 비교합니다. */
+var EXCLUDE_TAGS = ['카드', '소급', '실근무x', '실근무없음', '실근무미포함', '급여제외'];
 
 /* 이월(산모 기준 급여)을 거슬러 볼 달 수 — 직전 1~2개월 근무표까지 합칩니다. */
 var CARRY_MONTHS = 2;
@@ -402,6 +410,41 @@ function pickMgmt_(list, y, m) {
   return best;
 }
 
+/* 근무표 한 칸을 '산모 이름 + 급여 제외 표기'로 나눕니다.
+ *   · 선지혜(카드) · 선지혜(소급) · 선지혜(실근무X) → 이름은 선지혜, excluded=true(급여 일수에서 뺍니다).
+ *   · 한 칸에 둘을 적은 경우(`김자운/선지혜(소급)`)는 / · , + 줄바꿈으로 나눕니다(괄호 안은 나누지 않음).
+ *   · 괄호 안이 다른 메모(`김옥자(오전)`)면 이름만 쓰고 세어 줍니다. */
+function parseCell_(raw) {
+  var s = str_(raw).replace(/（/g, '(').replace(/）/g, ')').replace(/［/g, '[').replace(/］/g, ']');
+  if (!s) return [];
+  var parts = [], buf = '', depth = 0, i, ch;
+  for (i = 0; i < s.length; i++) {
+    ch = s.charAt(i);
+    if (ch === '(' || ch === '[' || ch === '{') depth++;
+    else if (ch === ')' || ch === ']' || ch === '}') { if (depth > 0) depth--; }
+    if (depth === 0 && /[\/·,＋+\n\r\t]/.test(ch)) { if (buf) parts.push(buf); buf = ''; continue; }
+    buf += ch;
+  }
+  if (buf) parts.push(buf);
+  var out = [];
+  for (var p = 0; p < parts.length; p++) {
+    var part = parts[p], tags = [], m;
+    var re = /[\(\[\{]([^\)\]\}]*)[\)\]\}]/g;
+    while ((m = re.exec(part)) !== null) tags.push(m[1]);
+    var nm = part.replace(/[\(\[\{][^\)\]\}]*[\)\]\}]/g, '').replace(/[\s.]/g, '');
+    if (!nm) continue;
+    var excluded = false, tag = '';
+    for (var t = 0; t < tags.length && !excluded; t++) {
+      var g = String(tags[t]).toLowerCase().replace(/\s/g, '');
+      for (var e = 0; e < EXCLUDE_TAGS.length; e++) {
+        if (g.indexOf(EXCLUDE_TAGS[e]) >= 0) { excluded = true; tag = str_(tags[t]); break; }
+      }
+    }
+    out.push({ name: nm, excluded: excluded, tag: tag, text: str_(part) });
+  }
+  return out;
+}
+
 /* 근무표에서 관리사 한 명의 이 달 근무를 뽑습니다. */
 function schedule_(name, month) {
   var nameT = str_(name);
@@ -443,19 +486,35 @@ function schedule_(name, month) {
 
   var careRegion = str_(rows[row][1]);
   var byMother = {}, datesByMother = {}, order = [], firstDay = 0, lastDay = 0;
+  /* 급여 일수에서 뺀 칸(카드체크만·소급) — 급여 계산에는 넣지 않고 참고로만 돌려줍니다. */
+  var cardByMother = {}, cardDates = {}, excluded = [], cardDays = 0;
   for (var k = 0; k < dayCols.length; k++) {
-    var cell = str_(rows[row][dayCols[k].col - 1]);
-    if (!cell) continue;
-    if (NOT_MOTHER.indexOf(cell) >= 0) continue;
-    if (!byMother[cell]) { byMother[cell] = 0; datesByMother[cell] = []; order.push(cell); }
-    byMother[cell]++;
-    datesByMother[cell].push(dayCols[k].day);
-    if (!firstDay || dayCols[k].day < firstDay) firstDay = dayCols[k].day;
-    if (dayCols[k].day > lastDay) lastDay = dayCols[k].day;
+    var cellRaw = str_(rows[row][dayCols[k].col - 1]);
+    if (!cellRaw) continue;
+    var day = dayCols[k].day;
+    var items = parseCell_(cellRaw);
+    for (var q = 0; q < items.length; q++) {
+      var it = items[q], nm = it.name;
+      if (!nm || NOT_MOTHER.indexOf(nm) >= 0) continue;
+      if (it.excluded) {
+        if (!cardByMother[nm]) { cardByMother[nm] = 0; cardDates[nm] = []; }
+        cardByMother[nm]++;
+        cardDates[nm].push(day);
+        excluded.push({ mother: nm, day: day, tag: it.tag, cell: cellRaw });
+        cardDays++;
+        continue;
+      }
+      if (!byMother[nm]) { byMother[nm] = 0; datesByMother[nm] = []; order.push(nm); }
+      byMother[nm]++;
+      datesByMother[nm].push(day);
+      if (!firstDay || day < firstDay) firstDay = day;
+      if (day > lastDay) lastDay = day;
+    }
   }
   return {
     ok: true, sheet: sh.getName(), month: m, year: y, careRegion: careRegion,
     byMother: byMother, datesByMother: datesByMother, order: order,
+    cardByMother: cardByMother, cardDates: cardDates, excluded: excluded, cardDays: cardDays,
     firstDate: firstDay ? y + '-' + pad2_(m) + '-' + pad2_(firstDay) : '',
     lastDate: lastDay ? y + '-' + pad2_(m) + '-' + pad2_(lastDay) : '',
     total: Number(str_(rows[row][lastCol - 1]).replace(/[^0-9]/g, '')) || 0
@@ -524,6 +583,7 @@ function monthly_(r) {
   return {
     ok: true, name: name, month: mm.ym, sheet: sch.sheet, careRegion: sch.careRegion,
     monthlyDays: total, byMother: byMother, order: sch.order,
+    cardDays: sch.cardDays || 0, cardByMother: sch.cardByMother || {},
     fullDays: fullDay, fullAmount: fullAmt, full: total >= fullDay
   };
 }
@@ -563,6 +623,7 @@ function prefill_(r) {
       var amount = tot * rate.amount;
       rows.push({
         mother: mom, days: tot, daysMonth: cnt, daysPrev: car.days, prev: car.parts,
+        cardDays: (sch.cardByMother && sch.cardByMother[mom]) || 0,
         region: mRegion, regionClass: regionClass_(mRegion),
         careRegion: sch.careRegion, careClass: regionClass_(sch.careRegion),
         transRate: rate.amount, trans: amount, transMatched: !!rate.matched,
@@ -591,7 +652,14 @@ function prefill_(r) {
     careRegion: sch.ok ? sch.careRegion : '', careClass: regionClass_(sch.ok ? sch.careRegion : ''),
     schedule: {
       ok: !!sch.ok, sheet: sch.sheet || '', error: sch.error || '',
-      total: sch.ok ? daysMonth : 0, days: days, daysMonth: daysMonth, daysPrev: daysPrev
+      total: sch.ok ? daysMonth : 0, days: days, daysMonth: daysMonth, daysPrev: daysPrev,
+      cardDays: sch.ok ? (sch.cardDays || 0) : 0
+    },
+    /* 급여에서 뺀 칸(카드·소급·실근무X) — 화면에 '참고'로만 보여 줍니다. */
+    excluded: {
+      days: sch.ok ? (sch.cardDays || 0) : 0,
+      byMother: sch.ok ? (sch.cardByMother || {}) : {},
+      list: sch.ok ? (sch.excluded || []) : []
     },
     monthlyDays: daysMonth,
     monthly: {
