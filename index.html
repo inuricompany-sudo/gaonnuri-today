@@ -7,6 +7,9 @@
   <title>가온누리 오늘 현황</title>
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
+  <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
+       → [오늘] 체크 구분(실근무/카드만/소급)·모달 '지난 날짜 소급 추가'에서 tag 를 골라 서버로 함께 보냅니다.
+       기본값(tag '')은 지금까지와 똑같이 실근무=바우처입니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -101,6 +104,30 @@
     .vtag.wait{background:#fdf3e0;color:#8a5300}
     .vtag.none{background:#f1f3f0;color:#8a8f8a}
     .bg.none{background:#f1f3f0;color:#8a8f8a}
+    /* ── v67 (2026-12-12 이예찬 님 확정): [오늘] 체크 구분 (실근무 / 카드만 / 소급)
+       [N월근무표]는 실근무 기준이고, 바우처 카드체크가 실근무와 다른 날만 (카드)·(소급)을 붙입니다.
+       기본은 실근무(tag '') — 지금까지처럼 체크 한 번이면 실근무로 기록됩니다.
+       카드만·소급을 고르면 그다음 체크 한 건만 그 표기로 저장되고 바로 실근무로 돌아갑니다.
+       (여러 건을 연달아 찍을 때는 건마다 한 번씩 골라 주세요 — 잘못 찍히는 쪽이 더 큰일입니다) */
+    .tagbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 10px 8px;padding:6px 9px;
+      background:#fff;border:1px solid #e8eae6;border-radius:12px}
+    .tagbar .tbl{flex:0 0 auto;font-size:11px;font-weight:700;color:#70757a;white-space:nowrap}
+    .tagbar .tbg{display:flex;gap:5px;flex:1 1 0;min-width:0}
+    .tagbar .tb{flex:1 1 0;min-width:0;height:30px;border:1px solid #dfe4de;background:#fff;border-radius:9px;
+      font-family:inherit;font-size:12px;font-weight:700;color:#5f6368;padding:0 4px;white-space:nowrap}
+    .tagbar .tb.on{background:#eaf4e8;border-color:#2e7d32;color:#1f5d21;box-shadow:inset 0 0 0 1px #2e7d32}
+    .tagbar .tb.on.tagcard{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
+    .tagbar .tb.on.tagretro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
+    .tagbar.warn{background:#fff8ee;border-color:#f0d5aa}
+    .tagbar .thint{display:none;flex:1 1 100%;font-size:10.5px;color:#8a5300;line-height:1.45}
+    .tagbar.warn .thint{display:block}
+    /* 카드·소급 모드일 때는 아직 체크하지 않은 ☐ 를 눈에 띄게 — 잘못 찍는 것을 막습니다 */
+    body.tagmode-card .row .chk input:not(:checked) + .mark{border-color:#E8710A;border-style:dashed}
+    body.tagmode-retro .row .chk input:not(:checked) + .mark{border-color:#3b6ea5;border-style:dashed}
+    /* 근무표 칸에 적힌 '(카드)'·'(소급)' 꼬리 — 모달 날짜별 칩 옆에 작게 */
+    .chip .ctag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:0 4px;line-height:1.6;white-space:nowrap}
+    .chip .ctag.tagcard{background:#fdf3e0;color:#8a5300}
+    .chip .ctag.tagretro{background:#e8eef6;color:#2f4f6f}
     /* v16: 모달의 '일반' 배지 (쌍둥이 배지와 같은 모양) */
     .nbadge{font-size:10px;font-weight:700;color:#2f4f6f;background:#e8eef6;border-radius:6px;
       padding:1px 5px;line-height:1.4}
@@ -193,6 +220,14 @@
       color:#fff;border-radius:10px;font-size:13px;font-weight:700;font-family:inherit}
     .retro .rbtn[disabled]{opacity:.6}
     .retro .rhint{font-size:10.5px;color:#9aa09a;margin-top:6px;line-height:1.5}
+    /* v67: 소급 추가에도 구분(실근무/카드만/소급)을 고릅니다 */
+    .retro .rtags{margin-bottom:7px}
+    .retro .rtags .rlbl{flex:0 0 auto;font-size:11px;font-weight:700;color:#70757a}
+    .retro .rtb{flex:1 1 0;min-width:0;height:32px;border:1px solid #dfe4de;background:#fff;border-radius:9px;
+      font-family:inherit;font-size:12px;font-weight:700;color:#5f6368;padding:0 4px;white-space:nowrap}
+    .retro .rtb.on{background:#eaf4e8;border-color:#2e7d32;color:#1f5d21;box-shadow:inset 0 0 0 1px #2e7d32}
+    .retro .rtb.on.tagcard{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
+    .retro .rtb.on.tagretro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
     .mnone{padding:24px 6px;text-align:center;color:#8a8f8a;font-size:13px;line-height:1.6}
     .st.ok{background:#e8f3e6;color:#2e6b2e}
     .st.expired{background:#fdecea;color:#D93025}
@@ -676,7 +711,7 @@
        · SYNC_GAP  — 화면 복귀 시 이 시간(ms)이 지났으면 다시 읽습니다. */
     var SYNCING = false, PENDING = 0, LAST_LOAD = 0, MODAL = null, SYNC_GAP = 4000;
     /* v17: 모달의 '지난 날짜 소급 추가' 입력값 (다시 그려도 유지) */
-    var RETRO = { mother: '', date: '', helper: '' };
+    var RETRO = { mother: '', date: '', helper: '', tag: '' };   // v67: tag = '' | '(카드)' | '(소급)'
     /* v17: '삭제?' 확인 대기 상태 — 다시 그려도 유지되도록 화면이 아니라 여기에 둡니다.
        key = '날짜|관리사', until = 이 시각(ms)까지 한 번 더 누르면 지웁니다. */
     var DEL_ARM = { key: '', until: 0 };
@@ -1062,6 +1097,75 @@
       else if (ev.key === 'Backspace') { ev.preventDefault(); delDigit(); }
     });
 
+    /* ── v67 (2026-12-12 이예찬 님 확정): 카드체크 구분 ────────────────────
+       근무표 한 칸에 [실제 출근(급여 기준)] 과 [바우처 카드체크(산모·보건소 기준)] 이 함께 들어가
+       생기던 충돌을 정리한 규칙입니다.
+         · 실근무(tag '')                    — 실제로 그 산모에게 출근한 날 (급여에 셈)
+         · 카드만(tag '(카드)')              — 출근 없이 카드만 찍은 날 (급여에서 뺌)
+         · 소급(tag '(소급)')                — 지난 근무를 다른 관리사 이름으로 카드만 찍은 날 (급여에서 뺌)
+       서버(웹앱.gs api_setCard·api_retroCard)는 tag 를 받아 [N월근무표] 칸에
+       '산모명(카드)'·'산모명(소급)' 으로 적고, 겹치면 '기존값/산모명(소급)' 으로 병기합니다.
+       서버가 아직 tag 를 모르는 버전이어도(무시) 지금처럼 동작합니다 — 오류가 나지 않습니다. */
+    var CARD_TAG = '';                        // '' | '(카드)' | '(소급)'  — [오늘] 체크 한 건에만 적용
+    var TAG_NAME = { '': '실근무', '(카드)': '카드만', '(소급)': '소급' };
+    var TAG_INS = { '': '실근무로', '(카드)': '카드만으로', '(소급)': '소급으로' };   // 문장에 넣을 때
+    var TAG_PART = { '': '로', '(카드)': '로', '(소급)': '으로' };                     // '(카드)'·'(소급)' 뒤 조사
+    function tagCls_(tag) { return tag === '(카드)' ? 'tagcard' : (tag === '(소급)' ? 'tagretro' : ''); }
+    /* '이소원(카드)' → { name:'이소원', tag:'(카드)' }  (근무표 칸에 적힌 표기를 이름과 표기로 나눔) */
+    function tagSplit_(s) {
+      var t = String(s == null ? '' : s).trim();
+      var m = t.match(/^(.*?)\((카드|소급)\)$/);
+      return m ? { name: m[1].trim(), tag: '(' + m[2] + ')' } : { name: t, tag: '' };
+    }
+    /* 그 산모의 오늘 칸에 이 관리사가 어떤 표기로 적혀 있는지 — 해제할 때 같은 표기를 지웁니다. */
+    function todayTagOf_(mother, caregiver) {
+      var st = (DATA.motherStats || {})[mother], tp = todayParts(), days = (st && st.days) || [], i, j;
+      if (!tp) return '';
+      for (i = 0; i < days.length; i++) {
+        var d = days[i];
+        if (d.m !== tp.m || d.d !== tp.d) continue;
+        var parts = String(d.care || '').split(' · ');
+        for (j = 0; j < parts.length; j++) {
+          var p = tagSplit_(parts[j]);
+          if (p.name === caregiver) return p.tag;
+        }
+      }
+      return '';
+    }
+    function tagButtons_(tags, cur, attr) {
+      var h = '', i;
+      for (i = 0; i < tags.length; i++) {
+        var on = (cur === tags[i]);
+        h += '<button type="button" class="' + (attr === 'rtag' ? 'rtb' : 'tb') +
+          (on ? ' on' + (tagCls_(tags[i]) ? ' ' + tagCls_(tags[i]) : '') : '') + '"' +
+          ' data-' + attr + '="' + tags[i] + '">' + TAG_NAME[tags[i]] + '</button>';
+      }
+      return h;
+    }
+    var TAG_LIST = ['', '(카드)', '(소급)'];
+    /* [오늘] 목록 위 '체크 구분' — 관리자에게만 보입니다. */
+    function todayTagBar() {
+      if (!isAdmin_()) return '';
+      return '<div class="tagbar' + (CARD_TAG ? ' warn' : '') + '" id="tagbar">' +
+        '<span class="tbl">체크 구분</span>' +
+        '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
+        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
+      '</div>';
+    }
+    /* 구분을 바꿀 때 목록을 다시 그리지 않고 이 줄만 고칩니다. (스크롤·체크 상태 유지) */
+    function paintTagBar_() {
+      var bar = document.getElementById('tagbar');
+      if (bar) {
+        bar.className = 'tagbar' + (CARD_TAG ? ' warn' : '');
+        bar.innerHTML = '<span class="tbl">체크 구분</span>' +
+          '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
+          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
+      }
+      var mode = CARD_TAG === '(카드)' ? 'card' : (CARD_TAG === '(소급)' ? 'retro' : '');
+      document.body.className = String(document.body.className || '').replace(/\s*tagmode-\w+/g, '') +
+        (mode ? ' tagmode-' + mode : '');
+    }
+
     /* ── 화면 그리기 ── */
     /* v20: 체크박스 한 칸 — 보기 전용이면 같은 ☑/☐ 모양 그대로, 누를 수만 없게(disabled). */
     function chkHtml(it, idx) {
@@ -1340,6 +1444,7 @@
         html += tomorrowSection(data);
       } else {
         var items = data.items;
+        html += todayTagBar();   // v67: 관리자에게만 — 기본은 실근무(그대로 체크 한 번)
         var i = 0;
         while (i < items.length) {
           var it = items[i];
@@ -1362,6 +1467,7 @@
         html += tomorrowSection(data);   // v18: 내일 시작 (있을 때만)
       }
       list.innerHTML = html;
+      paintTagBar_();   // v67: 오늘 탭이 아니거나 보기 전용이면 구분 줄이 없으므로 몸통 표시만 정리합니다
       if (VIEW.isPast && isAdmin_()) loadAutomations(false);   // v34: 자동화 ON/OFF 는 이때만 따로 받습니다
       var cEl = document.getElementById('count');
       if (VIEW.isToday) { updateCount(); paintDays_(); }
@@ -3151,22 +3257,26 @@
       }
       var want = cb.checked;
       var mother = it.mother, caregiver = it.caregiver;
+      /* v67: 체크할 때는 위 '체크 구분'에서 고른 표기, 해제할 때는 그 줄에 실제로 적힌 표기를 씁니다.
+         근무표 칸에는 '이소원(카드)' 처럼 적히므로 화면 미리 반영도 같은 이름으로 합니다. */
+      var tag = want ? CARD_TAG : (it.ckTag || todayTagOf_(mother, caregiver) || CARD_TAG);
+      var shown = caregiver + tag;
       var smsBtn = document.querySelector('.sms[data-sms="' + cb.dataset.idx + '"]');
       PENDING++;
       cb.disabled = true;
       it.checked = want;
       if (smsBtn) smsBtn.classList.toggle('hide', want);
-      applyLocalToggle(mother, caregiver, want);   // v15: 일수 즉시 반영
+      applyLocalToggle(mother, shown, want);   // v15: 일수 즉시 반영
       updateCount();
       refreshModal();                              // v15: 열려 있는 패널도 바로
-      callApi({ action: 'setCard', pin: PIN, mother: mother, caregiver: caregiver, on: want }).then(function (r) {
+      callApi({ action: 'setCard', pin: PIN, mother: mother, caregiver: caregiver, on: want, tag: tag }).then(function (r) {   // v67: tag '' | '(카드)' | '(소급)'
         PENDING--;
         cb.disabled = false;
         if (!r || !r.ok) {
           cb.checked = !want;
           it.checked = !want;
           if (smsBtn) smsBtn.classList.toggle('hide', !want);
-          applyLocalToggle(mother, caregiver, !want);   // v15: 미리 반영한 것 되돌리기
+          applyLocalToggle(mother, shown, !want);   // v15: 미리 반영한 것 되돌리기
           updateCount();
           refreshModal();
           toast((r && r.message) || '저장하지 못했습니다.');
@@ -3175,17 +3285,24 @@
         cb.checked = !!(r.value && r.value.length);
         it.checked = cb.checked;
         it.memo = r.value || '';
+        it.ckTag = cb.checked ? tag : '';
         if (smsBtn) smsBtn.classList.toggle('hide', it.checked);
         mergeServerStats(r, mother);   // v15: 서버가 계산한 최신 일수로 교체
         updateCount();
         refreshModal();
+        /* v67: 카드·소급은 한 건만 찍고 바로 실근무로 돌아갑니다 — 다음 체크가 잘못 기록되지 않게. */
+        if (cb.checked && tag) {
+          CARD_TAG = '';
+          paintTagBar_();
+          toast(TAG_INS[tag] + ' 기록했어요 — 다음 체크는 실근무예요');
+        }
       }, function (e) {
         PENDING--;
         cb.disabled = false;
         cb.checked = !want;
         it.checked = !want;
         if (smsBtn) smsBtn.classList.toggle('hide', !want);
-        applyLocalToggle(mother, caregiver, !want);
+        applyLocalToggle(mother, shown, !want);
         updateCount();
         refreshModal();
         toast((e && e.message) || '저장하지 못했습니다.');
@@ -3907,12 +4024,15 @@
         for (var ci = 0; ci < cares.length; ci++) {
           var cn = cares[ci].trim();
           if (!cn) continue;
-          chips += '<span class="chip"><span class="cn' + (cardOnly_(it.mother, cn) ? ' cardonly' : '') + '">' + esc(cn) + '</span>' +
-            ((isToday || !isAdmin_()) ? '' : (function (k, d0, h0) {
+          /* v67: 근무표 칸의 '이소원(카드)'·'이소원(소급)' 은 이름과 표기로 나눠 그립니다. */
+          var tgp = tagSplit_(cn);
+          chips += '<span class="chip"><span class="cn' + (cardOnly_(it.mother, tgp.name) ? ' cardonly' : '') + '">' + esc(tgp.name) + '</span>' +
+            (tgp.tag ? '<span class="ctag ' + tagCls_(tgp.tag) + '">' + esc(tgp.tag) + '</span>' : '') +
+            ((isToday || !isAdmin_()) ? '' : (function (k, d0, h0, g0) {
               var armed = delArmed_(k);
               return '<button class="x' + (armed ? ' arm' : '') + '" data-del="1" data-armed="' + (armed ? '1' : '0') + '"' +
-                ' data-date="' + esc(d0) + '" data-helper="' + esc(h0) + '" title="이 기록 지우기">' + (armed ? '삭제?' : '✕') + '</button>';
-            })(full + '|' + cn, full, cn)) +
+                ' data-date="' + esc(d0) + '" data-helper="' + esc(h0) + '" data-tag="' + esc(g0) + '" title="이 기록 지우기">' + (armed ? '삭제?' : '✕') + '</button>';
+            })(full + '|' + cn, full, tgp.name, tgp.tag)) +
             '</span>';
         }
         rows += '<div class="mday">' +
@@ -4000,7 +4120,7 @@
     function retroHtml(it, st) {
       if (it.isNormal) return '';
       if (!isAdmin_()) return '';   // v20: 보기 전용은 '지난 날짜 소급 추가' 영역 자체를 숨깁니다.
-      if (RETRO.mother !== it.mother) { RETRO = { mother: it.mother, date: '', helper: '' }; }
+      if (RETRO.mother !== it.mother) { RETRO = { mother: it.mother, date: '', helper: '', tag: '' }; }
       var helpers = helperListFor(it), opts = '', i;
       for (i = 0; i < helpers.length; i++) {
         opts += '<option value="' + esc(helpers[i]) + '"' + (cardOnly_(it.mother, helpers[i]) ? ' style="color:#9aa0a6"' : '') + (RETRO.helper === helpers[i] ? ' selected' : '') + '>' + esc(helpers[i]) + '</option>';
@@ -4012,32 +4132,50 @@
           '<input type="date" id="retroDate" value="' + esc(RETRO.date || yesterdayStr()) + '" min="' + esc(minDateStr(st)) + '" max="' + esc(yesterdayStr()) + '">' +
           '<select id="retroHelper">' + opts + '</select>' +
         '</div>' +
-        '<button class="rbtn" id="retroAdd">+ 소급 추가</button>' +
-        '<div class="rhint">그 날짜 칸의 산모 이름이 근무표에서 파랗게 표시됩니다. 어제까지 넣을 수 있어요.</div>' +
+        '<div class="rrow rtags"><span class="rlbl">구분</span>' + tagButtons_(TAG_LIST, RETRO.tag || '', 'rtag') + '</div>' +
+        '<button class="rbtn" id="retroAdd">' + retroAddLabel_() + '</button>' +
+        '<div class="rhint">그 날짜 칸의 산모 이름이 근무표에서 파랗게 표시됩니다. 어제까지 넣을 수 있어요.' +
+          '<br>카드만·소급으로 넣은 날은 급여 일수에서 빠집니다.</div>' +
       '</div>';
+    }
+    /* v67: 고른 구분을 단추 글자에 그대로 씁니다 — 누르기 전에 무엇이 적힐지 보이게. */
+    function retroAddLabel_() {
+      return RETRO.tag ? ('+ ' + TAG_INS[RETRO.tag] + ' 넣기') : '+ 소급 추가';
+    }
+    function paintRetroTag_() {
+      var box = document.querySelector('.sheetbox .retro');
+      if (box) {
+        var g = box.querySelector('.rtags'), bs, i;
+        if (g) g.innerHTML = '<span class="rlbl">구분</span>' + tagButtons_(TAG_LIST, RETRO.tag || '', 'rtag');
+      }
+      var b = document.getElementById('retroAdd');
+      if (b && !b.disabled) b.textContent = retroAddLabel_();
     }
     function setRetroBusy(on, label) {
       var btn = document.getElementById('retroAdd');
       if (!btn) return;
       btn.disabled = !!on;
-      btn.textContent = on ? (label || '저장 중…') : '+ 소급 추가';
+      btn.textContent = on ? (label || '저장 중…') : retroAddLabel_();
     }
-    function retroCall(date, helper, checked) {
+    function retroCall(date, helper, checked, tag) {
       var mother = (MODAL && MODAL.kind === 'mother') ? MODAL.key : '';
       if (!mother) return;
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }   // v20: 보기 전용 방어
       if (!date || !helper) { toast('날짜와 관리사를 골라 주세요'); return; }
       setRetroBusy(true, checked ? '추가 중…' : '삭제 중…');
       PENDING++;
-      callApi({ action: 'retroCard', pin: PIN, date: date, mother: mother, caregiver: helper, checked: !!checked })
+      callApi({ action: 'retroCard', pin: PIN, date: date, mother: mother, caregiver: helper, checked: !!checked, tag: String(tag || '') })
         .then(function (r) {
           PENDING--;
           setRetroBusy(false);
           if (!r || !r.ok) { toast((r && r.message) || '저장하지 못했어요'); return; }
           mergeServerStats(r, mother);
           RETRO.mother = mother; RETRO.date = date; RETRO.helper = helper;
-          if (checked) toast(r.already ? (r.message || '이미 그 날짜에 기록돼 있어요') : '소급 기록을 추가했어요');
-          else toast('기록을 지웠어요');
+          if (checked) {
+            toast(r.already ? (r.message || '이미 그 날짜에 기록돼 있어요')
+              : (tag ? (TAG_INS[tag] + ' 기록했어요') : '소급 기록을 추가했어요'));
+            RETRO.tag = '';          // v67: 한 건 넣은 뒤에는 다시 기본(실근무)으로
+          } else toast('기록을 지웠어요');
           refreshModal();
         }, function (e) {
           PENDING--;
@@ -4048,10 +4186,11 @@
     /* ✕ 한 번 = '삭제?' 로 바뀌고, 5초 안에 한 번 더 누르면 지웁니다. */
     function armDelete(btn) {
       var date = btn.getAttribute('data-date'), helper = btn.getAttribute('data-helper');
-      var key = date + '|' + helper;
+      var tag = btn.getAttribute('data-tag') || '';   // v67: '(카드)'·'(소급)' 칸은 같은 표기로 지웁니다
+      var key = date + '|' + helper + tag;
       if (delArmed_(key)) {                 // 두 번째 누름 → 지웁니다
         DEL_ARM = { key: '', until: 0 };
-        retroCall(date, helper, false);
+        retroCall(date, helper, false, tag);
         return;
       }
       DEL_ARM = { key: key, until: Date.now() + 5000 };
@@ -4072,7 +4211,12 @@
     document.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
-      if (t.id === 'retroAdd') { var v = retroInput(); retroCall(v.date, v.helper, true); return; }
+      /* v67: 체크 구분(오늘 목록·소급 추가) 단추 */
+      var tsel = t.closest ? t.closest('[data-tagsel]') : null;
+      if (tsel) { CARD_TAG = tsel.getAttribute('data-tagsel') || ''; paintTagBar_(); return; }
+      var rsel = t.closest ? t.closest('[data-rtag]') : null;
+      if (rsel) { RETRO.tag = rsel.getAttribute('data-rtag') || ''; paintRetroTag_(); return; }
+      if (t.id === 'retroAdd') { var v = retroInput(); retroCall(v.date, v.helper, true, RETRO.tag || ''); return; }
       var x = t.closest('.x[data-del]');
       if (x) { ev.preventDefault(); armDelete(x); return; }
     });
