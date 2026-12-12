@@ -1,0 +1,20 @@
+{
+  "name": "태국어 첫걸음 · 망각곡선 학습",
+  "short_name": "태국어 첫걸음",
+  "description": "망각곡선(SM-2 간격 반복)으로 외우는 왕초보 태국어 학습 앱 — 인사·숫자·식당·길찾기·감정 표현",
+  "lang": "ko",
+  "dir": "ltr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFFFFF",
+  "theme_color": "#58CC02",
+  "categories": ["education", "productivity"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
