@@ -1610,9 +1610,9 @@
   /* ---------- 초기화 ---------- */
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
-    window.addEventListener('load', function () {
-      navigator.serviceWorker.register('sw.js').catch(function () { });
-    });
+    function go() { navigator.serviceWorker.register('sw.js').catch(function () { }); }
+    if (document.readyState === 'complete') go();
+    else window.addEventListener('load', go);
   }
 
   function boot() {
@@ -1620,6 +1620,7 @@
     renderTabbar();
     route('learn');
     loadVoices();
+    registerSW();
     if (window.speechSynthesis) {
       window.speechSynthesis.onvoiceschanged = loadVoices;
     }

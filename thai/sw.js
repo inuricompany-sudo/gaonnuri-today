@@ -1,5 +1,5 @@
 /* 태국어 첫걸음 — 오프라인 캐시 (PWA) */
-const CACHE = 'thai-learner-v1.1.0';
+const CACHE = 'thai-learner-v1.1.1';
 const ASSETS = [
   './',
   './index.html',
@@ -32,15 +32,15 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // 음성 파일은 Range 요청이 와도 통째로 받아 캐시해 둔어 오프라인에서도 재생되게 한다
+  // 음성 파일은 Range 요청이 와도 통째로 받아 캐시해 두어 오프라인에서도 재생되게 한다
   if (/\/audio\/[^/]+\.mp3$/.test(url.pathname)) {
     e.respondWith(
       caches.match(url.href, { ignoreVary: true }).then(function (hit) {
         if (hit) return hit;
-        return fetch(req).then(function (res) {
+        return fetch(url.href).then(function (res) {          // Range를 빼고 통째로 요청
           if (res.status === 200) {
             var copy = res.clone();
-            caches.open(CACHE).then(function (c) { c.put(url.href, copy); }).catch(function () { });
+            caches.open(CACHE).then(function (c) { return c.put(url.href, copy); }).catch(function () { });
           }
           return res;
         }).catch(function () { return Response.error(); });
