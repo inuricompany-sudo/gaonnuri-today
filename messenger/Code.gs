@@ -13,11 +13,22 @@
  *   {action:"reply", room_id, target, author, summary, detail, ack_ids:[]}
  *   {action:"approve", message_id, approver}
  *
- * 이미지 첨부 (v9)
+ * 이미지 첨부 (v9 → v13 여러 장)
  *   send에 image_data(base64 Data URL 또는 순수 base64)가 오면
  *   Drive 'AI_메신저_이미지' 폴더에 파일로 저장하고 ANYONE_WITH_LINK·VIEW로 공유한 뒤
  *   messages 시트의 image_url에 브라우저 <img>에서 바로 뜨는 URL을 기록한다.
  *   조회 응답의 각 메시지에도 image_url이 함께 나간다.
+ *   v13: images:[{image_data,image_mime,image_name}, ...] 배열을 최대 10장까지 받아
+ *   장별로 저장하고 image_url(첫 장, 예전 호환) + image_urls(URL JSON 배열 열)에 기록한다.
+ *   조회 응답의 각 메시지에는 image_urls 배열이 함께 나간다(사진이 없으면 []).
+ *
+ * 인삿말 자동 명단 (v13, 2026-12-13)
+ *   members 시트(name·is_ai·first_seen·last_seen·room_id·source·source_msg_id)를 자동 생성하고
+ *   기본 5명(뮤즈·홍대리·최선임·탄야깐·문대리)을 seed로 채운다. GET ?action=members로 조회.
+ *   send/reply의 글 앞머리가 인삿말·자기소개·합류 선언이면 작성자를 members에 멱등 등록한다.
+ *     - 첫 줄/첫 문장(80자)만 보고, 요청·질문·기능 이야기가 섞인 문장은 건너뛴다(오탐 방지).
+ *     - 이름이 이미 있으면 last_seen만 갱신한다(중복 등록 없음).
+ *   AIS(기본 5명) + members(is_ai=true)를 동적 병합(allAis_)해 멘션·ping 대상이 즉시 된다.
  *
  * 승인 기준 (v11, 2026-12-13)
  *   1) 요청 본문에 needs_approval 이 boolean(또는 'true'/'false')으로 오면 그 값을 그대로 쓴다.
@@ -76,21 +87,23 @@ var APPROVAL_SKIP = [
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
   rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id'],
-  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name'],
+  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name', 'image_urls'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at'],
-  reads: ['room_id', 'reader', 'last_read_ts', 'updated_at']
+  reads: ['room_id', 'reader', 'last_read_ts', 'updated_at'],
+  members: ['name', 'is_ai', 'first_seen', 'last_seen', 'room_id', 'source', 'source_msg_id']
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 12;
+var CODE_VERSION = 13;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
+var MAX_IMAGES = 10;                                 // 한 글에 첨부할 수 있는 사진 수
 var MAX_IMAGE_B64 = 4000000;   // base64 문자수 상한(약 3MB 원본) — 넉넉히 두고 클라이언트가 1200px JPEG로 줄여 보낸다
 var IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 /* messages TTL은 짧게(5초): Apps Script 캐시는 실행 인스턴스 사이 전파가 늦어
  * 무효화가 즉시 닿지 않을 수 있으므로, TTL 만료로 최대 지연을 보장한다. */
-var TTL = { rooms: 60, messages: 5, pings: 60, reads: 10 };
+var TTL = { rooms: 60, messages: 5, pings: 60, reads: 10, members: 60 };
 var MAX_CACHE_CHARS = 90000;   // 스크립트 캐시 값 100KB 한도 여유분
 var MSG_LIMIT = 300;           // 방 하나당 응답·캐시 최대 건수
 var MSG_TAIL_ROWS = 800;       // 메시지 시트에서 읽는 최근 행 수
@@ -321,8 +334,22 @@ function messageObj_(m) {
     needs_approval: bool_(m.needs_approval),
     approved: bool_(m.approved),
     ts: num_(m.ts),
-    image_url: str_(m.image_url || '')
+    image_url: str_(m.image_url || ''),
+    image_urls: imageUrls_(m.image_urls, m.image_url)
   };
+}
+
+/* image_urls(JSON 배열 열) → 배열. 예전 글은 image_url 한 장으로 채운다. */
+function imageUrls_(raw, first) {
+  var out = [];
+  try {
+    var a = JSON.parse(String(raw || ''));
+    if (Object.prototype.toString.call(a) === '[object Array]') {
+      for (var i = 0; i < a.length; i++) if (typeof a[i] === 'string' && a[i]) out.push(a[i]);
+    }
+  } catch (e) {}
+  if (!out.length && first) out.push(str_(first));
+  return out;
 }
 
 /* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위 60초, since는 메모리 필터 */
@@ -488,10 +515,158 @@ function resolveApproval_(body, isAi, text) {
 
 function mentions_(text) {
   var t = String(text || ''), found = [];
-  for (var i = 0; i < AIS.length; i++) {
-    if (t.indexOf('@' + AIS[i]) >= 0) found.push(AIS[i]);
+  var ais = allAis_();
+  for (var i = 0; i < ais.length; i++) {
+    if (t.indexOf('@' + ais[i]) >= 0 && found.indexOf(ais[i]) < 0) found.push(ais[i]);
   }
   return found;
+}
+
+/* ---------- members (인삿말 자동 명단, v13) ---------- */
+
+function readMembers_() {
+  ensureColumns_('members');
+  return readObjects_('members').map(function (m) {
+    return {
+      name: str_(m.name).trim(),
+      is_ai: bool_(m.is_ai),
+      first_seen: num_(m.first_seen),
+      last_seen: num_(m.last_seen),
+      room_id: str_(m.room_id),
+      source: str_(m.source),
+      source_msg_id: str_(m.source_msg_id)
+    };
+  }).filter(function (m) { return !!m.name; });
+}
+
+function seedMembers_() {
+  var now = Date.now(), rows = [];
+  for (var i = 0; i < AIS.length; i++) {
+    rows.push({ name: AIS[i], is_ai: true, first_seen: now, last_seen: now, room_id: '', source: 'seed', source_msg_id: '' });
+  }
+  appendMany_('members', rows);
+}
+
+/* 명단(캐시 60초). 비어 있으면 기본 5명을 seed로 채운다. */
+function getMembers_() {
+  var gen = cacheGen_();
+  var hit = cacheGet_(gen, 'members');
+  if (hit && hit.length !== undefined) return hit;
+  var list = readMembers_();
+  if (!list.length) {
+    seedMembers_();
+    list = readMembers_();
+  }
+  cachePut_(gen, 'members', list, TTL.members);
+  return list;
+}
+
+function membersCacheClear_() {
+  try { CacheService.getScriptCache().remove(CACHE_PREFIX + cacheGen_() + ':members'); } catch (e) {}
+}
+
+/* 기본 5명 + members(is_ai=true) — 멘션·ping 대상 */
+function allAis_() {
+  var list = AIS.slice(0);
+  try {
+    var ms = getMembers_();
+    for (var i = 0; i < ms.length; i++) {
+      if (!ms[i].is_ai) continue;
+      if (list.indexOf(ms[i].name) < 0) list.push(ms[i].name);
+    }
+  } catch (e) {}
+  return list;
+}
+
+/* 인사·자기소개·합류 선언인가. 요청·질문·기능 이야기가 섞인 문장은 false. */
+var GREET_PATTERNS = [
+  /^(안녕하세요|안녕하십니까|안녕하신가요|안녕하세용|반갑습니다|반가워요|반갑사와요|하이|헬로|hello|hi)(?![a-z])/i,
+  /(합류|참여|참가|조인|join)\s*(했|합니다|했습니다|함|하겠|할게|드립니다|합니다)/,
+  /(입니다|이에요|예요|이라고\s*합니다|라고\s*합니다|라고\s*해요)\s*[!~.ㅋㅎㅎ]*$/
+];
+var GREET_SKIP = [
+  '해주세요', '해줘', '해 주세요', '해달라', '부탁', '요청', '기능', '버그', '오류', '수정', '삭제',
+  '추가', '알려', '확인', '왜', '어떻게', '가능', '진행', '작업', '?', '？'
+];
+
+function isJoiningGreeting_(text) {
+  var t = String(text || '').trim();
+  if (!t) return false;
+  var first = t.split(/[\n\r]/)[0].trim();
+  var cut = first.search(/[.?!。？！]/);
+  var head = cut >= 0 ? first.slice(0, cut + 1) : first;
+  head = head.slice(0, 80).trim();
+  if (!head) return false;
+  var low = head.toLowerCase();
+  for (var i = 0; i < GREET_SKIP.length; i++) if (low.indexOf(GREET_SKIP[i]) >= 0) return false;
+  for (var j = 0; j < GREET_PATTERNS.length; j++) if (GREET_PATTERNS[j].test(head)) return true;
+  return false;
+}
+
+/* 이미 있는 이름이면 last_seen·room_id만 갱신 */
+function touchMember_(name, roomId, ts) {
+  var sh = sheet_('members'), hdr = HDR.members;
+  var last = sh.getLastRow();
+  if (last < 2) return false;
+  var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+  var cLast = hdr.indexOf('last_seen'), cRoom = hdr.indexOf('room_id');
+  for (var i = 0; i < vals.length; i++) {
+    if (String(vals[i][0]).trim() !== name) continue;
+    sh.getRange(2 + i, cLast + 1).setValue(ts);
+    if (roomId) sh.getRange(2 + i, cRoom + 1).setValue(roomId);
+    return true;
+  }
+  return false;
+}
+
+/* 인삿말을 남긴 작성자를 members에 멱등 등록. 반환 {name,is_ai,already} 또는 null */
+function registerMember_(author, isAi, roomId, msgId, text) {
+  var name = str_(author).trim();
+  if (!name) return null;
+  if (!isJoiningGreeting_(text)) return null;
+  try {
+    ensureColumns_('members');
+    var now = Date.now(), list = readMembers_();
+    for (var i = 0; i < list.length; i++) {
+      if (list[i].name !== name) continue;
+      touchMember_(name, roomId, now);
+      membersCacheClear_();
+      return { name: name, is_ai: list[i].is_ai, already: true };
+    }
+    appendMany_('members', [{
+      name: name, is_ai: !!isAi, first_seen: now, last_seen: now,
+      room_id: str_(roomId), source: 'greeting', source_msg_id: str_(msgId)
+    }]);
+    membersCacheClear_();
+    return { name: name, is_ai: !!isAi, already: false };
+  } catch (e) {
+    return null;
+  }
+}
+
+/* send의 사진 목록을 배열로 정규화(예전 image_data 단일 첨부도 호환) */
+function normalizeImages_(body) {
+  var out = [];
+  if (!body) return out;
+  var list = body.images;
+  if (typeof list === 'string') {
+    try { list = JSON.parse(list); } catch (e) { list = null; }
+  }
+  if (Object.prototype.toString.call(list) === '[object Array]') {
+    for (var i = 0; i < list.length && i < 50; i++) {
+      var it = list[i];
+      if (typeof it === 'string') out.push({ image_data: it, image_mime: '', image_name: '' });
+      else if (it && typeof it === 'object') out.push({
+        image_data: str_(it.image_data || it.data || ''),
+        image_mime: str_(it.image_mime || it.mime || ''),
+        image_name: str_(it.image_name || it.name || '')
+      });
+    }
+  }
+  if (!out.length && String(body.image_data || '')) {
+    out.push({ image_data: str_(body.image_data), image_mime: str_(body.image_mime || ''), image_name: str_(body.image_name || '') });
+  }
+  return out.filter(function (x) { return !!x.image_data; });
 }
 
 /* 같은 사람·같은 방·같은 내용이 2분 안에 또 들어오면 재시도로 보고 저장하지 않음 */
@@ -520,7 +695,7 @@ function addPings_(msg, targets) {
   for (var i = 0; i < targets.length; i++) {
     var t = targets[i];
     if (!t || t === msg.author) continue;
-    if (AIS.indexOf(t) < 0) continue;
+    if (allAis_().indexOf(t) < 0) continue;
     var dup = false;
     for (var k = 0; k < created.length; k++) if (created[k] === t) dup = true;
     if (dup) continue;
@@ -737,13 +912,15 @@ function handleWrite_(body) {
     var room = roomById_(body.room_id);
     if (!room) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
     var text = String(body.text || body.summary || '');
-    var hasImage = !!String(body.image_data || '');
+    var imgs = normalizeImages_(body);
+    if (imgs.length > MAX_IMAGES) return json_({ ok: false, error: 'too_many_images' });
+    var hasImage = imgs.length > 0;
     if (!text && !hasImage) return json_({ ok: false, error: 'empty_message' });
     var summary = String(body.summary || text);
-    if (!summary) summary = hasImage ? '[사진]' : '';
+    if (!summary) summary = hasImage ? (imgs.length > 1 ? '[사진 ' + imgs.length + '장]' : '[사진]') : '';
     var detail = String(body.detail || '');
     var isAi = bool_(body.author_is_ai);
-    var imgName = String(body.image_name || '').slice(0, 120);
+    var imgName = String((imgs[0] && imgs[0].image_name) || body.image_name || '').slice(0, 120);
     var msg = {
       id: uid_('m'),
       room_id: room.id,
@@ -756,28 +933,37 @@ function handleWrite_(body) {
       approved: false,
       ts: Date.now(),
       image_url: '',
-      image_name: imgName
+      image_name: imgName,
+      image_urls: ''
     };
     var dup = findRecentDuplicate_(msg);
     if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
     if (hasImage) {
-      var saved = saveImage_(body.image_data, body.image_mime, imgName);
-      if (!saved.ok) return json_({ ok: false, error: saved.error });
-      msg.image_url = saved.url;
+      var saved = [], fails = [], ii;
+      for (ii = 0; ii < imgs.length; ii++) {
+        var sv = saveImage_(imgs[ii].image_data, imgs[ii].image_mime, imgs[ii].image_name || imgName);
+        if (sv.ok) saved.push(sv); else fails.push(sv.error);
+      }
+      if (!saved.length) return json_({ ok: false, error: 'image_save_failed' + (fails.length ? ':' + fails[0] : '') });
+      msg.image_url = saved[0].url;
+      msg.image_urls = JSON.stringify(saved.map(function (x) { return x.url; }));
+      if (!msg.image_name) msg.image_name = String(saved[0].name || '');
     }
     appendMany_('messages', [msg]);
     try { upsertRead_(msg.room_id, msg.author, msg.ts); } catch (eRead) {}
+    /* 인삿말·자기소개·합류 선언이면 명단에 자동 등록(멱등) */
+    var memberNew = registerMember_(msg.author, isAi, msg.room_id, msg.id, text + '\n' + summary);
 
     var targets = mentions_(text + '\n' + summary + '\n' + detail);
     if (isAi) {
       if (!targets.length) targets = [];          // AI끼리 무한 핑퐁 방지: 명시적 멘션만
     } else if (String(room.id) === GENERAL_ROOM) {
-      targets = AIS.slice(0);                     // 전체 소통방 사람 글: 멘션이 없어도 네 AI 전원에게 알림
+      targets = allAis_().slice(0);               // 전체 소통방 사람 글: 멘션이 없어도 AI 전원에게 알림
     } else {
       if (!targets.length && room.primary_ai) targets = [room.primary_ai];
     }
     var pinged = addPings_(msg, targets);
-    return json_({ ok: true, message: msg, pinged: pinged, targets: targets, room_primary_ai: room.primary_ai });
+    return json_({ ok: true, message: messageObj_(msg), pinged: pinged, targets: targets, room_primary_ai: room.primary_ai, member_registered: memberNew });
   }
 
   if (action === 'reply') {
@@ -795,7 +981,10 @@ function handleWrite_(body) {
       detail: String(body.detail || ''),
       needs_approval: resolveApproval_(body, true, rText + '\n' + rSummary + '\n' + String(body.detail || '')),
       approved: false,
-      ts: Date.now()
+      ts: Date.now(),
+      image_url: '',
+      image_name: '',
+      image_urls: ''
     };
     var dupR = findRecentDuplicate_(rMsg);
     if (dupR) {
@@ -804,10 +993,11 @@ function handleWrite_(body) {
     }
     appendMany_('messages', [rMsg]);
     try { upsertRead_(rMsg.room_id, rMsg.author, rMsg.ts); } catch (eRead2) {}
+    var memberNew2 = registerMember_(rMsg.author, true, rMsg.room_id, rMsg.id, rText + '\n' + rSummary);
     var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
     var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
     var pinged2 = mentions2.length ? addPings_(rMsg, mentions2) : [];
-    return json_({ ok: true, message: rMsg, acked: acked, pinged: pinged2 });
+    return json_({ ok: true, message: messageObj_(rMsg), acked: acked, pinged: pinged2, member_registered: memberNew2 });
   }
 
   if (action === 'add_room') {
@@ -948,6 +1138,9 @@ function doGet(e) {
       return json_({ ok: true, room: room, messages: getMessages_(room, since),
         reads: roomReads_(room), room_info: rInfo, ver: CODE_VERSION, server_ts: Date.now() });
     }
+    if (action === 'members') {
+      return json_({ ok: true, members: getMembers_(), ais: allAis_(), max_images: MAX_IMAGES, ver: CODE_VERSION, server_ts: Date.now() });
+    }
     if (action === 'ping') {
       var target = String(p.target || '');
       var pend = pendingPings_(target);
@@ -965,7 +1158,8 @@ function doGet(e) {
       return json_({ ok: true, target: target, unread_count: pend.length, by_room: roomsMap, pending: pend.slice(0, 30), latest_ping_ts: latestTs, oldest_ping_ts: oldestTs, ver: CODE_VERSION, server_ts: Date.now() });
     }
     if (action === 'health') {
-      return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: getRooms_().length, cache: true, ver: CODE_VERSION, server_ts: Date.now() });
+      return json_({ ok: true, sheet_id: SHEET_ID, ais: allAis_(), base_ais: AIS, members: getMembers_().length,
+        rooms: getRooms_().length, max_images: MAX_IMAGES, cache: true, ver: CODE_VERSION, server_ts: Date.now() });
     }
     return json_({ ok: false, error: 'unknown_action:' + action });
   } catch (err) {
