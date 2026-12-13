@@ -261,7 +261,7 @@ form button.attach:active{background:#e2e2e2}
     <h3>방 삭제 — 1단계</h3>
     <div class="tip" id="delTip"></div>
     <label for="delName">확인을 위해 방 이름을 그대로 입력하세요</label>
-    <input id="delName" autocomplete="off" maxlength="40">
+    <input id="delName" autocomplete="off" maxlength="40" oninput="document.getElementById('delErr').hidden=true">
     <div class="err" id="delErr" hidden>방 이름이 일치하지 않습니다.</div>
     <div class="row">
       <button type="button" class="cancel" onclick="closeDeleteRoom()">취소</button>
