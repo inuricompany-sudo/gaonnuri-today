@@ -8,9 +8,16 @@
  * GET  ?action=health
  * POST (text/plain JSON)
  *   {action:"add_room", name, primary_ai}
- *   {action:"send", room_id, author, author_is_ai, text, summary, detail}
+ *   {action:"send", room_id, author, author_is_ai, text, summary, detail,
+ *    image_data, image_mime, image_name}
  *   {action:"reply", room_id, target, author, summary, detail, ack_ids:[]}
  *   {action:"approve", message_id, approver}
+ *
+ * 이미지 첨부 (v9)
+ *   send에 image_data(base64 Data URL 또는 순수 base64)가 오면
+ *   Drive 'AI_메신저_이미지' 폴더에 파일로 저장하고 ANYONE_WITH_LINK·VIEW로 공유한 뒤
+ *   messages 시트의 image_url에 브라우저 <img>에서 바로 뜨는 URL을 기록한다.
+ *   조회 응답의 각 메시지에도 image_url이 함께 나간다.
  *
  * ping 규칙
  *   - general(전체 소통방)의 사람 글: 명시적 @멘션이 없어도 네 AI 전원에게 ping
@@ -35,12 +42,15 @@ var GENERAL_ROOM = 'general';
 var RISKY = ['삭제', '발송', '결제', '전송', 'delete', 'pay', 'send', 'submit'];
 var HDR = {
   rooms: ['id', 'name', 'primary_ai', 'created_at'],
-  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts'],
+  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at']
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 8;
+var CODE_VERSION = 9;
+var IMAGE_FOLDER = 'AI_메신저_이미지';
+var MAX_IMAGE_B64 = 4000000;   // base64 문자수 상한(약 3MB 원본) — 넉넉히 두고 클라이언트가 1200px JPEG로 줄여 보낸다
+var IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 /* messages TTL은 짧게(5초): Apps Script 캐시는 실행 인스턴스 사이 전파가 늦어
  * 무효화가 즉시 닿지 않을 수 있으므로, TTL 만료로 최대 지연을 보장한다. */
 var TTL = { rooms: 60, messages: 5, pings: 60 };
@@ -168,8 +178,24 @@ function toObjects_(hdr, vals) {
   return out;
 }
 
+/* 시트 헤더가 코드의 HDR과 다르면(새 컬럼 추가) 1행을 맞춰 준다. 실행당 시트별 1회만 확인한다. */
+var _ensured = {};
+function ensureColumns_(name) {
+  if (_ensured[name]) return;
+  _ensured[name] = true;
+  try {
+    var sh = sheet_(name), hdr = HDR[name];
+    var width = Math.max(hdr.length, sh.getLastColumn());
+    var cur = sh.getRange(1, 1, 1, width).getValues()[0] || [];
+    var same = true;
+    for (var i = 0; i < hdr.length; i++) if (String(cur[i] || '') !== hdr[i]) { same = false; break; }
+    if (!same) sh.getRange(1, 1, 1, hdr.length).setValues([hdr]);
+  } catch (e) { _ensured[name] = false; }
+}
+
 function appendMany_(name, objs) {
   if (!objs || !objs.length) return;
+  if (name === 'messages') ensureColumns_('messages');
   var hdr = HDR[name];
   var rows = [];
   for (var i = 0; i < objs.length; i++) {
@@ -252,7 +278,8 @@ function messageObj_(m) {
     detail: str_(m.detail || ''),
     needs_approval: bool_(m.needs_approval),
     approved: bool_(m.approved),
-    ts: num_(m.ts)
+    ts: num_(m.ts),
+    image_url: str_(m.image_url || '')
   };
 }
 
@@ -311,6 +338,7 @@ function findRecentDuplicate_(msg) {
     if (String(m.author) !== String(msg.author)) continue;
     if (String(m.text || '') !== String(msg.text || '')) continue;
     if (String(m.summary || '') !== String(msg.summary || '')) continue;
+    if (String(m.image_name || '') !== String(msg.image_name || '')) continue;
     var age = now - num_(m.ts);
     if (age >= 0 && age < 120000) return messageObj_(m);
   }
@@ -423,6 +451,64 @@ function markPingsDone_(roomId, target, ackIds) {
   return count;
 }
 
+/* ---------- 이미지 첨부 ---------- */
+
+function imageFolder_() {
+  var it = DriveApp.getFoldersByName(IMAGE_FOLDER);
+  if (it.hasNext()) return it.next();
+  return DriveApp.createFolder(IMAGE_FOLDER);
+}
+
+function safeName_(name) {
+  var s = String(name || '').replace(/[\\/:*?"<>|\r\n\t]/g, '_').replace(/\s+/g, '_');
+  s = s.replace(/\.[A-Za-z0-9]{1,5}$/, '');            // 확장일는 별도 처리
+  return s.slice(0, 60);
+}
+
+/* base64 Data URL 또는 순수 base64 → Drive 파일 + 공개 보기 URL
+ * 반환: {ok:true, url, file_id, name} 또는 {ok:false, error} */
+function saveImage_(data, mime, name) {
+  try {
+    var s = String(data || '');
+    if (!s) return { ok: false, error: 'empty_image' };
+    if (s.length > MAX_IMAGE_B64) return { ok: false, error: 'image_too_large' };
+    var m = /^data:([^;,]+)(?:;[^,]*)?;base64,([\s\S]*)$/i.exec(s);
+    if (m) {
+      mime = mime || m[1];
+      s = m[2];
+    }
+    s = s.replace(/\s+/g, '');
+    if (!s) return { ok: false, error: 'empty_image' };
+    mime = String(mime || 'image/jpeg').toLowerCase();
+    if (mime === 'image/jpg') mime = 'image/jpeg';
+    var ext = IMAGE_EXT[mime] || 'jpg';
+    if (!IMAGE_EXT[mime]) mime = 'image/jpeg';
+    var bytes = Utilities.base64Decode(s);
+    if (!bytes || !bytes.length) return { ok: false, error: 'empty_image' };
+    if (bytes.length > 3000000) return { ok: false, error: 'image_too_large' };
+    var folder = imageFolder_();
+    var base = safeName_(name) || 'photo';
+    var fileName = Utilities.formatDate(new Date(), Session.getScriptTimeZone() || 'Asia/Seoul', 'yyyyMMdd_HHmmss') +
+      '_' + Math.random().toString(36).slice(2, 6) + '_' + base + '.' + ext;
+    var blob = Utilities.newBlob(bytes, mime, fileName);
+    var file = folder.createFile(blob);
+    try {
+      file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (eShare) {}
+    var id = file.getId();
+    return {
+      ok: true,
+      url: 'https://lh3.googleusercontent.com/d/' + id,
+      file_id: id,
+      name: String(name || fileName).slice(0, 120),
+      drive_name: fileName,
+      bytes: bytes.length
+    };
+  } catch (err) {
+    return { ok: false, error: 'image_save_failed:' + String((err && err.message) || err) };
+  }
+}
+
 /* ---------- actions ---------- */
 
 function doPost(e) {
@@ -464,9 +550,13 @@ function handleWrite_(body) {
     var room = roomById_(body.room_id);
     if (!room) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
     var text = String(body.text || body.summary || '');
+    var hasImage = !!String(body.image_data || '');
+    if (!text && !hasImage) return json_({ ok: false, error: 'empty_message' });
     var summary = String(body.summary || text);
+    if (!summary) summary = hasImage ? '[사진]' : '';
     var detail = String(body.detail || '');
     var isAi = bool_(body.author_is_ai);
+    var imgName = String(body.image_name || '').slice(0, 120);
     var msg = {
       id: uid_('m'),
       room_id: room.id,
@@ -477,10 +567,17 @@ function handleWrite_(body) {
       detail: detail,
       needs_approval: risky_(text + '\n' + summary + '\n' + detail),
       approved: false,
-      ts: Date.now()
+      ts: Date.now(),
+      image_url: '',
+      image_name: imgName
     };
     var dup = findRecentDuplicate_(msg);
     if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
+    if (hasImage) {
+      var saved = saveImage_(body.image_data, body.image_mime, imgName);
+      if (!saved.ok) return json_({ ok: false, error: saved.error });
+      msg.image_url = saved.url;
+    }
     appendMany_('messages', [msg]);
 
     var targets = mentions_(text + '\n' + summary + '\n' + detail);
@@ -570,6 +667,10 @@ function doGet(e) {
       var wbody = {};
       for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) wbody[k] = p[k];
       wbody.author_is_ai = p.author_is_ai === true || p.author_is_ai === 'true' || p.author_is_ai === '1';
+      /* GET으로는 큰 이미지를 보내지 않는다(URL 길이 한도) — POST를 쓰게 한다 */
+      if (String(wbody.image_data || '').length > 100000) {
+        return json_({ ok: false, error: 'image_requires_post' });
+      }
       if (typeof p.ack_ids === 'string' && p.ack_ids) wbody.ack_ids = p.ack_ids.split(',');
       return runWrite_(wbody);
     }
@@ -643,7 +744,7 @@ function deleteVerifyMessages() {
   var keep = [], delIds = {};
   for (var i = 0; i < vals.length; i++) {
     var s = String(vals[i][cSum] || '');
-    if (s.indexOf('캐시반영테스트') === 0 || s.indexOf('캐시지연측정') === 0) {
+    if (s.indexOf('캐시반영테스트') === 0 || s.indexOf('캐시지연측정') === 0 || s.indexOf('이미지첨부테스트') === 0) {
       delIds[String(vals[i][cId])] = true;
     } else {
       keep.push(vals[i]);
@@ -666,4 +767,39 @@ function deleteVerifyMessages() {
   }
   cacheDrop_();
   return { deleted: n, remaining: keep.length };
+}
+
+/* 관리용: 검증용으로 올린 이미지 파일 정리 (편집기에서 실행, 웹앱에는 노출되지 않음)
+ * 파일 이름에 'verify' 또는 '이미지첨부테스트'가 들어간 것만 지운다(실제 사용자 사진은 건드리지 않음). */
+function cleanupTestImages() {
+  var it = DriveApp.getFoldersByName(IMAGE_FOLDER);
+  if (!it.hasNext()) return { deleted: 0, note: 'no_folder' };
+  var folder = it.next();
+  var files = folder.getFiles(), del = [];
+  while (files.hasNext()) {
+    var f = files.next();
+    var n = String(f.getName() || '');
+    if (n.toLowerCase().indexOf('verify') >= 0 || n.indexOf('이미지첨부테스트') >= 0) del.push(f);
+  }
+  for (var i = 0; i < del.length; i++) del[i].setTrashed(true);
+  return { deleted: del.length, remaining: countFiles_(folder) };
+}
+
+function countFiles_(folder) {
+  var it = folder.getFiles(), n = 0;
+  while (it.hasNext()) { it.next(); n++; }
+  return n;
+}
+
+/* 관리용: 이미지 폴더 상태 확인 (편집기에서 실행) */
+function imageFolderStatus() {
+  var it = DriveApp.getFoldersByName(IMAGE_FOLDER);
+  if (!it.hasNext()) return { exists: false };
+  var folder = it.next();
+  var files = folder.getFiles(), out = [];
+  while (files.hasNext() && out.length < 30) {
+    var f = files.next();
+    out.push({ name: f.getName(), id: f.getId(), url: 'https://lh3.googleusercontent.com/d/' + f.getId() });
+  }
+  return { exists: true, id: folder.getId(), count: countFiles_(folder), files: out };
 }

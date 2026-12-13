@@ -56,6 +56,25 @@ form button:disabled{opacity:.5;cursor:default}
 .sheet .row button{flex:1;border:0;border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
 .sheet .row .cancel{background:#eee;color:#333}
 .sheet .row .ok{background:#fee500;color:#111}
+form .attachWrap{position:relative;display:flex;align-items:center;flex-shrink:0}
+form button.attach{border:0;border-radius:50%;width:40px;height:40px;padding:0;background:#f1f1f1;font-size:19px;line-height:40px;text-align:center;cursor:pointer}
+form button.attach:active{background:#e2e2e2}
+#attachMenu{position:absolute;left:0;bottom:50px;background:#fff;border-radius:12px;box-shadow:0 6px 22px #0003;padding:6px;display:flex;flex-direction:column;gap:2px;min-width:186px;z-index:30}
+#attachMenu[hidden]{display:none}
+#attachMenu button{border:0;background:#fff;text-align:left;padding:11px 12px;border-radius:8px;font-size:13.5px;cursor:pointer;white-space:nowrap;color:#111}
+#attachMenu button:hover{background:#f4f4f4}
+#preview{display:flex;align-items:center;gap:12px;padding:8px 12px;background:#fff;border-top:1px solid #d6dee5;flex-shrink:0}
+#preview[hidden]{display:none}
+#preview .thumbWrap{position:relative;flex-shrink:0}
+#preview img{width:62px;height:62px;object-fit:cover;border-radius:10px;display:block;border:1px solid #e2e2e2;background:#f5f5f5}
+#preview .del{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:2px solid #fff;background:#3b1e1e;color:#fff;font-size:13px;line-height:18px;padding:0;cursor:pointer}
+#preview .info{font-size:11.5px;color:#555;line-height:1.5}
+#preview .info b{display:block;font-size:12.5px;color:#222;margin-bottom:2px}
+.msg .aimg{display:block;max-width:100%;max-height:280px;border-radius:12px;margin:3px 0 5px;cursor:zoom-in;background:#f0f0f0;object-fit:cover}
+.light{position:fixed;inset:0;background:#000000ee;display:flex;align-items:center;justify-content:center;z-index:90;padding:12px}
+.light[hidden]{display:none}
+.light img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.light .close{position:absolute;top:10px;right:14px;border:0;background:#ffffff22;color:#fff;font-size:22px;width:40px;height:40px;border-radius:50%;cursor:pointer}
 @media(min-width:761px){
   body{background:#8fa6b8;padding:0}
   #app{height:100dvh;border-left:1px solid #0001;border-right:1px solid #0001}
@@ -78,10 +97,31 @@ form button:disabled{opacity:.5;cursor:default}
   <div class="banner" id="banner">구글시트 공용 백엔드에 연결하고 있습니다…</div>
   <div id="rooms"></div>
   <div id="chat"><div class="empty">불러오는 중…</div></div>
+  <div id="preview" hidden>
+    <div class="thumbWrap">
+      <img id="thumb" alt="첨부 사진 미리보기">
+      <button type="button" class="del" id="thumbDel" aria-label="첨부 삭제">×</button>
+    </div>
+    <div class="info" id="thumbInfo"><b>사진 첨부됨</b>전송을 누르면 함께 올라갑니다.</div>
+  </div>
   <form id="f" autocomplete="off">
+    <div class="attachWrap">
+      <button type="button" class="attach" id="attachBtn" aria-label="이미지 첨부" title="이미지 첨부">📷</button>
+      <div id="attachMenu" hidden>
+        <button type="button" id="pickGallery">🖼 갤러리에서 선택</button>
+        <button type="button" id="pickCamera">📸 카메라로 바로 찍기</button>
+      </div>
+    </div>
     <input id="t" placeholder="메시지 입력 (@홍대리, @최선임, @탄야깐, @뮤즈)" autocomplete="off">
     <button type="submit" id="send">전송</button>
   </form>
+  <input type="file" id="fileGallery" accept="image/*" hidden>
+  <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+</div>
+
+<div class="light" id="light" hidden onclick="closeLight()">
+  <button type="button" class="close" aria-label="닫기" onclick="closeLight()">×</button>
+  <img id="lightImg" alt="첨부 사진 확대">
 </div>
 
 <div class="sheet-back" id="addBack">
@@ -113,7 +153,8 @@ const state = {
   lastTs: 0,
   waiting: {},          // ai -> 요청 ts
   online: null,
-  polling: false
+  polling: false,
+  sending: false
 };
 
 const $ = (id) => document.getElementById(id);
@@ -147,6 +188,8 @@ async function apiPost(body) {
     if (data && data.ok) return data;
     return { ...data, _postFailed: true };
   } catch (e) {
+    // 이미지가 붙은 글은 GET으로 대신 보낼 수 없다(URL 길이 한도)
+    if (body.image_data) throw new Error("사진 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     // POST 리다이렉트가 막히는 환경: GET 쿼리로 같은 동작을 수행
     const q = new URLSearchParams(body);
     if (body.ack_ids) q.set("ack_ids", body.ack_ids.join(","));
@@ -190,6 +233,11 @@ function renderRooms() {
 function msgHtml(m) {
   const mine = m.author === ME ? " me" : "";
   const detail = m.detail ? '<details><summary>기술 상세 보기</summary><div class="dtxt">' + esc(m.detail) + '</div></details>' : "";
+  const img = m.image_url
+    ? '<img class="aimg" src="' + esc(m.image_url) + '" alt="첨부 사진" loading="lazy" onclick="openLightbox(this.src)" onerror="imgFallback(this)">'
+    : "";
+  const bodyText = m.text || m.summary || "";
+  const body = (m.image_url && !m.text) ? "" : '<div class="body">' + esc(bodyText) + '</div>';
   let warn = "";
   if (m.needs_approval) {
     if (m.approved) {
@@ -199,7 +247,7 @@ function msgHtml(m) {
     }
   }
   return '<div class="msg' + mine + '"><b>' + esc(m.author) + '</b>' +
-    '<div class="body">' + esc(m.summary || m.text) + '</div>' + detail + warn +
+    body + img + detail + warn +
     '<span class="time">' + fmtTime(m.ts) + '</span></div>';
 }
 
@@ -222,6 +270,19 @@ function renderChat() {
   }
   box.innerHTML = state.messages.map(msgHtml).join("") + pendingHtml();
   box.scrollTop = box.scrollHeight;
+}
+
+/* 대기 표시만 바꿀 때는 메시지를 다시 그리지 않는다(첨부 사진이 매 폴링마다 다시 로드되지 않게) */
+function renderPendingOnly() {
+  const box = $("chat");
+  const cur = box.querySelector(".pending");
+  const html = pendingHtml();
+  if (cur) {
+    if (html) cur.outerHTML = html;
+    else cur.remove();
+  } else if (html) {
+    box.insertAdjacentHTML("beforeend", html);
+  }
 }
 
 function mergeMessages(list) {
@@ -260,7 +321,7 @@ async function loadMessages(full) {
   }
   const added = mergeMessages(data.messages || []);
   if (full || added) renderChat();
-  else if (Object.keys(state.waiting).length) renderChat();
+  else renderPendingOnly();
 }
 
 let pollTimer = null;
@@ -303,7 +364,7 @@ function switchRoom(id) {
   tick(true);
 }
 
-async function send(text) {
+async function send(text, img) {
   const body = {
     action: "send",
     room_id: state.room,
@@ -313,6 +374,11 @@ async function send(text) {
     summary: text,
     detail: ""
   };
+  if (img) {
+    body.image_data = img.dataUrl;
+    body.image_mime = img.mime;
+    body.image_name = img.name;
+  }
   const data = await apiPost(body);
   if (!data.ok) throw new Error(data.error || "전송 실패");
   if (data.message) mergeMessages([data.message]);
@@ -320,6 +386,111 @@ async function send(text) {
   renderChat();
   setTimeout(() => tick(false), 600);
 }
+
+/* ---------- 이미지 첨부 ----------
+ * 갤러리/카메라로 고른 사진을 canvas로 긴 변 1200px·JPEG 0.78로 줄여
+ * 미리보기로 보여주고, 전송할 때 base64(Data URL)로 백엔드에 보낸다. */
+let pending = null;   // {dataUrl, mime, name, w, h}
+
+function makeImageName() {
+  const d = new Date(), p = (n) => String(n).padStart(2, "0");
+  const ts = "" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "_" + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  return "IMG_" + ts + "_" + Math.random().toString(36).slice(2, 6) + ".jpg";
+}
+
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !/^image\//.test(file.type || "")) return reject(new Error("이미지 파일이 아닙니다"));
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => {
+      try {
+        const MAX = 1200;
+        let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height;
+        if (!w || !h) throw new Error("사진 크기를 알 수 없습니다");
+        const sc = Math.min(1, MAX / Math.max(w, h));
+        w = Math.max(1, Math.round(w * sc));
+        h = Math.max(1, Math.round(h * sc));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        const g = c.getContext("2d");
+        g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+        g.drawImage(im, 0, 0, w, h);
+        const dataUrl = c.toDataURL("image/jpeg", 0.78);
+        URL.revokeObjectURL(url);
+        resolve({ dataUrl: dataUrl, mime: "image/jpeg", name: makeImageName(), w: w, h: h, bytes: Math.round(dataUrl.length * 0.75) });
+      } catch (e) { URL.revokeObjectURL(url); reject(e); }
+    };
+    im.onerror = () => { URL.revokeObjectURL(url); reject(new Error("사진을 열 수 없습니다")); };
+    im.src = url;
+  });
+}
+
+function showPreview() {
+  if (!pending) { $("preview").hidden = true; return; }
+  $("thumb").src = pending.dataUrl;
+  $("thumbInfo").innerHTML = "<b>사진 첨부됨</b>" + pending.w + "×" + pending.h + " · 약 " + Math.max(1, Math.round(pending.bytes / 1024)) + "KB<br>전송을 누르면 함께 올라갑니다.";
+  $("preview").hidden = false;
+  updateSendState();
+}
+
+function clearPending() {
+  pending = null;
+  $("thumb").removeAttribute("src");
+  $("preview").hidden = true;
+  updateSendState();
+}
+
+function updateSendState() {
+  const hasText = !!$("t").value.trim();
+  $("send").disabled = !(hasText || pending) || state.sending === true;
+}
+
+async function handlePicked(input) {
+  const file = input.files && input.files[0];
+  input.value = "";                 // 같은 사진을 다시 고를 수 있게
+  if (!file) return;
+  $("send").disabled = true;
+  setBanner("ok", "사진을 준비하는 중입니다…");
+  try {
+    pending = await shrinkImage(file);
+    showPreview();
+    if (state.online === true) setBanner("ok", bannerText());
+  } catch (e) {
+    setBanner("err", "사진을 첨부하지 못했습니다: " + e.message);
+    updateSendState();
+  }
+}
+
+function toggleAttachMenu() {
+  const m = $("attachMenu");
+  m.hidden = !m.hidden;
+}
+function closeAttachMenu() { $("attachMenu").hidden = true; }
+
+function imgFallback(el) {
+  const s = el.getAttribute("src") || "";
+  const i = s.indexOf("lh3.googleusercontent.com/d/");
+  if (i >= 0 && !el.dataset.fb) {
+    el.dataset.fb = "1";
+    el.src = "https://drive.google.com/thumbnail?id=" + s.slice(i + "lh3.googleusercontent.com/d/".length).split("?")[0] + "&sz=w1200";
+  }
+}
+
+function openLightbox(src) {
+  $("lightImg").src = src;
+  $("light").hidden = false;
+}
+function closeLight() {
+  $("light").hidden = true;
+  $("lightImg").removeAttribute("src");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  if (!$("light").hidden) closeLight();
+  closeAttachMenu();
+});
 
 async function approve(id) {
   try {
@@ -370,24 +541,41 @@ $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("t");
   const text = input.value.trim();
-  if (!text) return;
+  const img = pending;
+  if (!text && !img) return;
   const btn = $("send");
+  state.sending = true;
   btn.disabled = true;
-  input.value = "";
+  btn.textContent = img ? "올리는 중…" : "전송";
+  if (text) input.value = "";
   try {
-    await send(text);
+    await send(text, img);
+    if (img) clearPending();
   } catch (err) {
-    input.value = text;
+    if (text) input.value = text;
     setBanner("err", "메시지를 보내지 못했습니다: " + err.message);
   } finally {
-    btn.disabled = false;
+    state.sending = false;
+    btn.textContent = "전송";
+    updateSendState();
     input.focus();
   }
 });
 
+$("t").addEventListener("input", updateSendState);
+$("attachBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleAttachMenu(); });
+$("attachMenu").addEventListener("click", (e) => e.stopPropagation());
+$("pickGallery").addEventListener("click", () => { closeAttachMenu(); $("fileGallery").click(); });
+$("pickCamera").addEventListener("click", () => { closeAttachMenu(); $("fileCamera").click(); });
+$("fileGallery").addEventListener("change", (e) => handlePicked(e.target));
+$("fileCamera").addEventListener("change", (e) => handlePicked(e.target));
+$("thumbDel").addEventListener("click", clearPending);
+document.addEventListener("click", (e) => { if (!$("attachMenu").hidden) closeAttachMenu(); });
+
 (async function start() {
   setStatus("busy", "공용 서버 연결 중…");
   renderName();
+  updateSendState();
   await tick(true);
   schedule();
 })();

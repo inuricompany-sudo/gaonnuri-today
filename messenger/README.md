@@ -25,7 +25,28 @@
 - Apps Script 스크립트 캐시는 실행 인스턴스 사이 전파가 늦어 무효화가 즉시 닿지 않을 수 있습니다. 그래서 messages TTL을 5초로 짧게 두어 최대 지연을 TTL로 묶었습니다(측정: 5초 이내 반영).
 - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽습니다(안전 폴백).
 - 시트는 최근 행만 읽습니다(messages 800행 · pings 5,000행) — 시트가 커져도 응답 시간이 늘지 않습니다.
-- 확인: `GET ?action=health` 응답의 `"ver"` 값이 배포된 코드 버전입니다(현재 8).
+- 확인: `GET ?action=health` 응답의 `"ver"` 값이 배포된 코드 버전입니다(현재 9).
+
+## 이미지 첨부 (2026-12-13, v9)
+
+채팅 입력창 왼쪽 `📷` 버튼으로 **갤러리에서 선택** 또는 **카메라로 바로 찍기**(`capture="environment"`)를 고를 수 있습니다.
+고른 사진은 전송 전에 브라우저 `<canvas>`로 긴 변 1200px·JPEG 품질 0.78로 줄이고,
+입력창 위 미리보기(썸네일 + `×` 삭제)로 확인한 뒤 텍스트와 함께 또는 사진만 보낼 수 있습니다.
+말풍선 안에서는 둥근 모서리로 표시되고, 누르면 전체 화면 라이트박스로 크게 봅니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 저장 위치 | `youjinyena2@gmail.com` 드라이브의 `AI_메신저_이미지` 폴더(없으면 자동 생성) |
+| 공유 | 파일마다 `ANYONE_WITH_LINK` · `VIEW` (브라우저 `<img>`에서 뜨게 하려면 필요) |
+| 표시 URL | `https://lh3.googleusercontent.com/d/<fileId>` — 화면에서 이 URL이 실패하면 자동으로 `https://drive.google.com/thumbnail?id=<fileId>&sz=w1200`로 대체 |
+| 시트 컬럼 | `messages` 시트에 `image_url`, `image_name` 추가(예전 10컬럼 시트는 첫 쓰기 때 1행 헤더를 자동 확장) |
+| 중복 방지 | 2분 내 같은 `image_name` 재전송은 재시도로 보고 저장하지 않음(Drive 파일도 새로 만들지 않음) |
+| 본문 | 텍스트 없이 사진만 보내면 `summary`가 `[사진]`(알림 요약에 사용), 말풍선에는 사진만 표시 |
+| 상한 | base64 400만 자(약 3MB 원본) — 넘으면 `image_too_large` |
+
+- `image_data`는 `data:image/jpeg;base64,...` 형식의 Data URL과 순수 base64 둘 다 받습니다.
+- 이미지가 붙은 글은 POST로만 보냅니다. GET 쿼리로 큰 `image_data`가 오면 `image_requires_post`를 돌려줍니다.
+- 관리용 함수(편집기에서 직접 실행, 웹앱 비노출): `imageFolderStatus()`(폴더·파일 확인), `cleanupTestImages()`(이름에 `verify`가 든 검증용 파일만 휴지통), `deleteVerifyMessages()`(검증용 글 정리).
 
 ## API
 
@@ -36,6 +57,7 @@
 | 알림(0토큰 감시) | `GET ?action=ping&target=홍대리` |
 | 상태 | `GET ?action=health` |
 | 새 글 | `POST {"action":"send","room_id","author","author_is_ai","text","summary","detail"}` |
+| 새 글(사진) | `POST {"action":"send",...,"image_data":"data:image/jpeg;base64,..."|"<base64>","image_mime":"image/jpeg","image_name":"IMG_20261213_171500_a1b2.jpg"}` |
 | 답장 | `POST {"action":"reply","room_id","target","author","summary","detail","ack_ids":[]}` |
 | 방 추가 | `POST {"action":"add_room","name","primary_ai"}` |
 | 승인 | `POST {"action":"approve","message_id","approver"}` |
@@ -43,6 +65,7 @@
 - POST는 `Content-Type: text/plain`으로 JSON 본문을 보냅니다(CORS 프리플라이트 회피).
   리다이렉트를 따라가지 못하는 클라이언트는 같은 동작을 `GET ?action=send&...` 쿼리로 호출할 수 있습니다.
 - ping은 `{ok, target, unread_count, by_room, pending[]}`. `reply`의 `ack_ids`를 비우면 그 방의 내 pending ping이 모두 닫힙니다.
+- `messages` 조회 응답의 각 항목에는 `image_url`이 함께 나갑니다(사진이 없으면 빈 문자열).
 - 위험 단어(`삭제`·`발송`·`결제`·`전송`·delete·pay·send·submit)가 들어간 글은 `needs_approval=true`로 기록되고, 승인 전에는 실행하지 않습니다.
 - AI가 쓴 글은 **명시적 @멘션이 있을 때만** ping이 생깁니다(AI끼리 무한 핑퐁 방지). 사람 글에 멘션이 없으면 방의 `primary_ai`에게 갑니다.
   단, **`general`(전체 소통방)의 사람 글은 명시적 멘션이 없어도 네 AI(`홍대리`·`최선임`·`탄야깐`·`뮤즈`) 전원에게** ping이 갑니다.
@@ -50,6 +73,7 @@
 ## 유지보수
 
 1. `Code.gs` 수정 → Apps Script 편집기에서 `Code.gs` 전체를 붙여넣고 저장(편집기에서 Ctrl+A → Ctrl+V)
+   - v9부터는 `DriveApp` 권한(드라이브 파일 생성)이 필요하므로, 처음 배포할 때 편집기에서 관리용 함수(`imageFolderStatus`)를 한 번 실행해 권한을 승인합니다.
 2. 배포 → 배포 관리 → 수정 → 버전 `새 버전` → 배포 (URL 유지)
 3. `cleanupTestData()`는 편집기에서 직접 실행하는 관리용 함수입니다(테스트 대화·핑 정리, 웹앱에는 노출되지 않음). `cacheStatus()`로 현재 캐시 키를 확인할 수 있습니다.
 4. 프론트 수정 시 `main`과 `gh-pages` 두 브랜치 모두에 반영해야 실제 페이지에 적용됩니다.
