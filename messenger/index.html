@@ -474,7 +474,7 @@ function participants() {
     c.messages.forEach(m => {
       const n = m.author ? String(m.author) : "";
       if (!n || map.has(n)) return;
-      map.set(n, { name: n, is_ai: !!m.author_is_ai });
+      map.set(n, { name: n, is_ai: isAiName(n) });
     });
   }
   (state.members || []).forEach(m => {
