@@ -173,6 +173,35 @@ function mentions_(text) {
   return found;
 }
 
+/* 같은 사람·같은 방·같은 내용이 2분 안에 또 들어오면 재시도로 보고 저장하지 않음 */
+function findRecentDuplicate_(msg) {
+  var now = Date.now();
+  var src = readObjects_('messages');
+  for (var i = 0; i < src.length; i++) {
+    var m = src[i];
+    if (String(m.room_id) !== String(msg.room_id)) continue;
+    if (String(m.author) !== String(msg.author)) continue;
+    if (String(m.text || '') !== String(msg.text || '')) continue;
+    if (String(m.summary || '') !== String(msg.summary || '')) continue;
+    var age = now - num_(m.ts);
+    if (age >= 0 && age < 120000) {
+      return {
+        id: String(m.id),
+        room_id: String(m.room_id),
+        author: String(m.author),
+        author_is_ai: bool_(m.author_is_ai),
+        text: String(m.text || ''),
+        summary: String(m.summary || ''),
+        detail: String(m.detail || ''),
+        needs_approval: bool_(m.needs_approval),
+        approved: bool_(m.approved),
+        ts: num_(m.ts)
+      };
+    }
+  }
+  return null;
+}
+
 /* ---------- pings ---------- */
 
 function addPings_(msg, targets) {
@@ -290,6 +319,8 @@ function runWrite_(body) {
         approved: false,
         ts: Date.now()
       };
+      var dup = findRecentDuplicate_(msg);
+      if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
       append_('messages', msg);
 
       var targets = mentions_(text + '\n' + summary + '\n' + detail);
@@ -319,6 +350,11 @@ function runWrite_(body) {
         approved: false,
         ts: Date.now()
       };
+      var dupR = findRecentDuplicate_(rMsg);
+      if (dupR) {
+        var acked0 = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
+        return json_({ ok: true, duplicate: true, message: dupR, acked: acked0, pinged: [] });
+      }
       append_('messages', rMsg);
       var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
       var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
