@@ -264,7 +264,7 @@ function msgHtml(m) {
   const mine = m.author === ME ? " me" : "";
   const detail = m.detail ? '<details><summary>기술 상세 보기</summary><div class="dtxt">' + esc(m.detail) + '</div></details>' : "";
   const img = m.image_url
-    ? '<img class="aimg" src="' + esc(m.image_url) + '" alt="첨부 사진" loading="lazy" onclick="openLightbox(this.src)" onerror="imgFallback(this)">'
+    ? '<img class="aimg" src="' + esc(m.image_url) + '" alt="첨부 사진" loading="lazy" onclick="openLightbox(this.src)" onload="pinBottom()" onerror="imgFallback(this)">'
     : "";
   const bodyText = m.text || m.summary || "";
   const body = (m.image_url && !m.text) ? "" : '<div class="body">' + esc(bodyText) + '</div>';
@@ -309,6 +309,13 @@ function renderChat() {
   }
   box.innerHTML = c.messages.map(msgHtml).join("") + pendingHtml();
   box.scrollTop = box.scrollHeight;
+}
+
+/* 사진이 늦게 로딩돼 대화 높이가 커져도 보고 있던 맨 아래를 그대로 따라가게 */
+let stickBottom = true;
+function pinBottom() {
+  const box = $("chat");
+  if (stickBottom) box.scrollTop = box.scrollHeight;
 }
 
 /* 대기 표시만 바꿀 때는 메시지를 다시 그리지 않는다(첨부 사진이 매 폴링마다 다시 로드되지 않게) */
@@ -405,6 +412,7 @@ function schedule() {
 function switchRoom(id) {
   if (state.room === id) return;
   state.room = id;
+  stickBottom = true;          // 방을 옮기면 그 방의 최신 대화부터 보여준다
   renderRooms();
   // 캐시에 있으면 즉시 그 대화를 보여주고, 없으면 '불러오는 중'
   renderChat();
@@ -696,6 +704,10 @@ $("f").addEventListener("submit", async (e) => {
 });
 
 $("t").addEventListener("input", updateSendState);
+$("chat").addEventListener("scroll", () => {
+  const box = $("chat");
+  stickBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+});
 $("attachBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleAttachMenu(); });
 $("attachMenu").addEventListener("click", (e) => e.stopPropagation());
 $("pickGallery").addEventListener("click", () => { closeAttachMenu(); $("fileGallery").click(); });
