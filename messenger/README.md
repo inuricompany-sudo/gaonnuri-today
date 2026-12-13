@@ -25,7 +25,7 @@
 | 파일 | 역할 |
 | --- | --- |
 | `manifest.webmanifest` | `display: standalone` · 이름 `가온누리 AI 메신저`/`AI메신저` · `theme_color #3b1e1e` · `background_color #b2c7d9` · 아이콘 |
-| `sw.js` | 서비스 워커. 앱 껍데기만 캐시(화면은 network-first, 오프라인이면 마지막 화면), 대화 API는 캐시하지 않음 |
+| `sw.js` | 서비스 워커. 화면(HTML)은 network-first라 새 배포가 바로 반영되고, 오프라인이면 마지막 화면. 아이콘·manifest만 cache-first. 대화 API는 캐시하지 않음 |
 | `icon.svg` · `icon-180/192/512.png` · `icon-maskable-512.png` | 설치 아이콘(생성기: `tools/make_icons.py`) |
 | `index.html` | `apple-mobile-web-app-capable` 등 메타, `viewport-fit=cover` + `env(safe-area-inset-*)`, 헤더 **[📲 설치]** 버튼 |
 
@@ -33,6 +33,16 @@
   아이폰 사파리는 "공유 → 홈 화면에 추가" 안내 시트를 띄운다.
 - 설치 조건(https·manifest·서비스 워커·192/512 아이콘)을 모두 채워 크롬·삼성 인터넷의 설치 안내가 뜬다.
 - 아이콘을 다시 만들려면 `python3 messenger/tools/make_icons.py`.
+- 깃허브 Pages는 HTML을 10분간 브라우저에 캐시하므로, 서비스 워커가 `fetch(req, {cache:"no-cache"})`로 매번 재검증해 새 배포가 바로 뜨게 했습니다(2026-12-13).
+
+### 검증(2026-12-13, 390×844 모바일 + PC)
+
+| 항목 | 결과 |
+| --- | --- |
+| 방 전환(전체 소통방 51건 ↔ AI 메신저 개발 16건 ↔ 뮤즈 6건) | 처음 가는 방은 "대화를 불러오는 중입니다…" → 대화 표시, 이미 본 방은 **즉시** 표시. "아직 대화가 없습니다" 오표시 0건 |
+| 응답 경쟁(방 A 요청 중에 방 B로 복귀) | 두 방 캐시 모두 정상 저장, 화면 덮어쓰기 없음 |
+| PWA | `manifest.webmanifest` 200(`application/manifest+json`), `display: standalone`, 서비스 워커 등록·제어 확인, 아이콘 5종 200, 메타태그 5종 확인 |
+| 설치 버튼 | 헤더 `📲`(설치된 모드에서는 숨김). 누르면 `beforeinstallprompt` 팝업, 없으면 크롬·사파리 안내 시트 |
 - 공용 API: `https://script.google.com/macros/s/AKfycbwNQ5wYepcTj3Weq3eYRnxugqvQwvWeblSrGylmZxJeSL88bASS1eo8Hw1bQXuUCwxU/exec`
 - 시트: `AI_메신저_DB` (`1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o`) — inuricompany·youjinyena2·youjinyena3 편집 공유
 - Apps Script 프로젝트: `AI 메신저 공용 API` (youjinyena2@gmail.com · 실행: me · 액세스: 모든 사용자)
