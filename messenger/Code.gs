@@ -22,8 +22,9 @@
  *   모든 읽기는 CacheService 스크립트 캐시를 거친다. (rooms·messages·pings, 60초)
  *   - messages는 방 단위, since 필터는 메모리에서 처리 → since가 매번 달라져도 캐시가 산다.
  *   - pings는 'pending' 행만 한 번에 캐시 → 네 AI가 같은 캐시를 나눠 쓴다.
- *   - 쓰기(send·reply·approve·add_room)는 runWrite_ 진입·종료에서 removeAll()로 전부 무효화
- *     → 새 글·답장·승인이 즉시 보인다.
+ *   - 쓰기(send·reply·approve·add_room)는 runWrite_ 진입·종료에서 removeAll() + 세대(gen) 교체로
+ *     캐시를 무효화한다 → 새 글·답장·승인이 즉시 보인다.
+ *     (쓰기 직후 다른 폴링이 옛 데이터를 캐시에 되채워도 새 요청은 새 세대만 보므로 안전하다.)
  *   - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽는다.
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
@@ -62,25 +63,43 @@ function sheet_(name) {
   return sh;
 }
 
-/* ---------- 캐시 ---------- */
+/* ---------- 캐시 ----------
+ * 세대(gen) 키를 함께 쓴다: 읽기는 요청 시작 시점의 gen을 읽고 그 세대에만 저장한다.
+ * 쓰기는 gen을 새 값으로 바꾸므로, 쓰기 도중에 낀 읽기가 옛 데이터를 캐시에 되살려도
+ * 새 요청은 그 캐시를 보지 않는다(새 글·답장이 즉시 보임).
+ */
 
-function cacheGet_(key) {
+function cacheGen_() {
   try {
-    var hit = CacheService.getScriptCache().get(CACHE_PREFIX + key);
+    var c = CacheService.getScriptCache();
+    var g = c.get('gen');
+    if (g) return g;
+    g = 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    c.put('gen', g, 21600);
+    return g;
+  } catch (e) { return 'gen0'; }
+}
+
+function cacheGet_(gen, key) {
+  try {
+    var hit = CacheService.getScriptCache().get(CACHE_PREFIX + gen + ':' + key);
     return hit ? JSON.parse(hit) : null;
   } catch (e) { return null; }
 }
-function cachePut_(key, val, sec) {
+function cachePut_(gen, key, val, sec) {
   try {
     var s = JSON.stringify(val);
     if (s.length > MAX_CACHE_CHARS) return false;
-    CacheService.getScriptCache().put(CACHE_PREFIX + key, s, sec);
+    CacheService.getScriptCache().put(CACHE_PREFIX + gen + ':' + key, s, sec);
     return true;
   } catch (e) { return false; }
 }
-/* 쓰기 전·후에 모든 캐시를 비운다(여러 AI·브라우저가 같은 캐시를 공유하므로) */
+/* 쓰기 전·후에 세대를 바꾸고 캐시를 비운다(여러 AI·브라우저가 같은 캐시를 공유하므로) */
 function cacheDrop_() {
-  try { CacheService.getScriptCache().removeAll(); } catch (e) {}
+  try {
+    CacheService.getScriptCache().removeAll();
+    CacheService.getScriptCache().put('gen', 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), 21600);
+  } catch (e) {}
 }
 /* 캐시 값이 너무 커지면 오래된 항목부터 덜어낸다 */
 function fitList_(arr) {
@@ -182,14 +201,15 @@ function readRooms_() {
 }
 
 function getRooms_() {
-  var hit = cacheGet_('rooms');
+  var gen = cacheGen_();
+  var hit = cacheGet_(gen, 'rooms');
   if (hit && hit.length !== undefined) return hit;
   var rooms = readRooms_();
   if (!rooms.length) {
     seedRooms_(rooms);
     rooms = readRooms_();
   }
-  cachePut_('rooms', rooms, TTL.rooms);
+  cachePut_(gen, 'rooms', rooms, TTL.rooms);
   return rooms;
 }
 
@@ -218,8 +238,9 @@ function messageObj_(m) {
 
 /* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위 60초, since는 메모리 필터 */
 function getMessages_(room, since) {
+  var gen = cacheGen_();
   var key = 'msg:' + room;
-  var all = cacheGet_(key);
+  var all = cacheGet_(gen, key);
   if (!all) {
     var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
     all = [];
@@ -230,7 +251,7 @@ function getMessages_(room, since) {
     all.sort(function (a, b) { return a.ts - b.ts; });
     if (all.length > MSG_LIMIT) all = all.slice(all.length - MSG_LIMIT);
     all = fitList_(all);
-    cachePut_(key, all, TTL.messages);
+    cachePut_(gen, key, all, TTL.messages);
   }
   if (!since) return all;
   var out = [];
@@ -302,7 +323,8 @@ function addPings_(msg, targets) {
 
 /* pending ping 전체를 한 번에 읽어 캐시(네 AI가 함께 사용) */
 function allPendingPings_() {
-  var hit = cacheGet_('pings:pending');
+  var gen = cacheGen_();
+  var hit = cacheGet_(gen, 'pings:pending');
   if (hit && hit.length !== undefined) return hit;
   var hdr = HDR.pings;
   var ci = {
@@ -326,7 +348,7 @@ function allPendingPings_() {
     });
   }
   out = fitList_(out);
-  cachePut_('pings:pending', out, TTL.pings);
+  cachePut_(gen, 'pings:pending', out, TTL.pings);
   return out;
 }
 
@@ -556,8 +578,9 @@ function initDatabase() {
 /* 관리용: 캐시 상태 확인 (편집기에서 실행) */
 function cacheStatus() {
   var c = CacheService.getScriptCache();
-  var keys = (c.getAll([CACHE_PREFIX + 'rooms', CACHE_PREFIX + 'msg:general', CACHE_PREFIX + 'pings:pending']));
-  var out = {};
+  var gen = cacheGen_();
+  var keys = c.getAll([CACHE_PREFIX + gen + ':rooms', CACHE_PREFIX + gen + ':msg:general', CACHE_PREFIX + gen + ':pings:pending']);
+  var out = { gen: gen };
   for (var k in keys) out[k] = String(keys[k]).length;
   return { cached_keys: out };
 }
