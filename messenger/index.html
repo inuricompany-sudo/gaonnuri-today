@@ -592,7 +592,7 @@ function renderName() { $("me").textContent = "나: " + ME; }
 /* ---------- 하이브리드 앱(PWA) ----------
  * 홈 화면에 설치하면 사파리·크롬의 주소창·하단바 없이(display: standalone) 전체 화면으로 뜬다. */
 let installPrompt = null;
-let installAvailable = false;   // 한 번 설치 가능으로 판정되면 버튼을 계속 보여준다(안내 툴팁으로 연결)
+let installAvailable = false;   // beforeinstallprompt를 받았는지(받으면 탭 즉시 설치 팝업)
 
 const isStandalone = () =>
   (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
@@ -606,7 +606,7 @@ function refreshInstallBtn() {
   if (!b) return;
   const installed = isStandalone();
   document.documentElement.classList.toggle("standalone", installed);
-  b.hidden = installed || !(installAvailable || isIOS());
+  b.hidden = installed;      // 설치된 모드(주소창 없는 앱)에서는 감춘다
 }
 
 function openInstallTip() {
