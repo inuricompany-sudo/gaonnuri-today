@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>AI 메신저 MVP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#b2c7d9;color:#111;display:flex;flex-direction:column;min-height:100dvh}
+header{background:#3b1e1e;color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:10}
+header .title{font-weight:700;font-size:16px}
+header .sub{font-size:12px;color:#e5d8d8;font-weight:400;display:block;margin-top:2px}
+header button.reset{background:#5a3737;color:#fff;border:0;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer}
+.banner{background:#fff8d6;color:#5c4800;font-size:12px;padding:8px 14px;border-bottom:1px solid #eadb96}
+#rooms{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;background:#a8bfd2;flex-shrink:0}
+#rooms button{border:0;border-radius:18px;padding:8px 14px;background:#fff;cursor:pointer;white-space:nowrap;font-size:13px;box-shadow:0 1px 2px #0001}
+#rooms button.on{background:#fee500;font-weight:700}
+#rooms button.add{background:#3b1e1e;color:#fff}
+#chat{flex:1;padding:14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto}
+.msg{max-width:82%;background:#fff;border-radius:14px;padding:10px 12px;align-self:flex-start;box-shadow:0 1px 2px #0002;line-height:1.45;font-size:14px;word-break:break-word}
+.msg.me{align-self:flex-end;background:#fee500}
+.msg b{font-size:12px;color:#555;display:block;margin-bottom:4px}
+.msg details{margin-top:8px;font-size:12.5px;color:#444;background:#f7f7f7;padding:6px 8px;border-radius:8px}
+.msg details summary{cursor:pointer;font-weight:600;color:#333}
+.approve{color:#b00020;font-weight:700;font-size:12px;margin-top:6px;background:#fdecea;padding:4px 8px;border-radius:6px;display:inline-block}
+.empty{margin:auto;text-align:center;color:#395063;font-size:14px;line-height:1.6}
+form{display:flex;gap:8px;padding:10px 12px;background:#fff;border-top:1px solid #d6dee5;position:sticky;bottom:0}
+input{flex:1;padding:11px 14px;border:1px solid #ccc;border-radius:20px;font-size:14px;outline:none}
+input:focus{border-color:#3b1e1e}
+form button{border:0;border-radius:20px;padding:0 18px;background:#fee500;font-weight:700;cursor:pointer;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="title">AI 메신저 <span style="font-size:11px;background:#fee500;color:#111;padding:2px 6px;border-radius:6px;vertical-align:middle">MVP 프리뷰</span></div>
+    <span class="sub">방마다 주담당 AI 1명 · @멘션하면 해당 AI만 응답</span>
+  </div>
+  <button class="reset" onclick="resetDemo()">초기화</button>
+</header>
+<div class="banner">브라우저 프리뷰 모드(로컬 저장)입니다. 현재 실제 AI API 연동 전 단계로, @멘션/주담당 라우팅·승인 표시·기술 상세 접기를 바로 체험할 수 있습니다.</div>
+<div id="rooms"></div>
+<div id="chat"></div>
+<form id="f">
+  <input id="t" placeholder="메시지 입력 (@홍대리, @최선임, @탄야깐, @뮤즈)" autocomplete="off">
+  <button type="submit">전송</button>
+</form>
+
+<script>
+const AIS = ["뮤즈", "홍대리", "최선임", "탄야깐"];
+const RISKY = ["삭제", "발송", "결제", "전송", "delete", "pay", "send", "submit"];
+const STORAGE_KEY = "ai_messenger_mvp_v1";
+
+const DEFAULT_STATE = () => ({
+  currentRoom: "general",
+  rooms: [
+    { id: "general", name: "전체 소통방", primary_ai: "뮤즈" },
+    { id: "ai-messenger", name: "AI 메신저 개발", primary_ai: "뮤즈" }
+  ],
+  messages: [
+    {
+      id: "init-1",
+      room_id: "general",
+      author: "뮤즈",
+      author_is_ai: true,
+      text: "AI 메신저 MVP 프리뷰가 열렸습니다.",
+      summary: "방마다 주담당 AI 1명이 기본 응답하고, @홍대리 처럼 멘션하면 해당 AI만 호출됩니다.",
+      detail: "Router(max_ai_turns=2) · summary/detail 분리 · 위험 키워드 승인 게이트 적용",
+      needs_approval: false,
+      ts: Date.now()
+    }
+  ]
+});
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return DEFAULT_STATE();
+    const parsed = JSON.parse(raw);
+    if (!parsed.rooms || !parsed.rooms.length) return DEFAULT_STATE();
+    return parsed;
+  } catch {
+    return DEFAULT_STATE();
+  }
+}
+
+function saveState(st) {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]));
+
+function routeMessage(room, text) {
+  const mentions = [];
+  const re = /@([\w가-힣-]+)/g;
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (AIS.includes(m[1]) && !mentions.includes(m[1])) mentions.push(m[1]);
+  }
+  let targets = mentions.map(ai => ({ ai, reason: "mention" }));
+  if (text.includes("@all") && room.primary_ai && mentions.length === 0) {
+    targets = [{ ai: room.primary_ai, reason: "primary" }];
+  } else if (mentions.length === 0 && room.primary_ai) {
+    targets = [{ ai: room.primary_ai, reason: "primary" }];
+  }
+  const lower = text.toLowerCase();
+  const needsApproval = RISKY.some(k => lower.includes(k));
+  return { targets, needsApproval };
+}
+
+function render() {
+  const st = loadState();
+  const roomsEl = document.getElementById("rooms");
+  roomsEl.innerHTML = st.rooms.map(r =>
+    `<button class="${r.id === st.currentRoom ? "on" : ""}" onclick="selectRoom('${esc(r.id)}')">${esc(r.name)} · 주담당 ${esc(r.primary_ai || "-")}</button>`
+  ).join("") + `<button class="add" onclick="addRoom()">+ 방 추가</button>`;
+
+  const msgs = st.messages.filter(m => m.room_id === st.currentRoom);
+  const chatEl = document.getElementById("chat");
+  if (!msgs.length) {
+    chatEl.innerHTML = `<div class="empty">아직 대화가 없습니다.<br>메시지를 입력해 주담당 AI나 @멘션을 테스트해 보세요.</div>`;
+  } else {
+    chatEl.innerHTML = msgs.map(m =>
+      `<div class="msg ${m.author === "사용자" ? "me" : ""}">
+        <b>${esc(m.author)}</b>
+        <div>${esc(m.summary || m.text)}</div>
+        ${m.needs_approval ? `<div class="approve">⚠ 위험 행동: 사람 승인 필요</div>` : ""}
+        ${m.detail ? `<details><summary>기술 상세 보기</summary><div>${esc(m.detail)}</div></details>` : ""}
+      </div>`
+    ).join("");
+  }
+  window.scrollTo(0, document.body.scrollHeight);
+}
+
+window.selectRoom = function (id) {
+  const st = loadState();
+  st.currentRoom = id;
+  saveState(st);
+  render();
+};
+
+window.addRoom = function () {
+  const name = prompt("새 프로젝트 방 이름");
+  if (!name || !name.trim()) return;
+  const primary = prompt("주담당 AI 이름 (뮤즈 / 홍대리 / 최선임 / 탄야깐)", "뮤즈") || "뮤즈";
+  const st = loadState();
+  const id = "room-" + Date.now();
+  st.rooms.push({ id, name: name.trim(), primary_ai: AIS.includes(primary.trim()) ? primary.trim() : "뮤즈" });
+  st.currentRoom = id;
+  saveState(st);
+  render();
+};
+
+window.resetDemo = function () {
+  if (!confirm("대화 내역을 초기화할까요?")) return;
+  localStorage.removeItem(STORAGE_KEY);
+  render();
+};
+
+document.getElementById("f").onsubmit = function (e) {
+  e.preventDefault();
+  const input = document.getElementById("t");
+  const text = input.value.trim();
+  if (!text) return;
+  const st = loadState();
+  const room = st.rooms.find(r => r.id === st.currentRoom) || st.rooms[0];
+  const { targets, needsApproval } = routeMessage(room, text);
+
+  st.messages.push({
+    id: "u-" + Date.now(),
+    room_id: room.id,
+    author: "사용자",
+    author_is_ai: false,
+    text,
+    summary: text,
+    detail: "",
+    needs_approval: false,
+    ts: Date.now()
+  });
+
+  targets.forEach((t, idx) => {
+    const replyText = t.ai === "뮤즈"
+      ? "[뮤즈] 호출이 큐에 쌓였습니다. 주기 확인 때 읽고 답하겠습니다."
+      : `[${t.ai}] 확인했습니다. (데모 응답 — 실제 연동 전)`;
+    st.messages.push({
+      id: "a-" + Date.now() + "-" + idx,
+      room_id: room.id,
+      author: t.ai,
+      author_is_ai: true,
+      text: replyText,
+      summary: replyText,
+      detail: `reason=${t.reason}, room=${room.name}, needs_approval=${needsApproval}`,
+      needs_approval: needsApproval,
+      ts: Date.now() + idx + 1
+    });
+  });
+
+  saveState(st);
+  input.value = "";
+  render();
+};
+
+render();
+</script>
+</body>
+</html>
