@@ -600,13 +600,8 @@ function sideHtml(m, showTime, total, mine) {
   return '<div class="side">' + num + read + t + '</div>';
 }
 
-/* 긴 글 기준: 260자 초과 또는 8줄 이상(줄바꿈 7개 이상) */
-const FOLD_CHARS = 260, FOLD_BREAKS = 7;
-function needsFold(s) {
-  const t = String(s == null ? "" : s);
-  if (t.length > FOLD_CHARS) return true;
-  return (t.match(/\n/g) || []).length >= FOLD_BREAKS;
-}
+/* 긴 글 기준: 화면 폭에 맞춘 실제 높이(8줄)를 넘는 글만 접는다. */
+const FOLD_LINES = 8, LINE_H = 14.5 * 1.45;
 
 /* 더보기/접기 — 다시 그려도 펼친 상태가 유지되게 state.more에 기억한다 */
 function toggleMore(btn) {
@@ -619,18 +614,26 @@ function toggleMore(btn) {
   btn.setAttribute("aria-expanded", open ? "true" : "false");
 }
 
+/* 그린 뒤 한 번 훑어 8줄을 넘는 본문에만 접기·더보기를 붙인다(짧은 글·검색 중은 제외) */
+function applyFolds() {
+  if (searchQ()) return;
+  const limit = FOLD_LINES * LINE_H;
+  document.querySelectorAll("#chat .body[data-mid]").forEach((b) => {
+    if (b.scrollHeight <= limit + 8) return;
+    const mid = b.getAttribute("data-mid");
+    const open = !!state.more[mid];
+    if (!open) b.classList.add("fold");
+    b.insertAdjacentHTML("afterend",
+      '<button type="button" class="morebtn" data-mid="' + esc(mid) + '" aria-expanded="' + (open ? "true" : "false") + '" onclick="toggleMore(this)">' + (open ? "접기" : "더보기") + '</button>');
+  });
+}
+
 function msgHtml(m, o) {
   const q = searchQ();
   const mine = m.author === ME;
   const urls = imagesOf(m);
   const bodyText = m.text || (urls.length ? "" : (m.summary || ""));
-  /* 긴 글만 더보기로 접는다. 검색 중에는 접지 않아 일치 부분이 가려지지 않게 한다. */
-  const fold = !!bodyText && !q && needsFold(bodyText);
-  const open = fold && !!state.more[m.id];
-  const body = bodyText ? '<div class="body' + (fold && !open ? " fold" : "") + '">' + highlight(bodyText, q) + '</div>' : "";
-  const more = fold
-    ? '<button type="button" class="morebtn" data-mid="' + esc(m.id) + '" aria-expanded="' + (open ? "true" : "false") + '" onclick="toggleMore(this)">' + (open ? "접기" : "더보기") + '</button>'
-    : "";
+  const body = bodyText ? '<div class="body" data-mid="' + esc(m.id) + '">' + highlight(bodyText, q) + '</div>' : "";
   const album = urls.length ? albumHtml(urls) : "";
   let warn = "";
   if (m.needs_approval) {
@@ -641,10 +644,10 @@ function msgHtml(m, o) {
   let content;
   if (urls.length) {
     /* 사진은 말풍선 밖에 앨범으로, 글이 있으면 그 아래 별도 말풍선(카톡처럼) */
-    const caption = bodyText ? '<div class="bubble caption">' + body + more + '</div>' : '';
+    const caption = bodyText ? '<div class="bubble caption">' + body + '</div>' : '';
     content = album + caption + warn;
   } else {
-    content = '<div class="bubble">' + body + more + warn + '</div>';
+    content = '<div class="bubble">' + body + warn + '</div>';
   }
   const hit = q ? " searchhit" : "";
   const side = sideHtml(m, o.showTime, o.total, mine);
@@ -709,6 +712,7 @@ function renderChat() {
     html += msgHtml(m, { showProfile: !samePrev, showTime: !sameNext, total });
   }
   box.innerHTML = html + pendingHtml();
+  applyFolds();
   if (q) {
     const el = document.getElementById("m-" + (list[Math.min(state.search.idx, list.length - 1)] || list[0]).id);
     if (el) { el.scrollIntoView({ block: "center" }); renderHeader(); return; }
