@@ -189,6 +189,8 @@ function msgHtml(m) {
 }
 
 function pendingHtml() {
+  const now = Date.now();
+  Object.keys(state.waiting).forEach(ai => { if (now - state.waiting[ai] > 15 * 60 * 1000) delete state.waiting[ai]; });
   const names = Object.keys(state.waiting);
   if (!names.length) return "";
   return '<div class="pending"><span class="spin"></span>@' + names.map(esc).join(", @") + ' 응답 대기 중</div>';
