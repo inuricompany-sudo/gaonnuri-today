@@ -734,17 +734,20 @@ function inspectRooms() {
 }
 
 /* 관리용: 검증용 임시 메시지 정리 (편집기에서 실행, 웹앱에는 노출되지 않음)
- * summary가 '캐시반영테스트'·'캐시지연측정'으로 시작하는 최선임 글만 지운다. */
+ * summary가 '캐시반영테스트'·'캐시지연측정'·'이미지첨부테스트'로 시작하는 글과
+ * image_name에 'verify'가 든 글(사진 첨부 검증용)만 지운다. */
 function deleteVerifyMessages() {
   var sh = sheet_('messages'), hdr = HDR.messages;
   var last = sh.getLastRow();
   if (last < 2) return { deleted: 0 };
   var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
-  var cId = hdr.indexOf('id'), cSum = hdr.indexOf('summary');
+  var cId = hdr.indexOf('id'), cSum = hdr.indexOf('summary'), cImgName = hdr.indexOf('image_name');
   var keep = [], delIds = {};
   for (var i = 0; i < vals.length; i++) {
     var s = String(vals[i][cSum] || '');
-    if (s.indexOf('캐시반영테스트') === 0 || s.indexOf('캐시지연측정') === 0 || s.indexOf('이미지첨부테스트') === 0) {
+    var im = cImgName >= 0 ? String(vals[i][cImgName] || '') : '';
+    if (s.indexOf('캐시반영테스트') === 0 || s.indexOf('캐시지연측정') === 0 || s.indexOf('이미지첨부테스트') === 0 ||
+        im.toLowerCase().indexOf('verify') >= 0) {
       delIds[String(vals[i][cId])] = true;
     } else {
       keep.push(vals[i]);
