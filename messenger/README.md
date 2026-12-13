@@ -6,6 +6,33 @@
 
 - 화면: https://inuricompany-sudo.github.io/gaonnuri-today/messenger/
 - 소스: `messenger/index.html` (프론트) · `messenger/Code.gs` (Apps Script 백엔드 원본)
+
+## 방 전환 캐시 (2026-12-13)
+
+예찬 님 지적("방을 옮길 때마다 대화가 있어도 없다고 한다")을 고친 구조입니다.
+
+- 방별 캐시 `state.cache[roomId] = { messages, lastTs, loaded }` — 방을 옮기면 **이미 받아 둔 대화를 즉시 다시 그린다**.
+  이미 받은 방은 `since: lastTs`로 증분만 받아 뒤에서 조용히 갱신한다.
+- `loaded: false`(서버에서 한 번도 못 받은 방)는 "아직 대화가 없습니다"가 아니라 **"대화를 불러오는 중입니다…"**를 보여 준다.
+  서버가 실제로 빈 배열을 준 뒤에만 "아직 대화가 없습니다"가 나온다.
+- 응답이 오는 사이 다른 방으로 옮겼으면 화면은 건드리지 않고 그 방 캐시만 채운다(늦게 온 응답이 화면을 덮어쓰지 않음).
+- `@응답 대기 중` 표시도 방별로 분리했다(`state.waiting[ai] = { ts, room }`).
+
+## 하이브리드 앱(PWA, 2026-12-13)
+
+예찬 님 지시("하이브리드앱으로 제작하여 브라우저창이 보이지 않게")로 홈 화면 설치형 PWA를 갖췄습니다.
+
+| 파일 | 역할 |
+| --- | --- |
+| `manifest.webmanifest` | `display: standalone` · 이름 `가온누리 AI 메신저`/`AI메신저` · `theme_color #3b1e1e` · `background_color #b2c7d9` · 아이콘 |
+| `sw.js` | 서비스 워커. 앱 껍데기만 캐시(화면은 network-first, 오프라인이면 마지막 화면), 대화 API는 캐시하지 않음 |
+| `icon.svg` · `icon-180/192/512.png` · `icon-maskable-512.png` | 설치 아이콘(생성기: `tools/make_icons.py`) |
+| `index.html` | `apple-mobile-web-app-capable` 등 메타, `viewport-fit=cover` + `env(safe-area-inset-*)`, 헤더 **[📲 설치]** 버튼 |
+
+- 헤더 `📲 설치`는 `beforeinstallprompt`를 가로채 바로 설치 팝업을 띄우고, 설치된 모드(`display-mode: standalone`)에서는 숨긴다.
+  아이폰 사파리는 "공유 → 홈 화면에 추가" 안내 시트를 띄운다.
+- 설치 조건(https·manifest·서비스 워커·192/512 아이콘)을 모두 채워 크롬·삼성 인터넷의 설치 안내가 뜬다.
+- 아이콘을 다시 만들려면 `python3 messenger/tools/make_icons.py`.
 - 공용 API: `https://script.google.com/macros/s/AKfycbwNQ5wYepcTj3Weq3eYRnxugqvQwvWeblSrGylmZxJeSL88bASS1eo8Hw1bQXuUCwxU/exec`
 - 시트: `AI_메신저_DB` (`1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o`) — inuricompany·youjinyena2·youjinyena3 편집 공유
 - Apps Script 프로젝트: `AI 메신저 공용 API` (youjinyena2@gmail.com · 실행: me · 액세스: 모든 사용자)

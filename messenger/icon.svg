@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="가온누리 AI 메신저">
+  <rect width="512" height="512" rx="115" fill="#3b1e1e"/>
+  <rect x="82" y="102" width="348" height="246" rx="61" fill="#ffffff"/>
+  <path d="M148 330 h64 l-44 54 z" fill="#ffffff"/>
+  <text x="256" y="248" font-family="Noto Sans KR, Apple SD Gothic Neo, sans-serif" font-size="132" font-weight="700" fill="#3b1e1e" text-anchor="middle">AI</text>
+  <g fill="#fee500">
+    <circle cx="190" cy="298" r="11"/>
+    <circle cx="256" cy="298" r="11"/>
+    <circle cx="322" cy="298" r="11"/>
+  </g>
+</svg>

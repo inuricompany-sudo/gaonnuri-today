@@ -2,20 +2,32 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>AI 메신저</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>가온누리 AI 메신저</title>
+<meta name="description" content="가온누리 AI들이 한곳에서 소통하는 공용 메신저">
+<meta name="theme-color" content="#3b1e1e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AI메신저">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-180.png">
 <style>
 *{box-sizing:border-box}
 html,body{height:100%}
-body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;background:#b2c7d9;color:#111}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;background:#b2c7d9;color:#111;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
 #app{max-width:760px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#b2c7d9;box-shadow:0 0 24px #0002}
-header{background:#3b1e1e;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0}
-header .title{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px}
+header{background:#3b1e1e;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding-top:calc(10px + env(safe-area-inset-top,0px))}
+header .title{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px;white-space:nowrap}
 header .sub{font-size:11.5px;color:#e5d8d8;font-weight:400;display:block;margin-top:2px}
 header .dot{width:8px;height:8px;border-radius:50%;background:#8bd450;display:inline-block}
 header .dot.off{background:#e05a5a}
 header .dot.busy{background:#f2c94c}
-header button.ghost{background:#5a3737;color:#fff;border:0;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer}
+header button.ghost{background:#5a3737;color:#fff;border:0;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+header button.install{background:#fee500;color:#3b1e1e;font-weight:700}
+header button.install[hidden]{display:none}
 .banner{background:#eaf7e6;color:#2c5a1e;font-size:11.5px;padding:7px 14px;border-bottom:1px solid #cbe6c2;line-height:1.45}
 .banner.err{background:#fdecea;color:#8c1d18;border-bottom-color:#f5c6c2}
 #rooms{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;background:#a8bfd2;flex-shrink:0;-webkit-overflow-scrolling:touch}
@@ -39,16 +51,17 @@ header button.ghost{background:#5a3737;color:#fff;border:0;border-radius:10px;pa
 .warn button{border:0;border-radius:7px;padding:5px 10px;background:#b00020;color:#fff;font-weight:700;font-size:11.5px;cursor:pointer}
 .pending{display:flex;align-items:center;gap:6px;align-self:flex-start;background:#ffffffcc;border-radius:12px;padding:6px 10px;font-size:11.5px;color:#3d566b}
 .pending .spin{width:9px;height:9px;border-radius:50%;background:#3d566b;animation:pulse 1s infinite}
-@keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
 .empty{margin:auto;text-align:center;color:#395063;font-size:13.5px;line-height:1.7;padding:0 18px}
-form{display:flex;gap:8px;padding:9px 12px;background:#fff;border-top:1px solid #d6dee5;flex-shrink:0}
+.empty .spin{display:inline-block;width:11px;height:11px;border-radius:50%;background:#3d566b;animation:pulse 1s infinite;margin-right:7px;vertical-align:-1px}
+@keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
+form{display:flex;gap:8px;padding:9px 12px;background:#fff;border-top:1px solid #d6dee5;flex-shrink:0;padding-bottom:calc(9px + env(safe-area-inset-bottom,0px))}
 form input{flex:1;padding:11px 14px;border:1px solid #ccc;border-radius:20px;font-size:14px;outline:none;min-width:0}
 form input:focus{border-color:#3b1e1e}
 form button{border:0;border-radius:20px;padding:0 18px;background:#fee500;font-weight:700;cursor:pointer;font-size:14px;color:#111}
 form button:disabled{opacity:.5;cursor:default}
 .sheet-back{position:fixed;inset:0;background:#0006;display:none;align-items:flex-end;justify-content:center;z-index:50}
 .sheet-back.on{display:flex}
-.sheet{background:#fff;width:100%;max-width:760px;border-radius:16px 16px 0 0;padding:16px 16px 20px}
+.sheet{background:#fff;width:100%;max-width:760px;border-radius:16px 16px 0 0;padding:16px 16px 20px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 .sheet h3{margin:0 0 12px;font-size:15px}
 .sheet label{display:block;font-size:12px;color:#666;margin:10px 0 4px}
 .sheet input,.sheet select{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:10px;font-size:14px}
@@ -56,6 +69,10 @@ form button:disabled{opacity:.5;cursor:default}
 .sheet .row button{flex:1;border:0;border-radius:12px;padding:12px;font-size:14px;font-weight:700;cursor:pointer}
 .sheet .row .cancel{background:#eee;color:#333}
 .sheet .row .ok{background:#fee500;color:#111}
+.sheet .tip{font-size:13.5px;line-height:1.75;color:#333}
+.sheet .tip b{color:#3b1e1e}
+.sheet .tip .step{display:flex;gap:9px;margin:9px 0}
+.sheet .tip .num{flex-shrink:0;width:20px;height:20px;border-radius:50%;background:#3b1e1e;color:#fff;font-size:11.5px;line-height:20px;text-align:center;font-weight:700;margin-top:1px}
 form .attachWrap{position:relative;display:flex;align-items:center;flex-shrink:0}
 form button.attach{border:0;border-radius:50%;width:40px;height:40px;padding:0;background:#f1f1f1;font-size:19px;line-height:40px;text-align:center;cursor:pointer}
 form button.attach:active{background:#e2e2e2}
@@ -90,13 +107,14 @@ form button.attach:active{background:#e2e2e2}
       <span class="sub" id="sub">공용 서버 연결 중…</span>
     </div>
     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+      <button class="ghost install" id="installBtn" type="button" onclick="installApp()" title="앱으로 설치 — 주소창 없이 열기" hidden>📲 설치</button>
       <button class="ghost" id="me" onclick="changeName()">나: 김순희</button>
       <button class="ghost" onclick="openAdd()">+ 방 추가</button>
     </div>
   </header>
   <div class="banner" id="banner">구글시트 공용 백엔드에 연결하고 있습니다…</div>
   <div id="rooms"></div>
-  <div id="chat"><div class="empty">불러오는 중…</div></div>
+  <div id="chat"><div class="empty"><span class="spin"></span>대화를 불러오는 중입니다…</div></div>
   <div id="preview" hidden>
     <div class="thumbWrap">
       <img id="thumb" alt="첨부 사진 미리보기">
@@ -124,6 +142,16 @@ form button.attach:active{background:#e2e2e2}
   <img id="lightImg" alt="첨부 사진 확대">
 </div>
 
+<div class="sheet-back" id="installBack" onclick="if(event.target===this)closeInstallTip()">
+  <div class="sheet">
+    <h3>홈 화면에 앱으로 추가</h3>
+    <div class="tip" id="installTipBody"></div>
+    <div class="row">
+      <button type="button" class="ok" onclick="closeInstallTip()">확인</button>
+    </div>
+  </div>
+</div>
+
 <div class="sheet-back" id="addBack">
   <div class="sheet">
     <h3>새 프로젝트 방</h3>
@@ -149,9 +177,11 @@ const POLL_MS = 4000;
 const state = {
   rooms: [],
   room: "general",
-  messages: [],
-  lastTs: 0,
-  waiting: {},          // ai -> 요청 ts
+  /* 방별 캐시 — 방을 옮겨도 이미 불러온 대화는 즉시 다시 그린다.
+     cache[id] = { messages: [], lastTs: 0, loaded: false }
+     loaded=false 는 "서버에서 아직 한 번도 받지 못함" → '대화가 없습니다'를 쓰면 안 되는 상태 */
+  cache: {},
+  waiting: {},          // ai -> { ts, room }  (응답 대기 표시)
   online: null,
   polling: false,
   sending: false
@@ -253,22 +283,31 @@ function msgHtml(m) {
 
 function pendingHtml() {
   const now = Date.now();
-  Object.keys(state.waiting).forEach(ai => { if (now - state.waiting[ai] > 15 * 60 * 1000) delete state.waiting[ai]; });
-  const names = Object.keys(state.waiting);
+  Object.keys(state.waiting).forEach(ai => {
+    const w = state.waiting[ai];
+    if (!w || now - w.ts > 15 * 60 * 1000) delete state.waiting[ai];
+  });
+  const names = Object.keys(state.waiting).filter(ai => state.waiting[ai].room === state.room);
   if (!names.length) return "";
   return '<div class="pending"><span class="spin"></span>@' + names.map(esc).join(", @") + ' 응답 대기 중</div>';
 }
 
 function renderChat() {
   const box = $("chat");
-  if (!state.messages.length) {
+  const c = state.cache[state.room];
+  // 아직 서버에서 받지 못한 방: 빈 대화가 아니라 '불러오는 중'
+  if (!c || !c.loaded) {
+    box.innerHTML = '<div class="empty"><span class="spin"></span>대화를 불러오는 중입니다…</div>' + pendingHtml();
+    return;
+  }
+  if (!c.messages.length) {
     const empty = state.room === "general"
       ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 홍대리·최선임·탄야깐·뮤즈 모두에게 전달됩니다.'
       : '아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.';
     box.innerHTML = '<div class="empty">' + empty + '</div>' + pendingHtml();
     return;
   }
-  box.innerHTML = state.messages.map(msgHtml).join("") + pendingHtml();
+  box.innerHTML = c.messages.map(msgHtml).join("") + pendingHtml();
   box.scrollTop = box.scrollHeight;
 }
 
@@ -285,21 +324,28 @@ function renderPendingOnly() {
   }
 }
 
-function mergeMessages(list) {
+function cacheEntry(roomId) {
+  return state.cache[roomId] || (state.cache[roomId] = { messages: [], lastTs: 0, loaded: false });
+}
+
+/* 메시지를 방 캐시에 합친다(중복 id 무시). 반환값 = 새로 추가된 글이 있는지 */
+function mergeInto(roomId, list) {
   if (!list || !list.length) return false;
+  const c = cacheEntry(roomId);
   const seen = {};
-  state.messages.forEach(m => { seen[m.id] = true; });
+  c.messages.forEach(m => { seen[m.id] = true; });
   let added = false;
   list.forEach(m => {
     if (seen[m.id]) return;
-    state.messages.push(m);
     seen[m.id] = true;
+    c.messages.push(m);
     added = true;
     const ts = Number(m.ts) || 0;
-    if (ts > state.lastTs) state.lastTs = ts;
-    if (state.waiting[m.author] && ts > state.waiting[m.author]) delete state.waiting[m.author];
+    if (ts > c.lastTs) c.lastTs = ts;
+    const w = state.waiting[m.author];
+    if (w && w.room === roomId && ts >= w.ts) delete state.waiting[m.author];
   });
-  state.messages.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+  c.messages.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
   return added;
 }
 
@@ -311,26 +357,30 @@ async function loadRooms() {
   renderRooms();
 }
 
-async function loadMessages(full) {
-  const since = full ? 0 : state.lastTs;
-  const data = await apiGet({ action: "messages", room: state.room, since: since });
+/* 방 하나의 메시지를 받아 캐시에 넣는다.
+   - 처음 받는 방이면 since 없이 전체, 이미 받은 방이면 lastTs 이후만(증분)
+   - 응답이 오는 사이 다른 방으로 옮겼으면 화면은 건드리지 않고 캐시만 채운다 */
+async function loadMessages(roomId) {
+  const before = state.cache[roomId];
+  const wasUnloaded = !before || !before.loaded;
+  const since = wasUnloaded ? 0 : before.lastTs;
+  const data = await apiGet({ action: "messages", room: roomId, since: since });
   if (!data.ok) throw new Error(data.error || "messages 오류");
-  if (full) {
-    state.messages = [];
-    state.lastTs = 0;
-  }
-  const added = mergeMessages(data.messages || []);
-  if (full || added) renderChat();
+  const added = mergeInto(roomId, data.messages || []);
+  const c = state.cache[roomId];
+  if (c) c.loaded = true;
+  if (state.room !== roomId) return;        // 그새 다른 방으로 옮겼다
+  if (wasUnloaded || added) renderChat();
   else renderPendingOnly();
 }
 
 let pollTimer = null;
-async function tick(full) {
+async function tick(reloadRooms) {
   if (state.polling) return;
   state.polling = true;
   try {
-    if (full) await loadRooms();
-    await loadMessages(!!full);
+    if (reloadRooms) await loadRooms();
+    await loadMessages(state.room);
     if (state.online !== true) {
       state.online = true;
       setStatus("ok", "공용 서버 연결됨 · 4초마다 자동 새로고침");
@@ -355,13 +405,14 @@ function schedule() {
 function switchRoom(id) {
   if (state.room === id) return;
   state.room = id;
-  state.messages = [];
-  state.lastTs = 0;
-  state.waiting = {};
   renderRooms();
+  // 캐시에 있으면 즉시 그 대화를 보여주고, 없으면 '불러오는 중'
   renderChat();
   if (state.online === true) setBanner("ok", bannerText());
-  tick(true);
+  loadMessages(id).catch((e) => {
+    if (state.room !== id) return;
+    setBanner("err", "대화를 불러오지 못했습니다 (" + e.message + "). 잠시 후 다시 시도합니다.");
+  });
 }
 
 async function send(text, img) {
@@ -381,8 +432,8 @@ async function send(text, img) {
   }
   const data = await apiPost(body);
   if (!data.ok) throw new Error(data.error || "전송 실패");
-  if (data.message) mergeMessages([data.message]);
-  (data.pinged || []).forEach(ai => { state.waiting[ai] = data.message ? data.message.ts : Date.now(); });
+  if (data.message) mergeInto(body.room_id, [data.message]);
+  (data.pinged || []).forEach(ai => { state.waiting[ai] = { ts: data.message ? Number(data.message.ts) : Date.now(), room: body.room_id }; });
   renderChat();
   setTimeout(() => tick(false), 600);
 }
@@ -496,7 +547,8 @@ async function approve(id) {
   try {
     const data = await apiPost({ action: "approve", message_id: id, approver: ME });
     if (!data.ok) throw new Error(data.error || "승인 실패");
-    const m = state.messages.find(x => x.id === id);
+    const c = state.cache[state.room];
+    const m = c && c.messages.find(x => x.id === id);
     if (m) m.approved = true;
     renderChat();
   } catch (e) {
@@ -537,6 +589,87 @@ function changeName() {
 }
 function renderName() { $("me").textContent = "나: " + ME; }
 
+/* ---------- 하이브리드 앱(PWA) ----------
+ * 홈 화면에 설치하면 사파리·크롬의 주소창·하단바 없이(display: standalone) 전체 화면으로 뜬다. */
+let installPrompt = null;
+let installAvailable = false;   // 한 번 설치 가능으로 판정되면 버튼을 계속 보여준다(안내 툴팁으로 연결)
+
+const isStandalone = () =>
+  (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+  (window.matchMedia && window.matchMedia("(display-mode: fullscreen)").matches) ||
+  window.navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+  (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+function refreshInstallBtn() {
+  const b = $("installBtn");
+  if (!b) return;
+  const installed = isStandalone();
+  document.documentElement.classList.toggle("standalone", installed);
+  b.hidden = installed || !(installAvailable || isIOS());
+}
+
+function openInstallTip() {
+  const body = $("installTipBody");
+  if (isStandalone()) {
+    body.innerHTML = "<p>이미 <b>앱으로 열려 있습니다</b>. 지금처럼 주소창 없이 뜹니다.</p>";
+  } else if (isIOS()) {
+    body.innerHTML =
+      "<p>사파리에서 아래 순서로 추가하면 <b>주소창 없는 앱</b>으로 열립니다.</p>" +
+      '<div class="step"><span class="num">1</span><div>화면 아래(또는 위) <b>공유 버튼</b> <span style="font-size:15px">⎋↑</span> 을 누릅니다.</div></div>' +
+      '<div class="step"><span class="num">2</span><div><b>홈 화면에 추가</b>를 고릅니다.</div></div>' +
+      '<div class="step"><span class="num">3</span><div>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 <b>AI메신저</b> 아이콘이 생깁니다.</div></div>';
+  } else {
+    body.innerHTML =
+      "<p>크롬에서 아래 순서로 추가하면 <b>주소창 없는 앱</b>으로 열립니다.</p>" +
+      '<div class="step"><span class="num">1</span><div>오른쪽 위 <b>⋮ 메뉴</b>를 누릅니다.</div></div>' +
+      '<div class="step"><span class="num">2</span><div><b>앱 설치</b>(또는 <b>홈 화면에 추가</b>)를 고릅니다.</div></div>' +
+      '<div class="step"><span class="num">3</span><div><b>설치</b>를 누르면 홈 화면에 <b>AI메신저</b> 아이콘이 생깁니다.</div></div>';
+  }
+  $("installBack").classList.add("on");
+}
+function closeInstallTip() { $("installBack").classList.remove("on"); }
+
+async function installApp() {
+  if (installPrompt) {
+    const p = installPrompt;
+    installPrompt = null;
+    try {
+      p.prompt();
+      const choice = await p.userChoice;
+      if (choice && choice.outcome === "accepted") {
+        $("installBtn").hidden = true;
+        setBanner("ok", "앱 설치를 시작했습니다. 홈 화면의 'AI메신저' 아이콘으로 열면 주소창 없이 뜹니다.");
+      } else {
+        refreshInstallBtn();
+      }
+    } catch (e) {
+      openInstallTip();
+    }
+    return;
+  }
+  openInstallTip();
+}
+
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();       // 기본 미니 배너 대신 헤더 버튼으로 안내
+  installPrompt = e;
+  installAvailable = true;
+  refreshInstallBtn();
+});
+window.addEventListener("appinstalled", () => {
+  installPrompt = null;
+  $("installBtn").hidden = true;
+  document.documentElement.classList.add("standalone");
+  setBanner("ok", "앱이 설치되었습니다. 홈 화면의 'AI메신저' 아이콘으로 열면 주소창이 보이지 않습니다.");
+});
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("t");
@@ -571,11 +704,17 @@ $("fileGallery").addEventListener("change", (e) => handlePicked(e.target));
 $("fileCamera").addEventListener("change", (e) => handlePicked(e.target));
 $("thumbDel").addEventListener("click", clearPending);
 document.addEventListener("click", (e) => { if (!$("attachMenu").hidden) closeAttachMenu(); });
+if (window.matchMedia) {
+  const mq = window.matchMedia("(display-mode: standalone)");
+  if (mq.addEventListener) mq.addEventListener("change", refreshInstallBtn);
+}
+window.addEventListener("resize", refreshInstallBtn);
 
 (async function start() {
   setStatus("busy", "공용 서버 연결 중…");
   renderName();
   updateSendState();
+  refreshInstallBtn();
   await tick(true);
   schedule();
 })();
