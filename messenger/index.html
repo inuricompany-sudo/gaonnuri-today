@@ -20,13 +20,13 @@ html,body{height:100%}
 body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Malgun Gothic",sans-serif;background:#b2c7d9;color:#111;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:contain}
 #app{max-width:760px;margin:0 auto;height:100dvh;display:flex;flex-direction:column;background:#b2c7d9;box-shadow:0 0 24px #0002}
 header{background:#3b1e1e;color:#fff;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;padding-top:calc(10px + env(safe-area-inset-top,0px))}
-header .title{font-weight:700;font-size:16px;display:flex;align-items:center;gap:6px;white-space:nowrap}
-header .sub{font-size:11.5px;color:#e5d8d8;font-weight:400;display:block;margin-top:2px}
+header .title{font-weight:700;font-size:15.5px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+header .sub{font-size:11px;color:#e5d8d8;font-weight:400;display:block;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
 header .dot{width:8px;height:8px;border-radius:50%;background:#8bd450;display:inline-block}
 header .dot.off{background:#e05a5a}
 header .dot.busy{background:#f2c94c}
-header button.ghost{background:#5a3737;color:#fff;border:0;border-radius:10px;padding:6px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
-header button.install{background:#fee500;color:#3b1e1e;font-weight:700}
+header button.ghost{background:#5a3737;color:#fff;border:0;border-radius:10px;padding:6px 9px;font-size:12px;cursor:pointer;white-space:nowrap}
+header button.install{background:#fee500;color:#3b1e1e;font-weight:700;width:32px;height:32px;padding:0;border-radius:50%;font-size:15px;line-height:32px;text-align:center}
 header button.install[hidden]{display:none}
 .banner{background:#eaf7e6;color:#2c5a1e;font-size:11.5px;padding:7px 14px;border-bottom:1px solid #cbe6c2;line-height:1.45}
 .banner.err{background:#fdecea;color:#8c1d18;border-bottom-color:#f5c6c2}
@@ -106,8 +106,8 @@ form button.attach:active{background:#e2e2e2}
       <div class="title">AI 메신저 <span class="dot" id="dot"></span></div>
       <span class="sub" id="sub">공용 서버 연결 중…</span>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
-      <button class="ghost install" id="installBtn" type="button" onclick="installApp()" title="앱으로 설치 — 주소창 없이 열기" hidden>📲 설치</button>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;justify-content:flex-end">
+      <button class="ghost install" id="installBtn" type="button" onclick="installApp()" aria-label="앱으로 설치" title="앱으로 설치 — 주소창 없이 열기" hidden>📲</button>
       <button class="ghost" id="me" onclick="changeName()">나: 김순희</button>
       <button class="ghost" onclick="openAdd()">+ 방 추가</button>
     </div>
@@ -383,7 +383,7 @@ async function tick(reloadRooms) {
     await loadMessages(state.room);
     if (state.online !== true) {
       state.online = true;
-      setStatus("ok", "공용 서버 연결됨 · 4초마다 자동 새로고침");
+      setStatus("ok", "연결됨 · 4초 자동 갱신");
       setBanner("ok", bannerText());
     }
   } catch (e) {
