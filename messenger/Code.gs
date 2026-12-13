@@ -19,6 +19,15 @@
  *   messages 시트의 image_url에 브라우저 <img>에서 바로 뜨는 URL을 기록한다.
  *   조회 응답의 각 메시지에도 image_url이 함께 나간다.
  *
+ * 승인 기준 (v11, 2026-12-13)
+ *   1) 요청 본문에 needs_approval 이 boolean(또는 'true'/'false')으로 오면 그 값을 그대로 쓴다.
+ *   2) AI 글(author_is_ai === true 또는 action === 'reply')은 기본 needs_approval = false.
+ *      명시적으로 true를 넘겼을 때만 승인 대기로 표시한다(일상 보고·개선 의견은 승인 대상 아님).
+ *   3) 사람 글은 실제 외부 실행 요청일 때만 true — 메일·카톡·문자 발송 요청,
+ *      시트·캘린더 수정·삭제 요청, 결제·송금·이체 요청.
+ *      단순 단어 포함이 아니라 '대상 + 동작'이 같은 문장에 있어야 하고,
+ *      부정·메타 표현('아닌 이상'·'오탐'·'기준'·'기능 추가'·'불편한 점' 등)이 있는 문장은 제외한다.
+ *
  * ping 규칙
  *   - general(전체 소통방)의 사람 글: 명시적 @멘션이 없어도 네 AI 전원에게 ping
  *   - 그 밖의 방 사람 글: 명시적 @멘션, 없으면 방 primary_ai
@@ -39,7 +48,22 @@
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
 var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐'];
 var GENERAL_ROOM = 'general';
-var RISKY = ['삭제', '발송', '결제', '전송', 'delete', 'pay', 'send', 'submit'];
+/* 승인 판정용 어휘 (v11) — 외부 실행 '대상'과 '동작'이 함께 있어야 승인 대상 */
+var APPROVAL_TARGETS = [
+  '메일', '이메일', 'mail', '카톡', '카카오톡', '문자', 'sms', '알림톡',
+  '시트', '스프레드시트', 'sheet', '캘린더', 'calendar', '일정',
+  '결제', '송금', '이체', '입금', '바우처', '전자서명', '서명'
+];
+var APPROVAL_ACTIONS = [
+  '발송', '보내', '보낼', '전송', '송신', '수정', '변경', '삭제', '지워', '지우',
+  '등록', '입력', '업데이트', '갱신', '추가', '만들', '결제', '송금', '이체', '입금', '넣어', '올려'
+];
+/* 같은 문장에 이 표현이 있으면 실행 요청이 아니라 설명·의견·부정으로 본다 */
+var APPROVAL_SKIP = [
+  '아닌', '아니', '아님', '않', '말고', '빼고', '제외', '이외', '외에', '없이', '필요 없', '필요없',
+  '안 해', '안해', '오탐', '기준', '기능 추가', '기능추가', '불편', '개선 의견', '개선의견', '승인'
+];
+var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
   rooms: ['id', 'name', 'primary_ai', 'created_at'],
   messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name'],
@@ -47,7 +71,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 10;
+var CODE_VERSION = 11;
 var IMAGE_FOLDER = 'AI_메신저_이미지';
 var MAX_IMAGE_B64 = 4000000;   // base64 문자수 상한(약 3MB 원본) — 넉넉히 두고 클라이언트가 1200px JPEG로 줄여 보낸다
 var IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
@@ -312,12 +336,42 @@ function getMessages_(room, since) {
   return out;
 }
 
-function risky_(text) {
-  var t = String(text || '').toLowerCase();
-  for (var i = 0; i < RISKY.length; i++) {
-    if (t.indexOf(RISKY[i].toLowerCase()) >= 0) return true;
+/* 요청 본문의 needs_approval 값을 판정: true / false / null(명시 없음) */
+function approvalFlag_(v) {
+  if (v === true) return true;
+  if (v === false) return false;
+  if (v === null || v === undefined) return null;
+  var s = String(v).trim().toLowerCase();
+  if (!s) return null;
+  if (s === 'true' || s === '1' || s === 'yes' || s === 'y') return true;
+  if (s === 'false' || s === '0' || s === 'no' || s === 'n') return false;
+  return null;
+}
+
+function hasAny_(low, list) {
+  for (var i = 0; i < list.length; i++) if (low.indexOf(list[i]) >= 0) return true;
+  return false;
+}
+
+/* 사람 글: 실제 외부 실행 요청(발송·수정·삭제·결제)인가.
+ * 문장 단위로 '대상 + 동작'이 같이 있을 때만 true, 설명·부정·메타 문장은 건너뛴다. */
+function needsApprovalForHuman_(text) {
+  var sents = String(text || '').split(/[\n\r]+|[.!?。？！;·]+/);
+  for (var i = 0; i < sents.length; i++) {
+    var low = String(sents[i] || '').toLowerCase();
+    if (!low) continue;
+    if (hasAny_(low, APPROVAL_SKIP) || hasAny_(low, APPROVAL_SKIP_EN)) continue;
+    if (hasAny_(low, APPROVAL_TARGETS) && hasAny_(low, APPROVAL_ACTIONS)) return true;
   }
   return false;
+}
+
+/* 최종 승인 플래그: 명시값 우선 → AI 글은 기본 false → 사람 글만 실행 요청 판정 */
+function resolveApproval_(body, isAi, text) {
+  var flag = approvalFlag_(body ? body.needs_approval : null);
+  if (flag !== null) return flag;
+  if (isAi) return false;
+  return needsApprovalForHuman_(text);
 }
 
 function mentions_(text) {
@@ -565,7 +619,7 @@ function handleWrite_(body) {
       text: text,
       summary: summary,
       detail: detail,
-      needs_approval: risky_(text + '\n' + summary + '\n' + detail),
+      needs_approval: resolveApproval_(body, isAi, text + '\n' + summary + '\n' + detail),
       approved: false,
       ts: Date.now(),
       image_url: '',
@@ -605,7 +659,7 @@ function handleWrite_(body) {
       text: rText,
       summary: rSummary,
       detail: String(body.detail || ''),
-      needs_approval: risky_(rText + '\n' + rSummary + '\n' + String(body.detail || '')),
+      needs_approval: resolveApproval_(body, true, rText + '\n' + rSummary + '\n' + String(body.detail || '')),
       approved: false,
       ts: Date.now()
     };
@@ -689,7 +743,14 @@ function doGet(e) {
       for (var i = 0; i < pend.length; i++) {
         roomsMap[pend[i].room_id] = (roomsMap[pend[i].room_id] || 0) + 1;
       }
-      return json_({ ok: true, target: target, unread_count: pend.length, by_room: roomsMap, pending: pend.slice(0, 30), server_ts: Date.now() });
+      /* latest_ping_ts/oldest_ping_ts: 0토큰 경량 감시가 '새 핑이 늘었는지'만 비교할 수 있게 함께 준다 */
+      var latestTs = 0, oldestTs = 0;
+      for (var q = 0; q < pend.length; q++) {
+        var cts = num_(pend[q].created_at);
+        if (!latestTs || cts > latestTs) latestTs = cts;
+        if (!oldestTs || cts < oldestTs) oldestTs = cts;
+      }
+      return json_({ ok: true, target: target, unread_count: pend.length, by_room: roomsMap, pending: pend.slice(0, 30), latest_ping_ts: latestTs, oldest_ping_ts: oldestTs, ver: CODE_VERSION, server_ts: Date.now() });
     }
     if (action === 'health') {
       return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: getRooms_().length, cache: true, ver: CODE_VERSION, server_ts: Date.now() });
