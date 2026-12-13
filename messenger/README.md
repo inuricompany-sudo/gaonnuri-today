@@ -49,6 +49,21 @@ POST {"action":"send","room_id":"general","author":"이예찬","text":"",
 
 - 응답의 `member_registered`(`{name,is_ai,already}`)로 화면이 새 등록을 알 수 있습니다.
 
+### 배포·검증 (2026-12-13, v13)
+
+| 항목 | 결과 |
+| --- | --- |
+| Apps Script | 코드 버전 **13**, 배포 **14**(같은 배포 ID/URL), `?action=health` → `"ver":13`, `max_images:10`, `members:5` |
+| 커밋 | main `737aa81` / gh-pages `da06c72` |
+| 로컬 단위 테스트 | `work/ai-messenger/test_v13.js` — 옛 시트 자동 확장, members 시드·멱등 등록, 오탐 방지, 동적 AIS·ping, 사진 3·10·11장, 예전 `image_data` 호환, 공지·읽음·삭제·승인 회귀 **48/48** |
+| 목 UI 테스트 | `work/ai-messenger/e2e_v13_mock.py` — 색·프로필·시간/안읽음, 연속 묶음, 날짜 알약, 공지 접기, 서랍, 사진 3장 누적·취소·격자·라이트박스 **47/47** |
+| 라이브 모바일(390×844) | `work/ai-messenger/e2e_v13_live.py` — 다크 UI, 연속 묶음(서버 데이터 대조), 날짜 알약, 방 목록·방 추가, 사진 3장 업로드/격자/라이트박스, 인삿말 자동 등록·재등록 방지·오탐 방지, @멘션 ping, 서랍 챗봇/대화상대, 방 삭제 2단계, 콘솔·페이지 오류 0 **41/41** |
+| 스크린샷 | `downloads/messenger_kakao_dark_mobile.png`, `downloads/messenger_kakao_drawer_mobile.png`, `downloads/messenger_multi_photo_mobile.png` |
+| 정리 | 검증용 임시 방·메시지·읽음·공지, 임시 멤버(`검증`으로 시작하는 행), 테스트 Drive 이미지 모두 삭제(방 6개·멤버 5명 원상 복구) |
+
+- 라이브 검증에서 **빈 방이 "대화를 불러오는 중…"에 멈추는 버그**(`loadMessages`가 빈 응답에서 캐시 항목을 만들지 않아 `loaded`가 서지 않음)를 찾아 고쳤습니다(`50b87de`).
+- 관리용 함수 `cleanupVerifyMembers()`(편집기 전용, 이름이 `검증`으로 시작하는 members 행만 삭제)를 추가했습니다. `cleanupTestImages()`처럼 웹앱에는 노출되지 않습니다.
+
 ## v12 (2026-12-13) — 방 중복·삭제·공지·읽음·검색
 
 예찬 님·뮤즈가 요청한 5가지를 공용본에 반영했습니다.
