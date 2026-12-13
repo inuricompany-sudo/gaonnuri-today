@@ -1261,6 +1261,14 @@ function countFiles_(folder) {
   return n;
 }
 
+/* 관리용: 검증용으로 등록된 임시 멤버 정리 (편집기에서 실행, 웹앱에는 노출되지 않음)
+ * 이름이 '검증'으로 시작하는 members 행만 지운다(실제 참여자는 건드리지 않음). */
+function cleanupVerifyMembers() {
+  var deleted = deleteRowsWhere_('members', function (o) { return String(o.name).indexOf('검증') === 0; });
+  cacheDrop_();
+  return { deleted: deleted, remaining: readMembers_().map(function (m) { return m.name; }) };
+}
+
 /* 관리용: 이미지 폴더 상태 확인 (편집기에서 실행) */
 function imageFolderStatus() {
   var it = DriveApp.getFoldersByName(IMAGE_FOLDER);
