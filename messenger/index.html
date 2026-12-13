@@ -90,13 +90,11 @@ mark{background:#fae100;color:#111;border-radius:3px;padding:0 1px}
 .album img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#1c1c1e;cursor:zoom-in;display:block}
 .album.n1 img{aspect-ratio:auto;max-height:280px;min-height:110px;border-radius:12px}
 .bubble.photo .album{margin:0}
-/* 기술 상세 */
-.msgDetail{margin-top:7px;font-size:12.5px;color:#b9b9c0;background:#1f1f22;padding:7px 9px;border-radius:8px}
-.row.me .msgDetail{background:#e6d100;color:#3a3300}
-.msgDetail summary{cursor:pointer;font-weight:600;color:#e8e8ec;outline:none}
-.row.me .msgDetail summary{color:#3a3300}
-.msgDetail .dtxt{white-space:pre-wrap;margin-top:6px;color:#b9b9c0}
-.row.me .msgDetail .dtxt{color:#3a3300}
+/* 긴 글 더보기/접기 (짧은 글은 그대로) */
+.bubble .body.fold{max-height:11.6em;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 72%,rgba(0,0,0,.1) 100%);mask-image:linear-gradient(180deg,#000 72%,rgba(0,0,0,.1) 100%)}
+.morebtn{display:block;margin:3px 0 0;padding:0;border:0;background:none;color:#b9b9c0;font-size:12px;font-weight:600;letter-spacing:.2px;cursor:pointer}
+.morebtn:active{opacity:.55}
+.row.me .morebtn{color:#71660a}
 /* 승인 */
 .warn{margin-top:7px;font-size:12px;color:#ffb4ab;background:#3a1414;padding:6px 8px;border-radius:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .warn.ok{color:#9be7b0;background:#12301c}
@@ -387,6 +385,7 @@ const state = {
   sending: false,
   preparing: false,     // 사진 리사이즈 중
   addingRoom: false,    // 방 추가 재진입 가드
+  more: {},             // 메시지 id -> 긴 글 펼침
   search: { on: false, q: "", idx: 0 }
 };
 
@@ -554,7 +553,7 @@ function applyRoomInfo(ri) {
 
 /* ---------- 검색 ---------- */
 function searchQ() { return state.search.on ? state.search.q.trim() : ""; }
-function textOf(m) { return [m.author, m.text, m.summary, m.detail].join("\n").toLowerCase(); }
+function textOf(m) { return [m.author, m.text, m.summary].join("\n").toLowerCase(); }
 function visibleMessages(msgs) {
   const q = searchQ().toLowerCase();
   if (!q) return msgs;
@@ -601,14 +600,38 @@ function sideHtml(m, showTime, total, mine) {
   return '<div class="side">' + num + read + t + '</div>';
 }
 
+/* 긴 글 기준: 260자 초과 또는 8줄 이상(줄바꿈 7개 이상) */
+const FOLD_CHARS = 260, FOLD_BREAKS = 7;
+function needsFold(s) {
+  const t = String(s == null ? "" : s);
+  if (t.length > FOLD_CHARS) return true;
+  return (t.match(/\n/g) || []).length >= FOLD_BREAKS;
+}
+
+/* 더보기/접기 — 다시 그려도 펼친 상태가 유지되게 state.more에 기억한다 */
+function toggleMore(btn) {
+  const mid = btn.getAttribute("data-mid");
+  const open = !state.more[mid];
+  if (open) state.more[mid] = true; else delete state.more[mid];
+  const body = btn.previousElementSibling;
+  if (body && body.classList.contains("body")) body.classList.toggle("fold", !open);
+  btn.textContent = open ? "접기" : "더보기";
+  btn.setAttribute("aria-expanded", open ? "true" : "false");
+}
+
 function msgHtml(m, o) {
   const q = searchQ();
   const mine = m.author === ME;
   const urls = imagesOf(m);
   const bodyText = m.text || (urls.length ? "" : (m.summary || ""));
-  const body = bodyText ? '<div class="body">' + highlight(bodyText, q) + '</div>' : "";
+  /* 긴 글만 더보기로 접는다. 검색 중에는 접지 않아 일치 부분이 가려지지 않게 한다. */
+  const fold = !!bodyText && !q && needsFold(bodyText);
+  const open = fold && !!state.more[m.id];
+  const body = bodyText ? '<div class="body' + (fold && !open ? " fold" : "") + '">' + highlight(bodyText, q) + '</div>' : "";
+  const more = fold
+    ? '<button type="button" class="morebtn" data-mid="' + esc(m.id) + '" aria-expanded="' + (open ? "true" : "false") + '" onclick="toggleMore(this)">' + (open ? "접기" : "더보기") + '</button>'
+    : "";
   const album = urls.length ? albumHtml(urls) : "";
-  const detail = m.detail ? '<details class="msgDetail"><summary>기술 상세 보기</summary><div class="dtxt">' + highlight(m.detail, q) + '</div></details>' : "";
   let warn = "";
   if (m.needs_approval) {
     warn = m.approved
@@ -618,10 +641,10 @@ function msgHtml(m, o) {
   let content;
   if (urls.length) {
     /* 사진은 말풍선 밖에 앨범으로, 글이 있으면 그 아래 별도 말풍선(카톡처럼) */
-    const caption = bodyText ? '<div class="bubble caption">' + body + '</div>' : '';
-    content = album + caption + detail + warn;
+    const caption = bodyText ? '<div class="bubble caption">' + body + more + '</div>' : '';
+    content = album + caption + warn;
   } else {
-    content = '<div class="bubble">' + body + detail + warn + '</div>';
+    content = '<div class="bubble">' + body + more + warn + '</div>';
   }
   const hit = q ? " searchhit" : "";
   const side = sideHtml(m, o.showTime, o.total, mine);
