@@ -326,7 +326,12 @@ async function createRoom() {
     const data = await apiPost({ action: "add_room", name: name, primary_ai: ai });
     if (!data.ok) throw new Error(data.error || "방 추가 실패");
     closeAdd();
-    await loadRooms();
+    if (data.rooms && data.rooms.length) {
+      state.rooms = data.rooms;
+      renderRooms();
+    } else {
+      await loadRooms();
+    }
     if (data.room) switchRoom(data.room.id);
   } catch (e) {
     setBanner("err", "방을 만들지 못했습니다: " + e.message);

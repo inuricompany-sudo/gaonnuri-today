@@ -341,7 +341,14 @@ function runWrite_(body) {
         created_at: Date.now()
       };
       append_('rooms', newRoom);
-      return json_({ ok: true, room: newRoom, rooms: getRooms_() });
+      var list = getRooms_();
+      var exists = false;
+      for (var i = 0; i < list.length; i++) if (list[i].id === newRoom.id) exists = true;
+      if (!exists) {
+        list = list.concat([newRoom]);
+        cachePut_('rooms', list, 20);
+      }
+      return json_({ ok: true, room: newRoom, rooms: list });
     }
 
     if (action === 'approve') {
