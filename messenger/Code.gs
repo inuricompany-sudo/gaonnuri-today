@@ -47,7 +47,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 9;
+var CODE_VERSION = 10;
 var IMAGE_FOLDER = 'AI_메신저_이미지';
 var MAX_IMAGE_B64 = 4000000;   // base64 문자수 상한(약 3MB 원본) — 넉넉히 두고 클라이언트가 1200px JPEG로 줄여 보낸다
 var IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
