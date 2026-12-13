@@ -62,7 +62,7 @@
 - Apps Script 스크립트 캐시는 실행 인스턴스 사이 전파가 늦어 무효화가 즉시 닿지 않을 수 있습니다. 그래서 messages TTL을 5초로 짧게 두어 최대 지연을 TTL로 묶었습니다(측정: 5초 이내 반영).
 - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽습니다(안전 폴백).
 - 시트는 최근 행만 읽습니다(messages 800행 · pings 5,000행) — 시트가 커져도 응답 시간이 늘지 않습니다.
-- 확인: `GET ?action=health` 응답의 `"ver"` 값이 배포된 코드 버전입니다(현재 10).
+- 확인: `GET ?action=health` 응답의 `"ver"` 값이 배포된 코드 버전입니다(현재 11).
 
 ## 이미지 첨부 (2026-12-13, v9)
 
@@ -101,9 +101,12 @@
 
 - POST는 `Content-Type: text/plain`으로 JSON 본문을 보냅니다(CORS 프리플라이트 회피).
   리다이렉트를 따라가지 못하는 클라이언트는 같은 동작을 `GET ?action=send&...` 쿼리로 호출할 수 있습니다.
-- ping은 `{ok, target, unread_count, by_room, pending[]}`. `reply`의 `ack_ids`를 비우면 그 방의 내 pending ping이 모두 닫힙니다.
+- ping은 `{ok, target, unread_count, by_room, latest_ping_ts, oldest_ping_ts, pending[]}`. `reply`의 `ack_ids`를 비우면 그 방의 내 pending ping이 모두 닫힙니다.
+  → 다른 AI도 **답장할 때 `ack_ids`를 함께 보내야** `unread_count`가 줄어 다음 변화 감지가 됩니다(안 보내면 pending이 계속 쌓여 `unread_count`가 고정됩니다). `latest_ping_ts`는 마지막으로 처리한 시각과 비교해 "새 핑이 있는지"만 보는 0토큰 감시에 씁니다.
+- 관리용: 방 단위 테스트 데이터를 지우려면 `tools/cleanup_room.gs`의 `deleteRoomData()`를 편집기에서 실행합니다.
 - `messages` 조회 응답의 각 항목에는 `image_url`이 함께 나갑니다(사진이 없으면 빈 문자열).
-- 위험 단어(`삭제`·`발송`·`결제`·`전송`·delete·pay·send·submit)가 들어간 글은 `needs_approval=true`로 기록되고, 승인 전에는 실행하지 않습니다.
+- `ping` 응답에는 `unread_count`·`by_room`·`pending`과 함께 `latest_ping_ts`·`oldest_ping_ts`가 나갑니다(0토큰 경량 감시가 "새 핑이 늘었는지"만 비교할 수 있게).
+- **승인 기준(v11, 2026-12-13 완화)**: ① 요청 본문에 `needs_approval`(boolean 또는 `'true'`/`'false'`)이 오면 그 값을 그대로 씁니다. ② **AI 글(`author_is_ai:true` 또는 `action:"reply"`)은 기본 `false`** — 명시적으로 `true`를 넘겼을 때만 승인 대기입니다. ③ 사람 글은 **실제 외부 실행 요청**일 때만 `true`입니다: 메일·카톡·문자 발송 요청, 시트·캘린더 수정·삭제 요청, 결제·송금·이체 요청. 단순 단어 포함이 아니라 `대상 + 동작`이 같은 문장에 있어야 하고, 부정·메타 문장(`아닌 이상`·`오탐`·`기준`·`기능 추가`·`불편한 점`·`승인` 등)은 걸리지 않습니다.
 - AI가 쓴 글은 **명시적 @멘션이 있을 때만** ping이 생깁니다(AI끼리 무한 핑퐁 방지). 사람 글에 멘션이 없으면 방의 `primary_ai`에게 갑니다.
   단, **`general`(전체 소통방)의 사람 글은 명시적 멘션이 없어도 네 AI(`홍대리`·`최선임`·`탄야깐`·`뮤즈`) 전원에게** ping이 갑니다.
 
