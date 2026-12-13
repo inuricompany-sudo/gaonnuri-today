@@ -767,8 +767,8 @@ async function loadMessages(roomId) {
   const data = await apiGet({ action: "messages", room: roomId, since: since });
   if (!data.ok) throw new Error(data.error || "messages 오류");
   const added = mergeInto(roomId, data.messages || []);
-  const c = state.cache[roomId];
-  if (c) c.loaded = true;
+  const c = cacheEntry(roomId);   // 빈 방도 '불러옴'으로 표시해야 '불러오는 중'에 멈추지 않는다
+  c.loaded = true;
   if (data.room_info) applyRoomInfo(data.room_info);
   if (state.room !== roomId) return;
   if (wasUnloaded || added) renderChat();
