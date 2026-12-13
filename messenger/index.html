@@ -78,6 +78,11 @@ header{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 2px;backgroun
 .row .side .unread{color:#fae100;font-size:10.5px;font-weight:700;line-height:1.1}
 .row .side .readtxt{color:#8e8e93;font-size:10px}
 .row .side .unread[hidden],.row .side .readtxt[hidden]{display:none}
+/* 낙관적 전송: 서버 응답 전 내 글 */
+.row .side .sending{color:#8e8e93;font-size:10px;white-space:nowrap}
+.row .side .failbtn{border:0;background:none;color:#ff6b6b;font-size:10px;font-weight:600;padding:0;white-space:nowrap;cursor:pointer}
+.row.temp .bubble{opacity:.72}
+.row.temp.failed .bubble{opacity:.55}
 .row.searchhit .bubble{outline:2px solid #fae100;outline-offset:2px}
 mark{background:#fae100;color:#111;border-radius:3px;padding:0 1px}
 /* 앨범 격자 */
@@ -369,7 +374,8 @@ form button.attach:active{background:#2b2b2e}
 const API = "https://script.google.com/macros/s/AKfycbwNQ5wYepcTj3Weq3eYRnxugqvQwvWeblSrGylmZxJeSL88bASS1eo8Hw1bQXuUCwxU/exec";
 const NAME_KEY = "ai_messenger_name";
 let ME = localStorage.getItem(NAME_KEY) || "김순희";
-const POLL_MS = 4000;
+const POLL_MS = 4000;        // 새 대화 증분(since) 조회 주기
+const META_MS = 30000;       // 방 목록·명단 갱신 주기
 const MAX_IMAGES = 10;
 const BASE_AIS = ["뮤즈", "홍대리", "최선임", "탄야깐", "문대리"];
 
@@ -386,6 +392,8 @@ const state = {
   preparing: false,     // 사진 리사이즈 중
   addingRoom: false,    // 방 추가 재진입 가드
   more: {},             // 메시지 id -> 긴 글 펼침
+  temps: {},            // roomId -> [전송 중/실패한 내 글] (낙관적 전송)
+  metaAt: 0,            // 마지막 방 목록·명단 갱신 시각
   search: { on: false, q: "", idx: 0 }
 };
 
@@ -593,6 +601,12 @@ function readsInfo(m, total) {
 }
 
 function sideHtml(m, showTime, total, mine) {
+  /* 아직 서버 응답 전인 내 글: 시간·읽음 대신 전송 상태를 보여 준다 */
+  if (m && m._temp) {
+    return '<div class="side">' + (m._temp === "fail"
+      ? '<button type="button" class="failbtn" title="눌러서 다시 보냅니다" onclick="retryTemp(\'' + esc(m.id) + '\')">전송 실패·다시</button>'
+      : '<span class="sending">전송 중</span>') + '</div>';
+  }
   const info = readsInfo(m, total);
   const num = (showTime && info.unread > 0) ? '<span class="unread" title="' + esc(info.reads.join(", ")) + '">' + info.unread + '</span>' : "";
   const read = (showTime && info.unread === 0 && mine) ? '<span class="readtxt" title="' + esc(info.reads.join(", ")) + '">읽음</span>' : "";
@@ -651,14 +665,15 @@ function msgHtml(m, o) {
   }
   const hit = q ? " searchhit" : "";
   const side = sideHtml(m, o.showTime, o.total, mine);
+  const tcls = m._temp ? (" temp" + (m._temp === "fail" ? " failed" : "")) : "";
   if (mine) {
-    return '<div class="row me' + hit + '" id="m-' + esc(m.id) + '">' + side + '<div class="col">' + content + '</div></div>';
+    return '<div class="row me' + tcls + hit + '" id="m-' + esc(m.id) + '">' + side + '<div class="col">' + content + '</div></div>';
   }
   const av = o.showProfile ? avatarHtml(m.author) : '<div class="av gap"></div>';
   const name = o.showProfile
     ? '<div class="name">' + esc(m.author) + (isAiName(m.author) ? '<span class="bot">AI</span>' : '') + '</div>'
     : "";
-  return '<div class="row other' + hit + '" id="m-' + esc(m.id) + '">' + av +
+  return '<div class="row other' + tcls + hit + '" id="m-' + esc(m.id) + '">' + av +
     '<div class="col">' + name + content + '</div>' + side + '</div>';
 }
 
@@ -676,15 +691,16 @@ function pendingHtml() {
 function renderChat() {
   const box = $("chat");
   const c = state.cache[state.room];
-  if (!c || !c.loaded) {
+  const msgs = allMessages();
+  if ((!c || !c.loaded) && !msgs.length) {
     box.innerHTML = '<div class="empty"><span class="spin"></span>대화를 불러오는 중입니다…</div>' + pendingHtml();
     renderHeader();
     return;
   }
   const q = searchQ();
-  const list = visibleMessages(c.messages);
+  const list = visibleMessages(msgs);
   if (state.search.on) {
-    $("searchCount").textContent = (q ? list.length + "건" : c.messages.length + "건");
+    $("searchCount").textContent = (q ? list.length + "건" : msgs.length + "건");
     $("searchPrev").disabled = list.length < 2;
     $("searchNext").disabled = list.length < 2;
   }
@@ -693,7 +709,7 @@ function renderChat() {
     renderHeader();
     return;
   }
-  if (!c.messages.length) {
+  if (!msgs.length) {
     const empty = state.room === "general"
       ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 뮤즈·홍대리·최선임·탄야깐·문대리 모두에게 전달됩니다.'
       : '아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.';
@@ -743,6 +759,15 @@ function renderPendingOnly() {
 
 function cacheEntry(roomId) {
   return state.cache[roomId] || (state.cache[roomId] = { messages: [], lastTs: 0, loaded: false });
+}
+
+/* 화면에 그릴 대화 = 캐시된 서버 글 + 아직 서버 응답을 못 받은 내 글(낙관적 전송) */
+function allMessages() {
+  const c = state.cache[state.room];
+  const base = (c && c.messages) ? c.messages : [];
+  const temps = state.temps[state.room] || [];
+  if (!temps.length) return base;
+  return base.concat(temps).sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
 }
 
 /* 메시지를 방 캐시에 합친다(중복 id 무시). 반환값 = 새로 추가된 글이 있는지 */
@@ -804,12 +829,18 @@ async function loadMessages(roomId) {
 }
 
 let pollTimer = null;
-async function tick(reloadRooms) {
+/* 4초마다: 지금 방의 새 글만 since로 받고, 방 목록·명단은 30초에 한 번만 함께 받는다 */
+async function tick(forceMeta) {
   if (state.polling) return;
   state.polling = true;
   try {
-    if (reloadRooms) await loadRooms();
-    await loadMessages(state.room);
+    const metaDue = forceMeta === true || !state.metaAt || (Date.now() - state.metaAt) >= META_MS;
+    const jobs = [loadMessages(state.room)];
+    if (metaDue) {
+      state.metaAt = Date.now();
+      jobs.push(loadRooms().catch(() => {}), loadMembers());
+    }
+    await Promise.all(jobs);
     if (state.online !== true) {
       state.online = true;
       setStatus("ok", "연결됨 · 4초 자동 갱신");
@@ -845,29 +876,90 @@ function switchRoom(id) {
 }
 
 /* ---------- 전송 ---------- */
-async function send(text, imgs) {
-  const body = {
-    action: "send",
-    room_id: state.room,
+/* 낙관적 전송: 보내는 즉시 화면에 '전송 중' 말풍선을 넣고, 서버 응답이 오면 실제 글로 바꾼다.
+ * 응답을 기다리는 동안에도 다음 글을 계속 보낼 수 있다. */
+function tempList(roomId) {
+  return state.temps[roomId] || (state.temps[roomId] = []);
+}
+
+function addTemp(roomId, text, imgs) {
+  const t = {
+    id: "tmp-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8),
+    room_id: roomId,
     author: ME,
     author_is_ai: false,
     text: text,
     summary: text,
-    detail: ""
+    detail: "",
+    ts: Date.now(),
+    image_url: "",
+    image_urls: (imgs || []).map(x => x.dataUrl),
+    read_by: [],
+    _temp: "sending",
+    _imgs: imgs || []
   };
-  if (imgs && imgs.length) {
-    body.images = imgs.map(x => ({ image_data: x.dataUrl, image_mime: x.mime, image_name: x.name }));
+  tempList(roomId).push(t);
+  return t;
+}
+
+function dropTemp(t) {
+  const list = state.temps[t.room_id] || [];
+  const i = list.indexOf(t);
+  if (i >= 0) list.splice(i, 1);
+  if (!list.length) delete state.temps[t.room_id];
+}
+
+function findTemp(id) {
+  const lists = state.temps;
+  for (const roomId in lists) {
+    const hit = (lists[roomId] || []).find(x => x.id === id);
+    if (hit) return hit;
   }
-  const data = await apiPost(body);
-  if (!data.ok) throw new Error(data.error || "전송 실패");
-  if (data.message) mergeInto(body.room_id, [data.message]);
-  (data.pinged || []).forEach(ai => { state.waiting[ai] = { ts: data.message ? Number(data.message.ts) : Date.now(), room: body.room_id }; });
-  if (data.member_registered && !data.member_registered.already) {
-    toast(data.member_registered.name + " 님이 대화상대 명단에 등록되었습니다.");
-    loadMembers();
+  return null;
+}
+
+function retryTemp(id) {
+  const t = findTemp(id);
+  if (!t || t._temp === "sending") return;
+  t._temp = "sending";
+  t._err = "";
+  if (state.room === t.room_id) renderChat();
+  sendTemp(t);
+}
+
+function sendTemp(t) {
+  const body = {
+    action: "send",
+    room_id: t.room_id,
+    author: ME,
+    author_is_ai: false,
+    text: t.text,
+    summary: t.text,
+    detail: "",
+    client_temp_id: t.id
+  };
+  if (t._imgs && t._imgs.length) {
+    body.images = t._imgs.map(x => ({ image_data: x.dataUrl, image_mime: x.mime, image_name: x.name }));
   }
-  renderChat();
-  setTimeout(() => tick(false), 600);
+  apiPost(body).then((data) => {
+    if (!data || !data.ok) throw new Error((data && data.error) || "전송 실패");
+    dropTemp(t);
+    if (data.message) mergeInto(body.room_id, [data.message]);
+    (data.pinged || []).forEach(ai => {
+      state.waiting[ai] = { ts: data.message ? Number(data.message.ts) : Date.now(), room: body.room_id };
+    });
+    if (data.member_registered && !data.member_registered.already) {
+      toast(data.member_registered.name + " 님이 대화상대 명단에 등록되었습니다.");
+      loadMembers();
+    }
+    if (state.room === body.room_id) renderChat();
+    setTimeout(() => tick(false), 600);       // 다른 사람·AI 답장이 곧 붙도록 한 번 더 확인
+  }).catch((err) => {
+    t._temp = "fail";
+    t._err = err.message || "전송 실패";
+    if (state.room === t.room_id) renderChat();
+    toast("메시지를 보내지 못했습니다: " + t._err + " (말풍선의 '전송 실패·다시'를 누르면 다시 보냅니다)", true);
+  });
 }
 
 /* ---------- 사진 여러 장 ---------- */
@@ -930,7 +1022,8 @@ function clearPending() {
 
 function updateSendState() {
   const hasText = !!$("t").value.trim();
-  $("send").disabled = (!(hasText || pendings.length) || state.sending === true || state.preparing === true);
+  /* 전송 중에도 다음 글을 쓸 수 있다(낙관적 전송) — 사진 준비 중일 때만 잠깐 막는다 */
+  $("send").disabled = (!(hasText || pendings.length) || state.preparing === true);
 }
 
 async function handlePicked(input) {
@@ -1385,27 +1478,22 @@ if ("serviceWorker" in navigator) {
   });
 }
 
-$("f").addEventListener("submit", async (e) => {
+$("f").addEventListener("submit", (e) => {
   e.preventDefault();
   const input = $("t");
   const text = input.value.trim();
   const imgs = pendings.slice();
   if (!text && !imgs.length) return;
-  const btn = $("send");
-  state.sending = true;
-  btn.disabled = true;
-  if (text) input.value = "";
-  try {
-    await send(text, imgs);
-    if (imgs.length) clearPending();
-  } catch (err) {
-    if (text) input.value = text;
-    setBanner("err", "메시지를 보내지 못했습니다: " + err.message);
-  } finally {
-    state.sending = false;
-    updateSendState();
-    input.focus();
-  }
+  if (state.preparing) { toast("사진을 준비하는 중입니다. 잠시 후 보내 주세요."); return; }
+  /* 입력창은 바로 비우고, 내 말풍선은 서버 응답을 기다리지 않고 지금 띄운다 */
+  input.value = "";
+  if (imgs.length) clearPending();
+  const t = addTemp(state.room, text, imgs);
+  stickBottom = true;
+  renderChat();
+  updateSendState();
+  input.focus();
+  sendTemp(t);
 });
 
 $("t").addEventListener("input", updateSendState);
@@ -1433,8 +1521,16 @@ window.addEventListener("resize", refreshInstallBtn);
   renderNotice();
   updateSendState();
   refreshInstallBtn();
-  await tick(true);
-  loadMembers();
+  /* 방 목록·명단·대화를 차례로 기다리지 않고 동시에 받는다 */
+  try {
+    await Promise.all([loadRooms(), loadMembers(), loadMessages(state.room)]);
+    state.metaAt = Date.now();
+    state.online = true;
+    setStatus("ok", "연결됨 · 4초 자동 갱신");
+  } catch (e) {
+    state.online = false;
+    setStatus("off", "공용 서버에 연결하지 못했습니다 (" + e.message + "). 잠시 후 자동으로 다시 시도합니다.");
+  }
   schedule();
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") markRead(state.room);
