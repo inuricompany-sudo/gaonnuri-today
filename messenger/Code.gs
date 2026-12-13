@@ -254,13 +254,20 @@ function markPingsDone_(roomId, target, ackIds) {
 /* ---------- actions ---------- */
 
 function doPost(e) {
+  var body = {};
+  try {
+    if (e && e.postData && e.postData.contents) body = JSON.parse(e.postData.contents);
+  } catch (err) {
+    return json_({ ok: false, error: 'bad_json' });
+  }
+  return runWrite_(body);
+}
+
+/* POST 본문 또는 GET 쿼리(?action=send&...)를 받아 실제 쓰기를 처리 */
+function runWrite_(body) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
-    var body = {};
-    if (e && e.postData && e.postData.contents) {
-      body = JSON.parse(e.postData.contents);
-    }
     var action = body.action;
     cacheClear_();
 
@@ -366,6 +373,13 @@ function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
     var action = p.action || 'rooms';
+    if (action === 'send' || action === 'reply' || action === 'add_room' || action === 'approve') {
+      var wbody = {};
+      for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) wbody[k] = p[k];
+      wbody.author_is_ai = p.author_is_ai === true || p.author_is_ai === 'true' || p.author_is_ai === '1';
+      if (typeof p.ack_ids === 'string' && p.ack_ids) wbody.ack_ids = p.ack_ids.split(',');
+      return runWrite_(wbody);
+    }
     if (action === 'rooms') {
       return json_({ ok: true, rooms: getRooms_(), server_ts: Date.now() });
     }
