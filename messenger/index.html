@@ -43,6 +43,50 @@ header button.install[hidden]{display:none}
 .msg.me b{color:#6b5a00}
 .msg .body{white-space:pre-wrap}
 .msg .time{font-size:10px;color:#999;margin-top:4px;display:block;text-align:right}
+.msg .meta{display:flex;justify-content:flex-end;align-items:center;gap:8px;margin-top:4px;flex-wrap:wrap}
+.msg .time{margin-top:0}
+.msg .reads{font-size:10px;color:#8a7a3a;white-space:nowrap}
+.msg.me .reads{color:#7a6a00}
+.msg.searchhit{outline:2px solid #f2c94c;outline-offset:2px}
+mark{background:#ffe066;color:#111;border-radius:3px;padding:0 1px}
+.htools{display:flex;gap:6px;align-items:center}
+header button.icon{width:32px;height:32px;padding:0;font-size:15px;line-height:32px}
+.notice{background:#fff8dc;border-bottom:1px solid #f0e0a0;flex-shrink:0}
+.notice[hidden]{display:none}
+.notice .nrow{display:flex;align-items:center;gap:6px;padding:7px 12px;cursor:pointer;font-size:12.5px;color:#5a4a00}
+.notice .pin{font-size:13px}
+.notice .nlabel{font-weight:700;color:#8a6d00;flex-shrink:0}
+.notice .npreview{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#3f3500}
+.notice .nchev{flex-shrink:0;font-size:11px;color:#8a6d00;transition:transform .15s}
+.notice.open .nchev{transform:rotate(180deg)}
+.notice .nbody{display:none;padding:0 12px 9px;border-top:1px dashed #e8d98f}
+.notice.open .nbody{display:block}
+.notice .ntext{white-space:pre-wrap;font-size:13px;line-height:1.55;color:#3f3500;max-height:132px;overflow:auto;padding-top:7px}
+.notice .nfoot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:6px}
+.notice .nmeta{font-size:10.5px;color:#8a7a3a}
+.notice .nedit{border:0;background:#efe2a8;color:#5a4a00;border-radius:7px;padding:4px 9px;font-size:11px;cursor:pointer}
+.searchbar{display:flex;gap:6px;align-items:center;padding:7px 10px;background:#9fb6c9;flex-shrink:0}
+.searchbar[hidden]{display:none}
+.searchbar input{flex:1;min-width:0;border:1px solid #fff;border-radius:14px;padding:7px 12px;font-size:13px;outline:none}
+.searchbar .scount{font-size:11px;color:#20313f;min-width:34px;text-align:right}
+.searchbar button{border:0;background:#fff;color:#20313f;border-radius:8px;width:30px;height:30px;font-size:13px;cursor:pointer;padding:0}
+.searchbar button:disabled{opacity:.4}
+.mlist{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.mitem{display:flex;gap:11px;align-items:center;width:100%;text-align:left;border:0;background:#fff;border-radius:11px;padding:11px 10px;cursor:pointer;font:inherit;color:#111}
+.mitem:hover{background:#f6f6f6}
+.mitem>span{flex-shrink:0;width:26px;text-align:center;font-size:18px}
+.mitem b{display:block;font-size:14px}
+.mitem small{display:block;font-size:11.5px;color:#777;margin-top:1px}
+.mitem.danger b{color:#b00020}
+.mitem:disabled,.mitem.disabled{opacity:.45;cursor:default}
+.mitem:disabled:hover,.mitem.disabled:hover{background:#fff}
+.sheet textarea{width:100%;padding:11px 12px;border:1px solid #ccc;border-radius:10px;font-size:14px;font-family:inherit;line-height:1.5;resize:vertical;min-height:96px}
+.sheet .err{color:#b00020;font-size:12px;margin-top:6px}
+.sheet .chk{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#333;margin-top:12px;line-height:1.5}
+.sheet .chk input{margin-top:2px;flex-shrink:0}
+.sheet .row .dangerbtn{background:#d93636;color:#fff}
+.sheet .row .dangerbtn:disabled{opacity:.45;cursor:default}
+.sheet .row .warnbtn{background:#fdecea;color:#b00020}
 .msg details{margin-top:7px;font-size:12.5px;color:#444;background:#f6f6f6;padding:7px 9px;border-radius:8px}
 .msg details summary{cursor:pointer;font-weight:600;color:#333;outline:none}
 .msg details .dtxt{white-space:pre-wrap;margin-top:6px;color:#555}
@@ -106,12 +150,30 @@ form button.attach:active{background:#e2e2e2}
       <div class="title">AI 메신저 <span class="dot" id="dot"></span></div>
       <span class="sub" id="sub">공용 서버 연결 중…</span>
     </div>
-    <div style="display:flex;gap:6px;align-items:center;flex-wrap:nowrap;justify-content:flex-end">
+    <div class="htools">
       <button class="ghost install" id="installBtn" type="button" onclick="installApp()" aria-label="앱으로 설치" title="앱으로 설치 — 주소창 없이 열기" hidden>📲</button>
-      <button class="ghost" id="me" onclick="changeName()">나: 김순희</button>
-      <button class="ghost" onclick="openAdd()">+ 방 추가</button>
+      <button class="ghost icon" id="searchBtn" type="button" onclick="toggleSearch()" aria-label="방 안 검색" title="방 안 검색">🔍</button>
+      <button class="ghost icon" id="roomMenuBtn" type="button" onclick="openRoomMenu()" aria-label="방 메뉴" title="방 메뉴">⋯</button>
     </div>
   </header>
+  <div class="notice" id="notice" hidden>
+    <div class="nrow" onclick="toggleNotice()">
+      <span class="pin">📌</span><span class="nlabel">공지</span>
+      <span class="npreview" id="noticePreview"></span>
+      <span class="nchev" id="noticeChev">▾</span>
+    </div>
+    <div class="nbody" id="noticeBody">
+      <div class="ntext" id="noticeText"></div>
+      <div class="nfoot"><span class="nmeta" id="noticeMeta"></span><button type="button" class="nedit" onclick="event.stopPropagation();openNoticeEditor()">공지 수정</button></div>
+    </div>
+  </div>
+  <div class="searchbar" id="searchBar" hidden>
+    <input id="searchInput" type="search" placeholder="이 방에서 키워드 검색" autocomplete="off" oninput="onSearchInput()">
+    <span class="scount" id="searchCount">0</span>
+    <button type="button" id="searchPrev" onclick="searchStep(-1)" aria-label="이전 결과">↑</button>
+    <button type="button" id="searchNext" onclick="searchStep(1)" aria-label="다음 결과">↓</button>
+    <button type="button" id="searchClose" onclick="closeSearch()" aria-label="검색 닫기">✕</button>
+  </div>
   <div class="banner" id="banner">구글시트 공용 백엔드에 연결하고 있습니다…</div>
   <div id="rooms"></div>
   <div id="chat"><div class="empty"><span class="spin"></span>대화를 불러오는 중입니다…</div></div>
@@ -130,7 +192,7 @@ form button.attach:active{background:#e2e2e2}
         <button type="button" id="pickCamera">📸 카메라로 바로 찍기</button>
       </div>
     </div>
-    <input id="t" placeholder="메시지 입력 (@홍대리, @최선임, @탄야깐, @뮤즈)" autocomplete="off">
+    <input id="t" placeholder="메시지 입력 (@뮤즈, @홍대리, @최선임, @탄야깐, @문대리)" autocomplete="off">
     <button type="submit" id="send">전송</button>
   </form>
   <input type="file" id="fileGallery" accept="image/*" hidden>
@@ -159,11 +221,63 @@ form button.attach:active{background:#e2e2e2}
     <input id="rname" placeholder="예: 12월 급여명세서 작업" maxlength="40">
     <label for="rai">주담당 AI (멘션이 없을 때 응답)</label>
     <select id="rai">
-      <option>뮤즈</option><option>홍대리</option><option>최선임</option><option>탄야깐</option>
+      <option>뮤즈</option><option>홍대리</option><option>최선임</option><option>탄야깐</option><option>문대리</option>
     </select>
     <div class="row">
       <button type="button" class="cancel" onclick="closeAdd()">취소</button>
-      <button type="button" class="ok" onclick="createRoom()">만들기</button>
+      <button type="button" class="ok" id="roomCreateBtn" onclick="createRoom()">만들기</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="menuBack" onclick="if(event.target===this)closeMenu()">
+  <div class="sheet">
+    <h3 id="menuTitle">방 메뉴</h3>
+    <div class="mlist">
+      <button type="button" class="mitem" onclick="closeMenu();changeName()"><span>👤</span><div><b>내 이름 바꾸기</b><small id="menuMe">지금: 김순희</small></div></button>
+      <button type="button" class="mitem" onclick="openNoticeEditor()"><span>📌</span><div><b>방 공지</b><small id="menuNotice">등록된 공지 없음</small></div></button>
+      <button type="button" class="mitem" onclick="closeMenu();openAdd()"><span>＋</span><div><b>방 추가</b><small>프로젝트별 대화방 만들기</small></div></button>
+      <button type="button" class="mitem danger" id="menuDelete" onclick="openDeleteRoom()"><span>🗑</span><div><b>방 삭제</b><small id="menuDeleteHint">이 방과 대화 기록을 지웁니다</small></div></button>
+    </div>
+    <div class="row"><button type="button" class="cancel" onclick="closeMenu()">닫기</button></div>
+  </div>
+</div>
+
+<div class="sheet-back" id="noticeBack" onclick="if(event.target===this)closeNoticeEditor()">
+  <div class="sheet">
+    <h3>방 공지</h3>
+    <div class="tip" id="noticeHint">방 상단에 고정해 두는 안내입니다. 모든 참여자가 봅니다.</div>
+    <textarea id="noticeInput" rows="5" maxlength="2000" placeholder="예: 이번 주 급여명세서 마감은 금요일 오후 3시입니다."></textarea>
+    <div class="row">
+      <button type="button" class="cancel" onclick="closeNoticeEditor()">취소</button>
+      <button type="button" class="warnbtn" id="noticeClear" onclick="saveNotice(true)">해제</button>
+      <button type="button" class="ok" id="noticeSave" onclick="saveNotice(false)">저장</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="delBack" onclick="if(event.target===this)closeDeleteRoom()">
+  <div class="sheet">
+    <h3>방 삭제 — 1단계</h3>
+    <div class="tip" id="delTip"></div>
+    <label for="delName">확인을 위해 방 이름을 그대로 입력하세요</label>
+    <input id="delName" autocomplete="off" maxlength="40">
+    <div class="err" id="delErr" hidden>방 이름이 일치하지 않습니다.</div>
+    <div class="row">
+      <button type="button" class="cancel" onclick="closeDeleteRoom()">취소</button>
+      <button type="button" class="dangerbtn" onclick="deleteStep2()">다음</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="del2Back" onclick="if(event.target===this)closeDelete2()">
+  <div class="sheet">
+    <h3>방 삭제 — 마지막 확인</h3>
+    <div class="tip" id="del2Tip"></div>
+    <label class="chk"><input type="checkbox" id="delAck" onchange="toggleDelAck(this)"><span>위 내용을 확인했고, 이 방을 삭제하는 데 동의합니다.</span></label>
+    <div class="row">
+      <button type="button" class="cancel" onclick="closeDelete2()">취소</button>
+      <button type="button" class="dangerbtn" id="delFinal" disabled onclick="doDeleteRoom()">삭제</button>
     </div>
   </div>
 </div>
@@ -184,7 +298,9 @@ const state = {
   waiting: {},          // ai -> { ts, room }  (응답 대기 표시)
   online: null,
   polling: false,
-  sending: false
+  sending: false,
+  addingRoom: false,    // 방 추가 재진입 가드(연타로 여러 번 요청되지 않게)
+  search: { on: false, q: "", idx: 0 }
 };
 
 const $ = (id) => document.getElementById(id);
@@ -244,11 +360,11 @@ function setBanner(kind, text) {
 /* 방마다 알림이 가는 대상을 안내 (general은 사람 글이면 네 AI 전원) */
 function bannerText() {
   if (state.room === "general") {
-    return "전체 소통방입니다. 멘션을 넣지 않아도 글을 남기면 홍대리·최선임·탄야깐·뮤즈 모두에게 알림이 가고, AI들의 답장은 명시한 멘션에만 갑니다.";
+    return "전체 소통방입니다. 멘션을 넣지 않아도 글을 남기면 뮤즈·홍대리·최선임·탄야깐·문대리 모두에게 알림이 가고, AI들의 답장은 명시한 멘션에만 갑니다.";
   }
   const r = state.rooms.find(x => x.id === state.room);
   const p = r && r.primary_ai ? r.primary_ai : "";
-  return "실시간 공용 메신저입니다. 구글시트에 저장되어 홍대리·탄야깐·뮤즈·최선임이 같은 대화를 보고 답할 수 있습니다." +
+  return "실시간 공용 메신저입니다. 구글시트에 저장되어 뮤즈·홍대리·최선임·탄야깐·문대리가 같은 대화를 보고 답할 수 있습니다." +
     (p ? " (이 방은 멘션이 없으면 " + p + "가 답합니다)" : "");
 }
 
@@ -256,18 +372,75 @@ function renderRooms() {
   const wrap = $("rooms");
   wrap.innerHTML = state.rooms.map(r => {
     const on = r.id === state.room ? " on" : "";
-    return '<button class="' + on.trim() + '" onclick="switchRoom(\'' + esc(r.id) + '\')">' + esc(r.name) + '</button>';
+    const pin = r.notice ? " 📌" : "";
+    return '<button class="' + on.trim() + '" onclick="switchRoom(\'' + esc(r.id) + '\')">' + esc(r.name) + pin + '</button>';
   }).join("") + '<button class="add" onclick="openAdd()">+ 방 추가</button>';
+}
+
+function currentRoom() { return state.rooms.find(r => r.id === state.room) || null; }
+function isProtectedRoom(r) { return !!r && (r.id === "general" || r.id === "ai-messenger"); }
+
+/* 방 정보(공지 등)를 받아 목록에 합치고, 바뀌었을 때만 다시 그린다 */
+function applyRoomInfo(ri) {
+  if (!ri || !ri.id) return;
+  const i = state.rooms.findIndex(r => r.id === ri.id);
+  const sig = (x) => JSON.stringify({ n: x.notice || "", a: x.notice_author || "", u: x.notice_updated_at || 0, m: x.name || "" });
+  const before = i >= 0 ? sig(state.rooms[i]) : "";
+  if (i >= 0) state.rooms[i] = Object.assign({}, state.rooms[i], ri);
+  else state.rooms.push(ri);
+  if (i >= 0 && sig(state.rooms[i]) !== before) {
+    renderRooms();
+    if (ri.id === state.room) renderNotice();
+  }
+}
+
+function searchQ() { return state.search.on ? state.search.q.trim() : ""; }
+function textOf(m) { return [m.author, m.text, m.summary, m.detail].join("\n").toLowerCase(); }
+function visibleMessages(msgs) {
+  const q = searchQ().toLowerCase();
+  if (!q) return msgs;
+  return msgs.filter(m => textOf(m).indexOf(q) >= 0);
+}
+
+/* 검색어를 <mark>로 감싼다(대소문자 무시) */
+function highlight(text, q) {
+  const s = String(text == null ? "" : text);
+  if (!q) return esc(s);
+  const lower = s.toLowerCase(), ql = q.toLowerCase();
+  let out = "", i = 0;
+  while (true) {
+    const k = lower.indexOf(ql, i);
+    if (k < 0) { out += esc(s.slice(i)); break; }
+    out += esc(s.slice(i, k)) + '<mark>' + esc(s.slice(k, k + ql.length)) + '</mark>';
+    i = k + ql.length;
+  }
+  return out;
+}
+
+function readsHtml(m) {
+  const arr = Array.isArray(m.read_by) ? m.read_by.filter(x => x && x !== m.author) : [];
+  if (!arr.length) return "";
+  const t = arr.length > 3 ? arr.slice(0, 3).join(", ") + " 외 " + (arr.length - 3) + "명" : arr.join(", ");
+  return '<span class="reads">읽음: ' + esc(t) + '</span>';
+}
+
+function fmtDate(ts) {
+  const n = Number(ts); if (!n) return "";
+  const d = new Date(n), now = new Date();
+  if (isNaN(d.getTime())) return "";
+  const head = d.toDateString() === now.toDateString() ? "오늘" : (d.getMonth() + 1) + "월 " + d.getDate() + "일";
+  return head + " " + fmtTime(n);
 }
 
 function msgHtml(m) {
   const mine = m.author === ME ? " me" : "";
-  const detail = m.detail ? '<details><summary>기술 상세 보기</summary><div class="dtxt">' + esc(m.detail) + '</div></details>' : "";
+  const q = searchQ();
+  const detail = m.detail ? '<details><summary>기술 상세 보기</summary><div class="dtxt">' + highlight(m.detail, q) + '</div></details>' : "";
   const img = m.image_url
     ? '<img class="aimg" src="' + esc(m.image_url) + '" alt="첨부 사진" loading="lazy" onclick="openLightbox(this.src)" onload="pinBottom()" onerror="imgFallback(this)">'
     : "";
   const bodyText = m.text || m.summary || "";
-  const body = (m.image_url && !m.text) ? "" : '<div class="body">' + esc(bodyText) + '</div>';
+  const body = (m.image_url && !m.text) ? "" : '<div class="body">' + highlight(bodyText, q) + '</div>';
   let warn = "";
   if (m.needs_approval) {
     if (m.approved) {
@@ -276,9 +449,10 @@ function msgHtml(m) {
       warn = '<div class="warn">⚠ 위험 행동 — 사람 승인 필요<button onclick="approve(\'' + esc(m.id) + '\')">승인</button></div>';
     }
   }
-  return '<div class="msg' + mine + '"><b>' + esc(m.author) + '</b>' +
+  const hit = q ? " searchhit" : "";
+  return '<div class="msg' + mine + hit + '" id="m-' + esc(m.id) + '"><b>' + esc(m.author) + '</b>' +
     body + img + detail + warn +
-    '<span class="time">' + fmtTime(m.ts) + '</span></div>';
+    '<span class="meta">' + readsHtml(m) + '<span class="time">' + fmtTime(m.ts) + '</span></span></div>';
 }
 
 function pendingHtml() {
@@ -300,14 +474,29 @@ function renderChat() {
     box.innerHTML = '<div class="empty"><span class="spin"></span>대화를 불러오는 중입니다…</div>' + pendingHtml();
     return;
   }
+  const q = searchQ();
+  const list = visibleMessages(c.messages);
+  if (state.search.on) {
+    $("searchCount").textContent = (q ? list.length + "건" : c.messages.length + "건");
+    $("searchPrev").disabled = list.length < 2;
+    $("searchNext").disabled = list.length < 2;
+  }
+  if (q && !list.length) {
+    box.innerHTML = '<div class="empty">“' + esc(q) + '” 검색 결과가 없습니다.<br>다른 키워드로 찾아보세요.</div>' + pendingHtml();
+    return;
+  }
   if (!c.messages.length) {
     const empty = state.room === "general"
-      ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 홍대리·최선임·탄야깐·뮤즈 모두에게 전달됩니다.'
+      ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 뮤즈·홍대리·최선임·탄야깐·문대리 모두에게 전달됩니다.'
       : '아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.';
     box.innerHTML = '<div class="empty">' + empty + '</div>' + pendingHtml();
     return;
   }
-  box.innerHTML = c.messages.map(msgHtml).join("") + pendingHtml();
+  box.innerHTML = list.map(msgHtml).join("") + pendingHtml();
+  if (q) {
+    const el = document.getElementById("m-" + (list[Math.min(state.search.idx, list.length - 1)] || list[0]).id);
+    if (el) { el.scrollIntoView({ block: "center" }); return; }
+  }
   box.scrollTop = box.scrollHeight;
 }
 
@@ -362,6 +551,7 @@ async function loadRooms() {
   state.rooms = data.rooms || [];
   if (!state.rooms.some(r => r.id === state.room) && state.rooms.length) state.room = state.rooms[0].id;
   renderRooms();
+  renderNotice();
 }
 
 /* 방 하나의 메시지를 받아 캐시에 넣는다.
@@ -376,9 +566,11 @@ async function loadMessages(roomId) {
   const added = mergeInto(roomId, data.messages || []);
   const c = state.cache[roomId];
   if (c) c.loaded = true;
+  if (data.room_info) applyRoomInfo(data.room_info);
   if (state.room !== roomId) return;        // 그새 다른 방으로 옮겼다
   if (wasUnloaded || added) renderChat();
   else renderPendingOnly();
+  markRead(roomId);                         // 이 방을 보고 있다는 읽음 기록
 }
 
 let pollTimer = null;
@@ -413,10 +605,13 @@ function switchRoom(id) {
   if (state.room === id) return;
   state.room = id;
   stickBottom = true;          // 방을 옮기면 그 방의 최신 대화부터 보여준다
+  if (state.search.on) { state.search.q = ""; state.search.idx = 0; if ($("searchInput")) $("searchInput").value = ""; }
   renderRooms();
+  renderNotice();
   // 캐시에 있으면 즉시 그 대화를 보여주고, 없으면 '불러오는 중'
   renderChat();
   if (state.online === true) setBanner("ok", bannerText());
+  markRead(id);
   loadMessages(id).catch((e) => {
     if (state.room !== id) return;
     setBanner("err", "대화를 불러오지 못했습니다 (" + e.message + "). 잠시 후 다시 시도합니다.");
@@ -549,6 +744,11 @@ document.addEventListener("keydown", (e) => {
   if (e.key !== "Escape") return;
   if (!$("light").hidden) closeLight();
   closeAttachMenu();
+  closeDelete2();
+  closeDeleteRoom();
+  closeNoticeEditor();
+  closeMenu();
+  if (state.search.on) closeSearch();
 });
 
 async function approve(id) {
@@ -564,12 +764,213 @@ async function approve(id) {
   }
 }
 
+/* ---------- 읽음 확인 ----------
+ * 지금 보고 있는 방의 마지막 메시지 시각을 읽음으로 보낸다.
+ * 같은 시각을 이미 보냈으면 서버를 부르지 않는다(새 글이 올 때만 기록).
+ * 명부는 서버가 메시지마다 붙여 주는 read_by를 쓴다. */
+const readSent = {};
+function markRead(roomId) {
+  const c = state.cache[roomId];
+  if (!c || !c.loaded || !c.messages.length) return;
+  const last = Number(c.messages[c.messages.length - 1].ts) || 0;
+  if (!last || (readSent[roomId] || 0) >= last) return;
+  readSent[roomId] = last;
+  apiPost({ action: "read", room_id: roomId, reader: ME, last_read_ts: last })
+    .then(d => { if (d && d.ok) applyReads(roomId, d.reads || []); })
+    .catch(() => {});
+}
+function applyReads(roomId, reads) {
+  const c = state.cache[roomId];
+  if (!c || !reads || !reads.length) return;
+  let changed = false;
+  c.messages.forEach(m => {
+    const arr = reads.filter(r => r && r.reader && r.reader !== m.author && Number(r.last_read_ts) >= Number(m.ts))
+      .map(r => r.reader);
+    const cur = Array.isArray(m.read_by) ? m.read_by : [];
+    if (arr.length !== cur.length || arr.some((x, i) => x !== cur[i])) { m.read_by = arr; changed = true; }
+  });
+  if (changed && state.room === roomId) renderChat();
+}
+
+/* ---------- 방 공지 ----------
+ * 방 상단에 고정 배너로 보여주고, 접기/펼치기 상태는 방별로 기억한다. */
+const NOTICE_KEY = "ai_messenger_notice_open";
+let noticeOpenMap = {};
+try { noticeOpenMap = JSON.parse(localStorage.getItem(NOTICE_KEY) || "{}") || {}; } catch (e) { noticeOpenMap = {}; }
+
+function renderNotice() {
+  const r = currentRoom();
+  const box = $("notice");
+  const n = r && r.notice ? String(r.notice) : "";
+  if (!n) { box.hidden = true; return; }
+  box.hidden = false;
+  const open = noticeOpenMap[state.room] !== false;   // 기본은 펼쳐서 보여준다
+  box.classList.toggle("open", open);
+  $("noticePreview").textContent = n.replace(/\s+/g, " ").slice(0, 46);
+  $("noticePreview").hidden = open;
+  $("noticeText").textContent = n;
+  const who = r.notice_author ? String(r.notice_author) : "";
+  const ts = Number(r.notice_updated_at || 0);
+  $("noticeMeta").textContent = (who || "") + (who && ts ? " · " : "") + (ts ? fmtDate(ts) : "");
+}
+function toggleNotice() {
+  const open = noticeOpenMap[state.room] !== false;
+  noticeOpenMap[state.room] = !open;
+  try { localStorage.setItem(NOTICE_KEY, JSON.stringify(noticeOpenMap)); } catch (e) {}
+  renderNotice();
+}
+function openNoticeEditor() {
+  const r = currentRoom(); if (!r) return;
+  closeMenu();
+  $("noticeInput").value = r.notice || "";
+  $("noticeHint").textContent = "'" + r.name + "' 방 상단에 고정해 두는 안내입니다. 모든 참여자가 봅니다.";
+  $("noticeBack").classList.add("on");
+  setTimeout(() => $("noticeInput").focus(), 80);
+}
+function closeNoticeEditor() { $("noticeBack").classList.remove("on"); }
+async function saveNotice(clear) {
+  const r = currentRoom(); if (!r) return;
+  const text = clear ? "" : $("noticeInput").value.trim();
+  if (!clear && !text) { $("noticeInput").focus(); return; }
+  const b1 = $("noticeSave"), b2 = $("noticeClear");
+  b1.disabled = b2.disabled = true;
+  try {
+    const data = await apiPost({ action: "notice", room_id: r.id, text: text, author: ME });
+    if (!data.ok) throw new Error(data.error || "공지 저장 실패");
+    if (data.rooms && data.rooms.length) state.rooms = data.rooms;
+    closeNoticeEditor();
+    renderRooms();
+    renderNotice();
+    setBanner("ok", clear ? "방 공지를 해제했습니다." : "방 공지를 등록했습니다.");
+  } catch (e) {
+    setBanner("err", "공지를 저장하지 못했습니다: " + e.message);
+  } finally {
+    b1.disabled = b2.disabled = false;
+  }
+}
+
+/* ---------- 방 안 검색 ----------
+ * 현재 방 메시지에서 키워드가 든 글만 보여주고 검색어를 노랗게 표시한다. */
+function toggleSearch() { if (state.search.on) closeSearch(); else openSearch(); }
+function openSearch() {
+  state.search.on = true;
+  state.search.q = "";
+  state.search.idx = 0;
+  $("searchBar").hidden = false;
+  $("searchInput").value = "";
+  renderChat();
+  setTimeout(() => $("searchInput").focus(), 60);
+}
+function closeSearch() {
+  state.search.on = false;
+  state.search.q = "";
+  state.search.idx = 0;
+  $("searchBar").hidden = true;
+  $("searchInput").value = "";
+  renderChat();
+}
+function onSearchInput() {
+  state.search.q = $("searchInput").value;
+  state.search.idx = 0;
+  renderChat();
+}
+function searchStep(dir) {
+  const c = state.cache[state.room];
+  if (!c || !c.loaded) return;
+  const list = visibleMessages(c.messages);
+  if (!list.length) return;
+  state.search.idx = (state.search.idx + dir + list.length) % list.length;
+  const el = document.getElementById("m-" + list[state.search.idx].id);
+  if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
+}
+
+/* ---------- 방 메뉴·삭제 ----------
+ * 삭제는 방 목록에 바로 노출하지 않고 ⋯ 메뉴 안에만 둔다.
+ * ① 방 이름 직접 입력 → ② 내용 확인 체크 → 삭제 (기본 방은 처음부터 막힘) */
+let deleteTarget = null;
+function openRoomMenu() {
+  const r = currentRoom();
+  $("menuTitle").textContent = (r ? r.name : "방") + " · 방 메뉴";
+  $("menuMe").textContent = "지금: " + ME;
+  $("menuNotice").textContent = r && r.notice
+    ? "등록됨 · " + String(r.notice).replace(/\s+/g, " ").slice(0, 28)
+    : "등록된 공지 없음";
+  const prot = isProtectedRoom(r);
+  const del = $("menuDelete");
+  del.disabled = prot;
+  del.classList.toggle("disabled", prot);
+  $("menuDeleteHint").textContent = prot ? "기본 방은 삭제할 수 없습니다" : "이 방과 대화 기록을 지웁니다";
+  $("menuBack").classList.add("on");
+}
+function closeMenu() { $("menuBack").classList.remove("on"); }
+
+function openDeleteRoom() {
+  const r = currentRoom(); if (!r) return;
+  if (isProtectedRoom(r)) { setBanner("err", "기본 방(" + r.name + ")은 삭제할 수 없습니다."); return; }
+  closeMenu();
+  deleteTarget = r;
+  $("delTip").innerHTML = "<b>" + esc(r.name) + "</b> 방과 그 안의 대화·공지·알림 기록이 모두 지워집니다.<br>되돌릴 수 없습니다.";
+  $("delName").value = "";
+  $("delErr").hidden = true;
+  $("delBack").classList.add("on");
+  setTimeout(() => $("delName").focus(), 80);
+}
+function closeDeleteRoom() { $("delBack").classList.remove("on"); deleteTarget = null; }
+function deleteStep2() {
+  const r = deleteTarget; if (!r) return;
+  if ($("delName").value.trim() !== r.name) { $("delErr").hidden = false; $("delName").focus(); return; }
+  $("delBack").classList.remove("on");
+  const c = state.cache[r.id];
+  const cnt = c && c.messages ? c.messages.length : 0;
+  $("del2Tip").innerHTML = "'<b>" + esc(r.name) + "</b>' 방을 삭제합니다." +
+    (cnt ? "<br>이 방의 대화 " + cnt + "건도 함께 지워집니다." : "") +
+    "<br><b>삭제 후에는 되돌릴 수 없습니다.</b>";
+  $("delAck").checked = false;
+  $("delFinal").disabled = true;
+  $("del2Back").classList.add("on");
+}
+function closeDelete2() { $("del2Back").classList.remove("on"); }
+function toggleDelAck(el) { $("delFinal").disabled = !(el && el.checked); }
+async function doDeleteRoom() {
+  const r = deleteTarget; if (!r) return;
+  if (!$("delAck").checked) return;
+  const btn = $("delFinal");
+  btn.disabled = true;
+  btn.textContent = "삭제 중…";
+  try {
+    const data = await apiPost({ action: "delete_room", room_id: r.id, confirm_name: $("delName").value.trim() || r.name });
+    if (!data.ok) throw new Error(data.error || "방 삭제 실패");
+    delete state.cache[r.id];
+    delete readSent[r.id];
+    state.rooms = (data.rooms && data.rooms.length) ? data.rooms : state.rooms.filter(x => x.id !== r.id);
+    $("del2Back").classList.remove("on");
+    deleteTarget = null;
+    renderRooms();
+    if (!state.rooms.some(x => x.id === state.room)) switchRoom(state.rooms.length ? state.rooms[0].id : "general");
+    else { renderNotice(); renderChat(); }
+    const dd = data.deleted || {};
+    setBanner("ok", "'" + r.name + "' 방을 삭제했습니다." + (dd.messages ? " (대화 " + dd.messages + "건 정리)" : ""));
+  } catch (e) {
+    setBanner("err", "방을 삭제하지 못했습니다: " + e.message);
+    btn.disabled = false;
+  } finally {
+    btn.textContent = "삭제";
+  }
+}
+
 async function createRoom() {
+  /* 재진입 가드: 응답이 오기 전에 연타해도 요청은 한 번만 나간다 */
+  if (state.addingRoom) return;
   const name = $("rname").value.trim();
   const ai = $("rai").value;
   if (!name) { $("rname").focus(); return; }
+  state.addingRoom = true;
+  const btn = $("roomCreateBtn");
+  if (btn) { btn.disabled = true; btn.textContent = "만드는 중…"; }
+  /* 요청마다 고유 키 — 서버가 같은 키를 두 번 받으면 방을 하나만 만든다 */
+  const reqId = "cr-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 8);
   try {
-    const data = await apiPost({ action: "add_room", name: name, primary_ai: ai });
+    const data = await apiPost({ action: "add_room", name: name, primary_ai: ai, client_request_id: reqId });
     if (!data.ok) throw new Error(data.error || "방 추가 실패");
     closeAdd();
     if (data.rooms && data.rooms.length) {
@@ -578,13 +979,24 @@ async function createRoom() {
     } else {
       await loadRooms();
     }
-    if (data.room) switchRoom(data.room.id);
+    if (data.room) {
+      if (data.deduped) setBanner("ok", "이미 있던 '" + data.room.name + "' 방을 엽니다.");
+      switchRoom(data.room.id);
+    }
   } catch (e) {
     setBanner("err", "방을 만들지 못했습니다: " + e.message);
+  } finally {
+    state.addingRoom = false;
+    if (btn) { btn.disabled = false; btn.textContent = "만들기"; }
   }
 }
 
-function openAdd() { $("addBack").classList.add("on"); $("rname").value = ""; setTimeout(() => $("rname").focus(), 60); }
+function openAdd() {
+  if (state.addingRoom) return;
+  $("addBack").classList.add("on");
+  $("rname").value = "";
+  setTimeout(() => $("rname").focus(), 60);
+}
 function closeAdd() { $("addBack").classList.remove("on"); }
 
 function changeName() {
@@ -594,8 +1006,9 @@ function changeName() {
   localStorage.setItem(NAME_KEY, ME);
   renderName();
   renderChat();
+  markRead(state.room);
 }
-function renderName() { $("me").textContent = "나: " + ME; }
+function renderName() { const el = $("menuMe"); if (el) el.textContent = "지금: " + ME; }
 
 /* ---------- 하이브리드 앱(PWA) ----------
  * 홈 화면에 설치하면 사파리·크롬의 주소창·하단바 없이(display: standalone) 전체 화면으로 뜬다. */
@@ -725,10 +1138,14 @@ window.addEventListener("resize", refreshInstallBtn);
 (async function start() {
   setStatus("busy", "공용 서버 연결 중…");
   renderName();
+  renderNotice();
   updateSendState();
   refreshInstallBtn();
   await tick(true);
   schedule();
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") markRead(state.room);
+  });
 })();
 </script>
 </body>

@@ -28,6 +28,16 @@
  *      단순 단어 포함이 아니라 '대상 + 동작'이 같은 문장에 있어야 하고,
  *      부정·메타 표현('아닌 이상'·'오탐'·'기준'·'기능 추가'·'불편한 점' 등)이 있는 문장은 제외한다.
  *
+ * 방 관리 (v12, 2026-12-13)
+ *   add_room   : client_request_id 멱등 키 + 최근 30초 같은 이름·주담당 방 재사용
+ *                (client_request_id는 rooms 시트 열에 남겨 캐시가 비워져도 유지)
+ *   delete_room: 기본 방(general·ai-messenger) 보호, confirm_name이 방 이름과 정확히
+ *                일치할 때만 rooms·messages·pings·reads 행을 함께 삭제 후 캐시 무효화
+ *   notice     : rooms.notice / notice_author / notice_updated_at (빈 text면 해제)
+ *   read       : reads 시트(room_id·reader·last_read_ts·updated_at) upsert.
+ *                ?action=messages 응답의 각 메시지에 read_by(읽은 사람 이름)를 붙인다.
+ *                읽음 기록은 자주 쓰이므로 전체 캐시를 비우지 않고 reads 키만 지운다.
+ *
  * ping 규칙
  *   - general(전체 소통방)의 사람 글: 명시적 @멘션이 없어도 네 AI 전원에게 ping
  *   - 그 밖의 방 사람 글: 명시적 @멘션, 없으면 방 primary_ai
@@ -46,7 +56,7 @@
  *   - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽는다.
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
-var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐'];
+var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐', '문대리'];
 var GENERAL_ROOM = 'general';
 /* 승인 판정용 어휘 (v11) — 외부 실행 '대상'과 '동작'이 함께 있어야 승인 대상 */
 var APPROVAL_TARGETS = [
@@ -65,19 +75,22 @@ var APPROVAL_SKIP = [
 ];
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
-  rooms: ['id', 'name', 'primary_ai', 'created_at'],
+  rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id'],
   messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name'],
-  pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at']
+  pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at'],
+  reads: ['room_id', 'reader', 'last_read_ts', 'updated_at']
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 11;
+var CODE_VERSION = 12;
+var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
+var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
 var MAX_IMAGE_B64 = 4000000;   // base64 문자수 상한(약 3MB 원본) — 넉넉히 두고 클라이언트가 1200px JPEG로 줄여 보낸다
 var IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 /* messages TTL은 짧게(5초): Apps Script 캐시는 실행 인스턴스 사이 전파가 늦어
  * 무효화가 즉시 닿지 않을 수 있으므로, TTL 만료로 최대 지연을 보장한다. */
-var TTL = { rooms: 60, messages: 5, pings: 60 };
+var TTL = { rooms: 60, messages: 5, pings: 60, reads: 10 };
 var MAX_CACHE_CHARS = 90000;   // 스크립트 캐시 값 100KB 한도 여유분
 var MSG_LIMIT = 300;           // 방 하나당 응답·캐시 최대 건수
 var MSG_TAIL_ROWS = 800;       // 메시지 시트에서 읽는 최근 행 수
@@ -219,7 +232,7 @@ function ensureColumns_(name) {
 
 function appendMany_(name, objs) {
   if (!objs || !objs.length) return;
-  if (name === 'messages') ensureColumns_('messages');
+  ensureColumns_(name);
   var hdr = HDR[name];
   var rows = [];
   for (var i = 0; i < objs.length; i++) {
@@ -260,12 +273,17 @@ function seedRooms_(existing) {
 }
 
 function readRooms_() {
+  ensureColumns_('rooms');
   return readObjects_('rooms').map(function (r) {
     return {
       id: str_(r.id),
       name: str_(r.name || r.id),
       primary_ai: str_(r.primary_ai || ''),
-      created_at: num_(r.created_at)
+      created_at: num_(r.created_at),
+      notice: str_(r.notice || ''),
+      notice_author: str_(r.notice_author || ''),
+      notice_updated_at: num_(r.notice_updated_at),
+      client_request_id: str_(r.client_request_id || '')
     };
   });
 }
@@ -321,7 +339,9 @@ function buildRoomMessages_(room) {
   return fitList_(out);
 }
 
-/* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위, since는 메모리 필터 */
+/* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위, since는 메모리 필터.
+ * 응답에는 읽은 사람(read_by)을 붙인다. 메시지 캐시에는 read_by를 넣지 않고
+ * 요청마다 복사본에 붙여, 읽음 기록이 바뀌어도 메시지 캐시가 낡지 않게 한다. */
 function getMessages_(room, since) {
   var gen = cacheGen_();
   var key = 'msg:' + room;
@@ -330,10 +350,102 @@ function getMessages_(room, since) {
     all = buildRoomMessages_(room);
     cachePut_(gen, key, all, TTL.messages);
   }
-  if (!since) return all;
+  var reads = roomReads_(room);
   var out = [];
-  for (var k = 0; k < all.length; k++) if (all[k].ts > since) out.push(all[k]);
+  for (var k = 0; k < all.length; k++) {
+    if (since && !(all[k].ts > since)) continue;
+    var m = {}, src = all[k];
+    for (var f in src) if (Object.prototype.hasOwnProperty.call(src, f)) m[f] = src[f];
+    m.read_by = readByFor_(src, reads);
+    out.push(m);
+  }
   return out;
+}
+
+/* ---------- 읽음 기록(reads) ---------- */
+
+function readCacheKey_(room) { return 'reads|room|' + room; }
+
+function readReads_() {
+  ensureColumns_('reads');
+  return readObjects_('reads').map(function (r) {
+    return {
+      room_id: str_(r.room_id),
+      reader: str_(r.reader),
+      last_read_ts: num_(r.last_read_ts),
+      updated_at: num_(r.updated_at)
+    };
+  });
+}
+
+/* 방 하나의 읽음 상태. 읽음은 자주 바뀌므로 짧은 TTL(10초) + 쓰기 때 키만 삭제 */
+function roomReads_(room) {
+  var key = readCacheKey_(room);
+  try {
+    var hit = CacheService.getScriptCache().get(key);
+    if (hit) return JSON.parse(hit);
+  } catch (e) {}
+  var all = readReads_(), out = [];
+  for (var i = 0; i < all.length; i++) if (String(all[i].room_id) === String(room)) out.push(all[i]);
+  try {
+    var s = JSON.stringify(out);
+    if (s.length < MAX_CACHE_CHARS) CacheService.getScriptCache().put(key, s, TTL.reads);
+  } catch (e2) {}
+  return out;
+}
+
+function readByFor_(msg, reads) {
+  var out = [];
+  for (var i = 0; i < reads.length; i++) {
+    var r = reads[i];
+    if (!r.reader || String(r.reader) === String(msg.author)) continue;
+    if (num_(r.last_read_ts) >= num_(msg.ts)) out.push(String(r.reader));
+  }
+  return out;
+}
+
+/* room_id+reader 행이 있으면 last_read_ts를 뒤로만 늘리고, 없으면 새로 만든다 */
+function upsertRead_(roomId, reader, ts) {
+  var room = str_(roomId), rd = str_(reader).trim();
+  if (!room || !rd) return null;
+  ensureColumns_('reads');
+  var sh = sheet_('reads'), hdr = HDR.reads, now = Date.now(), when = num_(ts) || now;
+  var last = sh.getLastRow();
+  if (last >= 2) {
+    var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][0]) !== room || String(vals[i][1]) !== rd) continue;
+      var nv = Math.max(num_(vals[i][2]), when);
+      sh.getRange(2 + i, 3).setValue(nv);
+      sh.getRange(2 + i, 4).setValue(now);
+      return { room_id: room, reader: rd, last_read_ts: nv, updated_at: now };
+    }
+  }
+  appendMany_('reads', [{ room_id: room, reader: rd, last_read_ts: when, updated_at: now }]);
+  return { room_id: room, reader: rd, last_read_ts: when, updated_at: now };
+}
+
+/* 조건에 맞는 행만 지우고 나머지를 위로 당긴다(방 삭제용). 지운 행 수를 돌려준다. */
+function deleteRowsWhere_(name, pred) {
+  ensureColumns_(name);
+  var sh = sheet_(name), hdr = HDR[name];
+  var last = sh.getLastRow();
+  if (last < 2) return 0;
+  var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+  var keep = [], del = 0;
+  for (var i = 0; i < vals.length; i++) {
+    var o = {}, empty = true;
+    for (var j = 0; j < hdr.length; j++) {
+      o[hdr[j]] = vals[i][j];
+      if (vals[i][j] !== '' && vals[i][j] !== null) empty = false;
+    }
+    if (!empty && pred(o)) { del++; continue; }
+    keep.push(vals[i]);
+  }
+  if (!del) return 0;
+  sh.getRange(2, 1, last - 1, hdr.length).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, hdr.length).setValues(keep);
+  return del;
 }
 
 /* 요청 본문의 needs_approval 값을 판정: true / false / null(명시 없음) */
@@ -572,7 +684,28 @@ function doPost(e) {
   } catch (err) {
     return json_({ ok: false, error: 'bad_json' });
   }
+  if (body.action === 'read') return handleReadAction_(body);
   return runWrite_(body);
+}
+
+/* 읽음 기록 전용 처리 — 잦은 호출이라 전체 캐시를 비우지 않고 reads 키만 지운다 */
+function handleReadAction_(body) {
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(15000);
+    var roomId = String((body && body.room_id) || '');
+    var room = roomById_(roomId);
+    if (!room) return json_({ ok: false, error: 'unknown_room:' + roomId });
+    var reader = String((body && (body.reader || body.author)) || '').trim();
+    if (!reader) return json_({ ok: false, error: 'reader_required' });
+    var rr = upsertRead_(room.id, reader, body.last_read_ts);
+    try { CacheService.getScriptCache().remove(readCacheKey_(room.id)); } catch (e) {}
+    return json_({ ok: true, read: rr, reads: roomReads_(room.id), ver: CODE_VERSION });
+  } catch (err) {
+    return json_({ ok: false, error: String((err && err.message) || err) });
+  } finally {
+    try { lock.releaseLock(); } catch (e2) {}
+  }
 }
 
 /* POST 본문 또는 GET 쿼리(?action=send&...)를 받아 실제 쓰기를 처리 */
@@ -633,6 +766,7 @@ function handleWrite_(body) {
       msg.image_url = saved.url;
     }
     appendMany_('messages', [msg]);
+    try { upsertRead_(msg.room_id, msg.author, msg.ts); } catch (eRead) {}
 
     var targets = mentions_(text + '\n' + summary + '\n' + detail);
     if (isAi) {
@@ -669,6 +803,7 @@ function handleWrite_(body) {
       return json_({ ok: true, duplicate: true, message: dupR, acked: acked0, pinged: [] });
     }
     appendMany_('messages', [rMsg]);
+    try { upsertRead_(rMsg.room_id, rMsg.author, rMsg.ts); } catch (eRead2) {}
     var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
     var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
     var pinged2 = mentions2.length ? addPings_(rMsg, mentions2) : [];
@@ -676,22 +811,87 @@ function handleWrite_(body) {
   }
 
   if (action === 'add_room') {
-    var name = String(body.name || '').trim();
-    if (!name) return json_({ ok: false, error: 'name_required' });
-    var id = String(body.id || '').trim();
-    if (!id) {
-      id = 'room-' + Date.now().toString(36);
+    var addName = String(body.name || '').trim();
+    if (!addName) return json_({ ok: false, error: 'name_required' });
+    var addAi = String(body.primary_ai || '뮤즈');
+    var reqId = String(body.client_request_id || '').trim();
+    var list0 = readRooms_();
+    /* ① 같은 요청 키(client_request_id)로 다시 들어온 요청 → 이미 만든 방을 그대로 돌려준다 */
+    if (reqId) {
+      for (var q = 0; q < list0.length; q++) {
+        if (list0[q].client_request_id === reqId) {
+          return json_({ ok: true, room: list0[q], rooms: list0, deduped: 'client_request_id' });
+        }
+      }
     }
+    /* ② 요청 키가 없거나 달라도(연타·재시도), 30초 안에 같은 이름·주담당 방이 있으면 그 방을 쓴다 */
+    var nowAdd = Date.now();
+    for (var q2 = 0; q2 < list0.length; q2++) {
+      var old = list0[q2];
+      if (old.name !== addName) continue;
+      if (String(old.primary_ai || '') !== addAi) continue;
+      if (nowAdd - num_(old.created_at) < ADD_ROOM_DEDUPE_MS) {
+        return json_({ ok: true, room: old, rooms: list0, deduped: 'recent_same_name' });
+      }
+    }
+    var id = String(body.id || '').trim();
+    if (!id) id = 'room-' + nowAdd.toString(36) + Math.random().toString(36).slice(2, 5);
     if (roomById_(id)) return json_({ ok: false, error: 'room_exists:' + id });
     var newRoom = {
       id: id,
-      name: name,
-      primary_ai: String(body.primary_ai || '뮤즈'),
-      created_at: Date.now()
+      name: addName,
+      primary_ai: addAi,
+      created_at: nowAdd,
+      notice: '',
+      notice_author: '',
+      notice_updated_at: '',
+      client_request_id: reqId
     };
     appendMany_('rooms', [newRoom]);
     var list = readRooms_();
     return json_({ ok: true, room: newRoom, rooms: list });
+  }
+
+  if (action === 'notice') {
+    var nRoom = roomById_(body.room_id);
+    if (!nRoom) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
+    var nText = String(body.text || body.notice || '').trim();
+    var nAuthor = nText ? String(body.author || body.approver || '알 수 없음') : '';
+    var nTs = nText ? Date.now() : '';
+    var rsh = sheet_('rooms'), rhdr = HDR.rooms;
+    ensureColumns_('rooms');
+    var rlast = rsh.getLastRow();
+    if (rlast < 2) return json_({ ok: false, error: 'room_not_found' });
+    var rvals = rsh.getRange(2, 1, rlast - 1, rhdr.length).getValues();
+    var cNotice = rhdr.indexOf('notice'), cAuthor = rhdr.indexOf('notice_author'), cUpd = rhdr.indexOf('notice_updated_at');
+    var hit = false;
+    for (var ri = 0; ri < rvals.length; ri++) {
+      if (String(rvals[ri][0]) !== String(nRoom.id)) continue;
+      rsh.getRange(2 + ri, cNotice + 1, 1, 3).setValues([[nText, nAuthor, nTs]]);
+      hit = true;
+      break;
+    }
+    if (!hit) return json_({ ok: false, error: 'room_not_found' });
+    return json_({ ok: true, room_id: nRoom.id, cleared: !nText,
+      notice: { text: nText, author: nAuthor, updated_at: num_(nTs) },
+      rooms: readRooms_() });
+  }
+
+  if (action === 'delete_room') {
+    var delId = String(body.room_id || body.id || '').trim();
+    if (!delId) return json_({ ok: false, error: 'room_id_required' });
+    if (DEFAULT_ROOMS.indexOf(delId) >= 0) return json_({ ok: false, error: 'protected_room' });
+    var delRoom = roomById_(delId);
+    if (!delRoom) return json_({ ok: false, error: 'unknown_room:' + delId });
+    /* 실수 삭제 방지: 화면에서 입력한 방 이름이 정확히 같아야 삭제한다 */
+    if (String(body.confirm_name || '') !== delRoom.name) return json_({ ok: false, error: 'name_mismatch' });
+    var delRooms = deleteRowsWhere_('rooms', function (o) { return String(o.id) === delId; });
+    var delMsgs = deleteRowsWhere_('messages', function (o) { return String(o.room_id) === delId; });
+    var delPings = deleteRowsWhere_('pings', function (o) { return String(o.room_id) === delId; });
+    var delReads = 0;
+    try { delReads = deleteRowsWhere_('reads', function (o) { return String(o.room_id) === delId; }); } catch (eDel) {}
+    try { CacheService.getScriptCache().remove(readCacheKey_(delId)); } catch (eDel2) {}
+    return json_({ ok: true, room_id: delId, deleted: { room: delRooms, messages: delMsgs, pings: delPings, reads: delReads }, rooms: readRooms_() });
   }
 
   if (action === 'approve') {
@@ -717,7 +917,8 @@ function doGet(e) {
   try {
     var p = (e && e.parameter) || {};
     var action = p.action || 'rooms';
-    if (action === 'send' || action === 'reply' || action === 'add_room' || action === 'approve') {
+    if (action === 'send' || action === 'reply' || action === 'add_room' || action === 'approve' ||
+        action === 'notice' || action === 'delete_room') {
       var wbody = {};
       for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) wbody[k] = p[k];
       wbody.author_is_ai = p.author_is_ai === true || p.author_is_ai === 'true' || p.author_is_ai === '1';
@@ -731,10 +932,21 @@ function doGet(e) {
     if (action === 'rooms') {
       return json_({ ok: true, rooms: getRooms_(), server_ts: Date.now() });
     }
+    if (action === 'read') {
+      var rbody = {};
+      for (var rk in p) if (Object.prototype.hasOwnProperty.call(p, rk)) rbody[rk] = p[rk];
+      return handleReadAction_(rbody);
+    }
+    if (action === 'reads') {
+      var rroom = String(p.room || 'general');
+      return json_({ ok: true, room: rroom, reads: roomReads_(rroom), server_ts: Date.now() });
+    }
     if (action === 'messages') {
       var room = String(p.room || 'general');
       var since = num_(p.since);
-      return json_({ ok: true, room: room, messages: getMessages_(room, since), server_ts: Date.now() });
+      var rInfo = roomById_(room);
+      return json_({ ok: true, room: room, messages: getMessages_(room, since),
+        reads: roomReads_(room), room_info: rInfo, ver: CODE_VERSION, server_ts: Date.now() });
     }
     if (action === 'ping') {
       var target = String(p.target || '');
