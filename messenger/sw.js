@@ -1,9 +1,11 @@
 /* 가온누리 AI 메신저 서비스 워커
- * - 앱 껍데기(HTML·아이콘·manifest)만 캐시하고, 대화(스크립트 API)는 항상 네트워크에서 받는다.
- * - 화면(index.html)은 network-first: 새 배포가 있으면 바로 반영, 오프라인이면 마지막 화면.
+ * - 화면(HTML)은 network-first: 새 배포가 있으면 바로 반영, 오프라인이면 마지막 화면.
+ * - 아이콘·manifest 같은 정적 파일만 cache-first.
+ * - 대화(스크립트 API)는 바깥 주소라 손대지 않는다(= 항상 네트워크).
  * - PWA 설치 조건(https + manifest + 서비스 워커)을 채우는 역할도 겸한다.
  */
-const CACHE = "ai-messenger-v1";
+const CACHE = "ai-messenger-v2";
+const HTML_KEY = "./index.html";
 const SHELL = [
   "./",
   "./index.html",
@@ -40,18 +42,21 @@ self.addEventListener("fetch", (e) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;   // 대화 API 등 바깥 서비스는 손대지 않는다
 
-  // 화면 이동: 네트워크 우선, 실패하면 마지막 화면
-  if (req.mode === "navigate") {
+  const isHTML = req.mode === "navigate" || req.destination === "document" ||
+    /\.html?$/i.test(url.pathname) || url.pathname.endsWith("/");
+
+  // 화면: 네트워크 우선, 실패하면 마지막으로 받은 화면
+  if (isHTML) {
     e.respondWith(
       fetch(req)
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(abs("./index.html"), copy)).catch(() => {});
+            caches.open(CACHE).then((c) => c.put(abs(HTML_KEY), copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(abs("./index.html")))
+        .catch(() => caches.match(abs(HTML_KEY)))
     );
     return;
   }
