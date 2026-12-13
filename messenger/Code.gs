@@ -11,9 +11,15 @@
  *   {action:"send", room_id, author, author_is_ai, text, summary, detail}
  *   {action:"reply", room_id, target, author, summary, detail, ack_ids:[]}
  *   {action:"approve", message_id, approver}
+ *
+ * ping 규칙
+ *   - general(전체 소통방)의 사람 글: 명시적 @멘션이 없어도 네 AI 전원에게 ping
+ *   - 그 밖의 방 사람 글: 명시적 @멘션, 없으면 방 primary_ai
+ *   - AI 글: 명시적 @멘션이 있을 때만 (무한 핑퐁 방지)
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
 var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐'];
+var GENERAL_ROOM = 'general';
 var RISKY = ['삭제', '발송', '결제', '전송', 'delete', 'pay', 'send', 'submit'];
 var HDR = {
   rooms: ['id', 'name', 'primary_ai', 'created_at'],
@@ -326,6 +332,8 @@ function runWrite_(body) {
       var targets = mentions_(text + '\n' + summary + '\n' + detail);
       if (isAi) {
         if (!targets.length) targets = [];          // AI끼리 무한 핑퐁 방지: 명시적 멘션만
+      } else if (String(room.id) === GENERAL_ROOM) {
+        targets = AIS.slice(0);                     // 전체 소통방 사람 글: 멘션이 없어도 네 AI 전원에게 알림
       } else {
         if (!targets.length && room.primary_ai) targets = [room.primary_ai];
       }

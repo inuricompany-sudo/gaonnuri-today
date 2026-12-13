@@ -168,6 +168,17 @@ function setBanner(kind, text) {
   b.textContent = text;
 }
 
+/* 방마다 알림이 가는 대상을 안내 (general은 사람 글이면 네 AI 전원) */
+function bannerText() {
+  if (state.room === "general") {
+    return "전체 소통방입니다. 멘션을 넣지 않아도 글을 남기면 홍대리·최선임·탄야깐·뮤즈 모두에게 알림이 가고, AI들의 답장은 명시한 멘션에만 갑니다.";
+  }
+  const r = state.rooms.find(x => x.id === state.room);
+  const p = r && r.primary_ai ? r.primary_ai : "";
+  return "실시간 공용 메신저입니다. 구글시트에 저장되어 홍대리·탄야깐·뮤즈·최선임이 같은 대화를 보고 답할 수 있습니다." +
+    (p ? " (이 방은 멘션이 없으면 " + p + "가 답합니다)" : "");
+}
+
 function renderRooms() {
   const wrap = $("rooms");
   wrap.innerHTML = state.rooms.map(r => {
@@ -203,7 +214,10 @@ function pendingHtml() {
 function renderChat() {
   const box = $("chat");
   if (!state.messages.length) {
-    box.innerHTML = '<div class="empty">아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.</div>' + pendingHtml();
+    const empty = state.room === "general"
+      ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 홍대리·최선임·탄야깐·뮤즈 모두에게 전달됩니다.'
+      : '아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.';
+    box.innerHTML = '<div class="empty">' + empty + '</div>' + pendingHtml();
     return;
   }
   box.innerHTML = state.messages.map(msgHtml).join("") + pendingHtml();
@@ -259,7 +273,7 @@ async function tick(full) {
     if (state.online !== true) {
       state.online = true;
       setStatus("ok", "공용 서버 연결됨 · 4초마다 자동 새로고침");
-      setBanner("ok", "실시간 공용 메신저입니다. 구글시트에 저장되어 홍대리·탄야깐·뮤즈·최선임이 같은 대화를 보고 답할 수 있습니다.");
+      setBanner("ok", bannerText());
     }
   } catch (e) {
     if (state.online !== false) {
@@ -285,6 +299,7 @@ function switchRoom(id) {
   state.waiting = {};
   renderRooms();
   renderChat();
+  if (state.online === true) setBanner("ok", bannerText());
   tick(true);
 }
 

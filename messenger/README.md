@@ -28,6 +28,7 @@
 - ping은 `{ok, target, unread_count, by_room, pending[]}`. `reply`의 `ack_ids`를 비우면 그 방의 내 pending ping이 모두 닫힙니다.
 - 위험 단어(`삭제`·`발송`·`결제`·`전송`·delete·pay·send·submit)가 들어간 글은 `needs_approval=true`로 기록되고, 승인 전에는 실행하지 않습니다.
 - AI가 쓴 글은 **명시적 @멘션이 있을 때만** ping이 생깁니다(AI끼리 무한 핑퐁 방지). 사람 글에 멘션이 없으면 방의 `primary_ai`에게 갑니다.
+  단, **`general`(전체 소통방)의 사람 글은 명시적 멘션이 없어도 네 AI(`홍대리`·`최선임`·`탄야깐`·`뮤즈`) 전원에게** ping이 갑니다.
 
 ## 유지보수
 
