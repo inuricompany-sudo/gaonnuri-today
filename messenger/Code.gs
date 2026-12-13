@@ -16,6 +16,15 @@
  *   - general(전체 소통방)의 사람 글: 명시적 @멘션이 없어도 네 AI 전원에게 ping
  *   - 그 밖의 방 사람 글: 명시적 @멘션, 없으면 방 primary_ai
  *   - AI 글: 명시적 @멘션이 있을 때만 (무한 핑퐁 방지)
+ *
+ * 캐시 (v6)
+ *   네 AI의 ping 감시와 웹 UI의 4초 폴링이 모두 이 하나의 스크립트를 호출하므로,
+ *   모든 읽기는 CacheService 스크립트 캐시를 거친다. (rooms·messages·pings, 60초)
+ *   - messages는 방 단위, since 필터는 메모리에서 처리 → since가 매번 달라져도 캐시가 산다.
+ *   - pings는 'pending' 행만 한 번에 캐시 → 네 AI가 같은 캐시를 나눠 쓴다.
+ *   - 쓰기(send·reply·approve·add_room)는 runWrite_ 진입·종료에서 removeAll()로 전부 무효화
+ *     → 새 글·답장·승인이 즉시 보인다.
+ *   - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽는다.
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
 var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐'];
@@ -26,6 +35,13 @@ var HDR = {
   messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at']
 };
+
+var CACHE_PREFIX = 'v6:';
+var TTL = { rooms: 60, messages: 60, pings: 60 };
+var MAX_CACHE_CHARS = 90000;   // 스크립트 캐시 값 100KB 한도 여유분
+var MSG_LIMIT = 300;           // 방 하나당 응답·캐시 최대 건수
+var MSG_TAIL_ROWS = 800;       // 메시지 시트에서 읽는 최근 행 수
+var PING_SCAN_ROWS = 5000;     // pings 시트에서 pending을 찾는 최근 행 수
 var _sheets = {};
 
 function ss_() { return SpreadsheetApp.openById(SHEET_ID); }
@@ -46,12 +62,61 @@ function sheet_(name) {
   return sh;
 }
 
+/* ---------- 캐시 ---------- */
+
+function cacheGet_(key) {
+  try {
+    var hit = CacheService.getScriptCache().get(CACHE_PREFIX + key);
+    return hit ? JSON.parse(hit) : null;
+  } catch (e) { return null; }
+}
+function cachePut_(key, val, sec) {
+  try {
+    var s = JSON.stringify(val);
+    if (s.length > MAX_CACHE_CHARS) return false;
+    CacheService.getScriptCache().put(CACHE_PREFIX + key, s, sec);
+    return true;
+  } catch (e) { return false; }
+}
+/* 쓰기 전·후에 모든 캐시를 비운다(여러 AI·브라우저가 같은 캐시를 공유하므로) */
+function cacheDrop_() {
+  try { CacheService.getScriptCache().removeAll(); } catch (e) {}
+}
+/* 캐시 값이 너무 커지면 오래된 항목부터 덜어낸다 */
+function fitList_(arr) {
+  var s = JSON.stringify(arr);
+  if (s.length <= MAX_CACHE_CHARS) return arr;
+  var out = arr.slice(0);
+  while (out.length > 20 && s.length > MAX_CACHE_CHARS) {
+    out = out.slice(Math.max(1, Math.floor(out.length * 0.15)));
+    s = JSON.stringify(out);
+  }
+  return out;
+}
+
+/* ---------- 시트 읽기 ---------- */
+
 function readObjects_(name) {
   var sh = sheet_(name);
   var last = sh.getLastRow();
   if (last < 2) return [];
   var hdr = HDR[name];
   var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+  return toObjects_(hdr, vals);
+}
+
+/* 최근 maxRows 행만 읽어 시트가 커져도 읽기 시간이 늘지 않게 한다 */
+function readObjectsTail_(name, maxRows) {
+  var sh = sheet_(name);
+  var last = sh.getLastRow();
+  if (last < 2) return [];
+  var start = Math.max(2, last - maxRows + 1);
+  var hdr = HDR[name];
+  var vals = sh.getRange(start, 1, last - start + 1, hdr.length).getValues();
+  return toObjects_(hdr, vals);
+}
+
+function toObjects_(hdr, vals) {
   var out = [];
   for (var i = 0; i < vals.length; i++) {
     var row = vals[i], obj = {}, empty = true;
@@ -64,10 +129,25 @@ function readObjects_(name) {
   return out;
 }
 
-function append_(name, obj) {
+function appendMany_(name, objs) {
+  if (!objs || !objs.length) return;
   var hdr = HDR[name];
-  var vals = hdr.map(function (k) { return obj[k] === undefined || obj[k] === null ? '' : obj[k]; });
-  sheet_(name).appendRow(vals);
+  var rows = [];
+  for (var i = 0; i < objs.length; i++) {
+    var o = objs[i], r = [];
+    for (var j = 0; j < hdr.length; j++) {
+      var v = o[hdr[j]];
+      r.push(cell_(v === undefined || v === null ? '' : v));
+    }
+    rows.push(r);
+  }
+  var sh = sheet_(name);
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, hdr.length).setValues(rows);
+}
+/* setValues가 '='로 시작하는 글을 수식으로 해석하지 않게 막는다 */
+function cell_(v) {
+  if (typeof v === 'string' && v.charAt(0) === '=') return "'" + v;
+  return v;
 }
 
 function json_(obj) {
@@ -77,50 +157,39 @@ function json_(obj) {
 function num_(v) { var n = Number(v); return isNaN(n) ? 0 : n; }
 function bool_(v) { return v === true || v === 'TRUE' || v === 'true' || v === 1 || v === '1'; }
 function uid_(p) { return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
-
-function cacheGet_(key) {
-  try {
-    var hit = CacheService.getScriptCache().get(key);
-    return hit ? JSON.parse(hit) : null;
-  } catch (e) { return null; }
-}
-function cachePut_(key, val, sec) {
-  try {
-    var s = JSON.stringify(val);
-    if (s.length < 95000) CacheService.getScriptCache().put(key, s, sec);
-  } catch (e) {}
-}
-function cacheClear_() {
-  try {
-    var c = CacheService.getScriptCache();
-    c.remove('rooms');
-    var targets = AIS;
-    for (var i = 0; i < targets.length; i++) c.remove('ping:' + targets[i]);
-  } catch (e) {}
-}
+function str_(v) { return v === null || v === undefined ? '' : String(v); }
 
 /* ---------- rooms ---------- */
 
-function seedRooms_() {
-  if (readObjects_('rooms').length) return;
+function seedRooms_(existing) {
+  if (existing && existing.length) return;
   var now = Date.now();
-  append_('rooms', { id: 'general', name: '전체 소통방', primary_ai: '뮤즈', created_at: now });
-  append_('rooms', { id: 'ai-messenger', name: 'AI 메신저 개발', primary_ai: '뮤즈', created_at: now });
+  appendMany_('rooms', [
+    { id: 'general', name: '전체 소통방', primary_ai: '뮤즈', created_at: now },
+    { id: 'ai-messenger', name: 'AI 메신저 개발', primary_ai: '뮤즈', created_at: now }
+  ]);
+}
+
+function readRooms_() {
+  return readObjects_('rooms').map(function (r) {
+    return {
+      id: str_(r.id),
+      name: str_(r.name || r.id),
+      primary_ai: str_(r.primary_ai || ''),
+      created_at: num_(r.created_at)
+    };
+  });
 }
 
 function getRooms_() {
   var hit = cacheGet_('rooms');
-  if (hit) return hit;
-  seedRooms_();
-  var rooms = readObjects_('rooms').map(function (r) {
-    return {
-      id: String(r.id),
-      name: String(r.name || r.id),
-      primary_ai: String(r.primary_ai || ''),
-      created_at: num_(r.created_at)
-    };
-  });
-  cachePut_('rooms', rooms, 20);
+  if (hit && hit.length !== undefined) return hit;
+  var rooms = readRooms_();
+  if (!rooms.length) {
+    seedRooms_(rooms);
+    rooms = readRooms_();
+  }
+  cachePut_('rooms', rooms, TTL.rooms);
   return rooms;
 }
 
@@ -132,34 +201,40 @@ function roomById_(id) {
 
 /* ---------- messages ---------- */
 
+function messageObj_(m) {
+  return {
+    id: str_(m.id),
+    room_id: str_(m.room_id),
+    author: str_(m.author),
+    author_is_ai: bool_(m.author_is_ai),
+    text: str_(m.text || ''),
+    summary: str_(m.summary || ''),
+    detail: str_(m.detail || ''),
+    needs_approval: bool_(m.needs_approval),
+    approved: bool_(m.approved),
+    ts: num_(m.ts)
+  };
+}
+
+/* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위 60초, since는 메모리 필터 */
 function getMessages_(room, since) {
-  var key = 'msg:' + room + ':' + (since || 0);
-  var hit = cacheGet_(key);
-  if (hit) return hit;
-  var out = [];
-  var src = readObjects_('messages');
-  for (var i = 0; i < src.length; i++) {
-    var m = src[i];
-    if (String(m.room_id) !== String(room)) continue;
-    var ts = num_(m.ts);
-    if (since && ts <= since) continue;
-    out.push({
-      id: String(m.id),
-      room_id: String(m.room_id),
-      author: String(m.author),
-      author_is_ai: bool_(m.author_is_ai),
-      text: String(m.text || ''),
-      summary: String(m.summary || ''),
-      detail: String(m.detail || ''),
-      needs_approval: bool_(m.needs_approval),
-      approved: bool_(m.approved),
-      ts: ts
-    });
+  var key = 'msg:' + room;
+  var all = cacheGet_(key);
+  if (!all) {
+    var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
+    all = [];
+    for (var i = 0; i < src.length; i++) {
+      if (String(src[i].room_id) !== String(room)) continue;
+      all.push(messageObj_(src[i]));
+    }
+    all.sort(function (a, b) { return a.ts - b.ts; });
+    if (all.length > MSG_LIMIT) all = all.slice(all.length - MSG_LIMIT);
+    all = fitList_(all);
+    cachePut_(key, all, TTL.messages);
   }
-  out.sort(function (a, b) { return b.ts - a.ts; });
-  if (out.length > 300) out = out.slice(0, 300);
-  out.sort(function (a, b) { return a.ts - b.ts; });
-  cachePut_(key, out, 4);
+  if (!since) return all;
+  var out = [];
+  for (var k = 0; k < all.length; k++) if (all[k].ts > since) out.push(all[k]);
   return out;
 }
 
@@ -182,7 +257,7 @@ function mentions_(text) {
 /* 같은 사람·같은 방·같은 내용이 2분 안에 또 들어오면 재시도로 보고 저장하지 않음 */
 function findRecentDuplicate_(msg) {
   var now = Date.now();
-  var src = readObjects_('messages');
+  var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
   for (var i = 0; i < src.length; i++) {
     var m = src[i];
     if (String(m.room_id) !== String(msg.room_id)) continue;
@@ -190,20 +265,7 @@ function findRecentDuplicate_(msg) {
     if (String(m.text || '') !== String(msg.text || '')) continue;
     if (String(m.summary || '') !== String(msg.summary || '')) continue;
     var age = now - num_(m.ts);
-    if (age >= 0 && age < 120000) {
-      return {
-        id: String(m.id),
-        room_id: String(m.room_id),
-        author: String(m.author),
-        author_is_ai: bool_(m.author_is_ai),
-        text: String(m.text || ''),
-        summary: String(m.summary || ''),
-        detail: String(m.detail || ''),
-        needs_approval: bool_(m.needs_approval),
-        approved: bool_(m.approved),
-        ts: num_(m.ts)
-      };
-    }
+    if (age >= 0 && age < 120000) return messageObj_(m);
   }
   return null;
 }
@@ -213,6 +275,7 @@ function findRecentDuplicate_(msg) {
 function addPings_(msg, targets) {
   var created = [];
   var now = Date.now();
+  var rows = [];
   for (var i = 0; i < targets.length; i++) {
     var t = targets[i];
     if (!t || t === msg.author) continue;
@@ -220,7 +283,7 @@ function addPings_(msg, targets) {
     var dup = false;
     for (var k = 0; k < created.length; k++) if (created[k] === t) dup = true;
     if (dup) continue;
-    append_('pings', {
+    rows.push({
       id: uid_('p'),
       room_id: msg.room_id,
       target_ai: t,
@@ -233,34 +296,59 @@ function addPings_(msg, targets) {
     });
     created.push(t);
   }
+  appendMany_('pings', rows);
   return created;
 }
 
-function pendingPings_(target) {
-  var key = 'ping:' + target;
-  var hit = cacheGet_(key);
-  if (hit) return hit;
-  var rooms = getRooms_(), roomName = {};
-  for (var r = 0; r < rooms.length; r++) roomName[rooms[r].id] = rooms[r].name;
+/* pending ping 전체를 한 번에 읽어 캐시(네 AI가 함께 사용) */
+function allPendingPings_() {
+  var hit = cacheGet_('pings:pending');
+  if (hit && hit.length !== undefined) return hit;
+  var hdr = HDR.pings;
+  var ci = {
+    id: hdr.indexOf('id'), room: hdr.indexOf('room_id'), t: hdr.indexOf('target_ai'),
+    mid: hdr.indexOf('message_id'), author: hdr.indexOf('author'), summary: hdr.indexOf('summary'),
+    st: hdr.indexOf('status'), at: hdr.indexOf('created_at')
+  };
+  var src = readObjectsTail_('pings', PING_SCAN_ROWS);
   var out = [];
-  var src = readObjects_('pings');
   for (var i = 0; i < src.length; i++) {
     var p = src[i];
-    if (String(p.target_ai) !== String(target)) continue;
     if (String(p.status) !== 'pending') continue;
     out.push({
-      id: String(p.id),
-      room_id: String(p.room_id),
-      room_name: roomName[String(p.room_id)] || String(p.room_id),
-      target_ai: String(p.target_ai),
-      message_id: String(p.message_id),
-      author: String(p.author),
-      summary: String(p.summary || ''),
+      id: str_(p.id),
+      room_id: str_(p.room_id),
+      target_ai: str_(p.target_ai),
+      message_id: str_(p.message_id),
+      author: str_(p.author),
+      summary: str_(p.summary || ''),
       created_at: num_(p.created_at)
     });
   }
+  out = fitList_(out);
+  cachePut_('pings:pending', out, TTL.pings);
+  return out;
+}
+
+function pendingPings_(target) {
+  var all = allPendingPings_();
+  var rooms = getRooms_(), roomName = {};
+  for (var r = 0; r < rooms.length; r++) roomName[rooms[r].id] = rooms[r].name;
+  var out = [];
+  for (var i = 0; i < all.length; i++) {
+    if (String(all[i].target_ai) !== String(target)) continue;
+    out.push({
+      id: all[i].id,
+      room_id: all[i].room_id,
+      room_name: roomName[String(all[i].room_id)] || all[i].room_id,
+      target_ai: all[i].target_ai,
+      message_id: all[i].message_id,
+      author: all[i].author,
+      summary: all[i].summary,
+      created_at: all[i].created_at
+    });
+  }
   out.sort(function (a, b) { return a.created_at - b.created_at; });
-  cachePut_(key, out, 4);
   return out;
 }
 
@@ -268,7 +356,8 @@ function markPingsDone_(roomId, target, ackIds) {
   var sh = sheet_('pings'), hdr = HDR.pings;
   var last = sh.getLastRow();
   if (last < 2) return 0;
-  var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+  var start = Math.max(2, last - PING_SCAN_ROWS + 1);
+  var vals = sh.getRange(start, 1, last - start + 1, hdr.length).getValues();
   var cId = hdr.indexOf('id'), cRoom = hdr.indexOf('room_id'), cT = hdr.indexOf('target_ai'), cSt = hdr.indexOf('status'), cDone = hdr.indexOf('done_at');
   var want = {}, useIds = ackIds && ackIds.length;
   if (useIds) for (var a = 0; a < ackIds.length; a++) want[String(ackIds[a])] = true;
@@ -279,8 +368,8 @@ function markPingsDone_(roomId, target, ackIds) {
     if (useIds) {
       if (!want[String(vals[i][cId])]) continue;
     } else if (roomId && String(vals[i][cRoom]) !== String(roomId)) continue;
-    sh.getRange(i + 2, cSt + 1).setValue('done');
-    sh.getRange(i + 2, cDone + 1).setValue(now);
+    sh.getRange(start + i, cSt + 1).setValue('done');
+    sh.getRange(start + i, cDone + 1).setValue(now);
     count++;
   }
   return count;
@@ -303,121 +392,120 @@ function runWrite_(body) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
-    var action = body.action;
-    cacheClear_();
-
-    if (action === 'send') {
-      var room = roomById_(body.room_id);
-      if (!room) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
-      var text = String(body.text || body.summary || '');
-      var summary = String(body.summary || text);
-      var detail = String(body.detail || '');
-      var isAi = !!body.author_is_ai;
-      var msg = {
-        id: uid_('m'),
-        room_id: room.id,
-        author: String(body.author || (isAi ? 'AI' : '사용자')),
-        author_is_ai: isAi,
-        text: text,
-        summary: summary,
-        detail: detail,
-        needs_approval: risky_(text + '\n' + summary + '\n' + detail),
-        approved: false,
-        ts: Date.now()
-      };
-      var dup = findRecentDuplicate_(msg);
-      if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
-      append_('messages', msg);
-
-      var targets = mentions_(text + '\n' + summary + '\n' + detail);
-      if (isAi) {
-        if (!targets.length) targets = [];          // AI끼리 무한 핑퐁 방지: 명시적 멘션만
-      } else if (String(room.id) === GENERAL_ROOM) {
-        targets = AIS.slice(0);                     // 전체 소통방 사람 글: 멘션이 없어도 네 AI 전원에게 알림
-      } else {
-        if (!targets.length && room.primary_ai) targets = [room.primary_ai];
-      }
-      var pinged = addPings_(msg, targets);
-      return json_({ ok: true, message: msg, pinged: pinged, targets: targets, room_primary_ai: room.primary_ai });
-    }
-
-    if (action === 'reply') {
-      var room2 = roomById_(body.room_id);
-      if (!room2) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
-      var rText = String(body.text || body.summary || '');
-      var rSummary = String(body.summary || rText);
-      var rMsg = {
-        id: uid_('m'),
-        room_id: room2.id,
-        author: String(body.author || body.target || 'AI'),
-        author_is_ai: true,
-        text: rText,
-        summary: rSummary,
-        detail: String(body.detail || ''),
-        needs_approval: risky_(rText + '\n' + rSummary + '\n' + String(body.detail || '')),
-        approved: false,
-        ts: Date.now()
-      };
-      var dupR = findRecentDuplicate_(rMsg);
-      if (dupR) {
-        var acked0 = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
-        return json_({ ok: true, duplicate: true, message: dupR, acked: acked0, pinged: [] });
-      }
-      append_('messages', rMsg);
-      var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
-      var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
-      var pinged2 = mentions2.length ? addPings_(rMsg, mentions2) : [];
-      return json_({ ok: true, message: rMsg, acked: acked, pinged: pinged2 });
-    }
-
-    if (action === 'add_room') {
-      var name = String(body.name || '').trim();
-      if (!name) return json_({ ok: false, error: 'name_required' });
-      var id = String(body.id || '').trim();
-      if (!id) {
-        id = 'room-' + Date.now().toString(36);
-      }
-      if (roomById_(id)) return json_({ ok: false, error: 'room_exists:' + id });
-      var newRoom = {
-        id: id,
-        name: name,
-        primary_ai: String(body.primary_ai || '뮤즈'),
-        created_at: Date.now()
-      };
-      append_('rooms', newRoom);
-      var list = getRooms_();
-      var exists = false;
-      for (var i = 0; i < list.length; i++) if (list[i].id === newRoom.id) exists = true;
-      if (!exists) {
-        list = list.concat([newRoom]);
-        cachePut_('rooms', list, 20);
-      }
-      return json_({ ok: true, room: newRoom, rooms: list });
-    }
-
-    if (action === 'approve') {
-      var mid = String(body.message_id || '');
-      var sh = sheet_('messages'), hdr = HDR.messages;
-      var last = sh.getLastRow();
-      if (last < 2) return json_({ ok: false, error: 'no_messages' });
-      var vals = sh.getRange(2, 1, last - 1, 2).getValues();
-      var cAppr = hdr.indexOf('approved') + 1;
-      var cRoom = hdr.indexOf('room_id') + 1;
-      for (var i = 0; i < vals.length; i++) {
-        if (String(vals[i][0]) === mid) {
-          sh.getRange(i + 2, cAppr).setValue(true);
-          return json_({ ok: true, approved: true, message_id: mid, approver: String(body.approver || ''), room_id: String(vals[i][1]) });
-        }
-      }
-      return json_({ ok: false, error: 'message_not_found:' + mid });
-    }
-
-    return json_({ ok: false, error: 'unknown_action:' + action });
+    cacheDrop_();                       // 쓰기 전: 검증·중복검사가 최신 값을 보게
+    var res = handleWrite_(body);
+    cacheDrop_();                       // 쓰기 후: 새 글·답장·승인이 즉시 보이게
+    return res;
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });
   } finally {
     try { lock.releaseLock(); } catch (e2) {}
   }
+}
+
+function handleWrite_(body) {
+  var action = body.action;
+
+  if (action === 'send') {
+    var room = roomById_(body.room_id);
+    if (!room) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
+    var text = String(body.text || body.summary || '');
+    var summary = String(body.summary || text);
+    var detail = String(body.detail || '');
+    var isAi = bool_(body.author_is_ai);
+    var msg = {
+      id: uid_('m'),
+      room_id: room.id,
+      author: String(body.author || (isAi ? 'AI' : '사용자')),
+      author_is_ai: isAi,
+      text: text,
+      summary: summary,
+      detail: detail,
+      needs_approval: risky_(text + '\n' + summary + '\n' + detail),
+      approved: false,
+      ts: Date.now()
+    };
+    var dup = findRecentDuplicate_(msg);
+    if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
+    appendMany_('messages', [msg]);
+
+    var targets = mentions_(text + '\n' + summary + '\n' + detail);
+    if (isAi) {
+      if (!targets.length) targets = [];          // AI끼리 무한 핑퐁 방지: 명시적 멘션만
+    } else if (String(room.id) === GENERAL_ROOM) {
+      targets = AIS.slice(0);                     // 전체 소통방 사람 글: 멘션이 없어도 네 AI 전원에게 알림
+    } else {
+      if (!targets.length && room.primary_ai) targets = [room.primary_ai];
+    }
+    var pinged = addPings_(msg, targets);
+    return json_({ ok: true, message: msg, pinged: pinged, targets: targets, room_primary_ai: room.primary_ai });
+  }
+
+  if (action === 'reply') {
+    var room2 = roomById_(body.room_id);
+    if (!room2) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
+    var rText = String(body.text || body.summary || '');
+    var rSummary = String(body.summary || rText);
+    var rMsg = {
+      id: uid_('m'),
+      room_id: room2.id,
+      author: String(body.author || body.target || 'AI'),
+      author_is_ai: true,
+      text: rText,
+      summary: rSummary,
+      detail: String(body.detail || ''),
+      needs_approval: risky_(rText + '\n' + rSummary + '\n' + String(body.detail || '')),
+      approved: false,
+      ts: Date.now()
+    };
+    var dupR = findRecentDuplicate_(rMsg);
+    if (dupR) {
+      var acked0 = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
+      return json_({ ok: true, duplicate: true, message: dupR, acked: acked0, pinged: [] });
+    }
+    appendMany_('messages', [rMsg]);
+    var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
+    var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
+    var pinged2 = mentions2.length ? addPings_(rMsg, mentions2) : [];
+    return json_({ ok: true, message: rMsg, acked: acked, pinged: pinged2 });
+  }
+
+  if (action === 'add_room') {
+    var name = String(body.name || '').trim();
+    if (!name) return json_({ ok: false, error: 'name_required' });
+    var id = String(body.id || '').trim();
+    if (!id) {
+      id = 'room-' + Date.now().toString(36);
+    }
+    if (roomById_(id)) return json_({ ok: false, error: 'room_exists:' + id });
+    var newRoom = {
+      id: id,
+      name: name,
+      primary_ai: String(body.primary_ai || '뮤즈'),
+      created_at: Date.now()
+    };
+    appendMany_('rooms', [newRoom]);
+    var list = readRooms_();
+    return json_({ ok: true, room: newRoom, rooms: list });
+  }
+
+  if (action === 'approve') {
+    var mid = String(body.message_id || '');
+    var sh = sheet_('messages'), hdr = HDR.messages;
+    var last = sh.getLastRow();
+    if (last < 2) return json_({ ok: false, error: 'no_messages' });
+    var start = Math.max(2, last - MSG_TAIL_ROWS + 1);
+    var vals = sh.getRange(start, 1, last - start + 1, hdr.length).getValues();
+    var cId = hdr.indexOf('id'), cAppr = hdr.indexOf('approved'), cRoom = hdr.indexOf('room_id');
+    for (var i = 0; i < vals.length; i++) {
+      if (String(vals[i][cId]) !== mid) continue;
+      sh.getRange(start + i, cAppr + 1).setValue(true);
+      return json_({ ok: true, approved: true, message_id: mid, approver: String(body.approver || ''), room_id: String(vals[i][cRoom]) });
+    }
+    return json_({ ok: false, error: 'message_not_found:' + mid });
+  }
+
+  return json_({ ok: false, error: 'unknown_action:' + action });
 }
 
 function doGet(e) {
@@ -449,8 +537,7 @@ function doGet(e) {
       return json_({ ok: true, target: target, unread_count: pend.length, by_room: roomsMap, pending: pend.slice(0, 30), server_ts: Date.now() });
     }
     if (action === 'health') {
-      var rooms2 = getRooms_();
-      return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: rooms2.length, server_ts: Date.now() });
+      return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: getRooms_().length, cache: true, server_ts: Date.now() });
     }
     return json_({ ok: false, error: 'unknown_action:' + action });
   } catch (err) {
@@ -460,8 +547,19 @@ function doGet(e) {
 
 /* 최초 1회 실행용 (편집기에서 직접 실행) */
 function initDatabase() {
-  seedRooms_();
-  return { ok: true, rooms: getRooms_() };
+  var rooms = readRooms_();
+  if (!rooms.length) { seedRooms_(rooms); rooms = readRooms_(); }
+  cacheDrop_();
+  return { ok: true, rooms: rooms };
+}
+
+/* 관리용: 캐시 상태 확인 (편집기에서 실행) */
+function cacheStatus() {
+  var c = CacheService.getScriptCache();
+  var keys = (c.getAll([CACHE_PREFIX + 'rooms', CACHE_PREFIX + 'msg:general', CACHE_PREFIX + 'pings:pending']));
+  var out = {};
+  for (var k in keys) out[k] = String(keys[k]).length;
+  return { cached_keys: out };
 }
 
 /* 관리용: 테스트 메시지·핑 정리 (편집기에서 실행, 웹앱에는 노출되지 않음) */
@@ -470,6 +568,7 @@ function cleanupTestData() {
   if (m.getLastRow() > 1) m.getRange(2, 1, m.getLastRow() - 1, HDR.messages.length).clearContent();
   var p = sheet_('pings');
   if (p.getLastRow() > 1) p.getRange(2, 1, p.getLastRow() - 1, HDR.pings.length).clearContent();
+  cacheDrop_();
   return { ok: true, messages: m.getLastRow() - 1, pings: p.getLastRow() - 1 };
 }
 
