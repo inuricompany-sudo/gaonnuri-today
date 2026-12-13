@@ -17,14 +17,16 @@
  *   - 그 밖의 방 사람 글: 명시적 @멘션, 없으면 방 primary_ai
  *   - AI 글: 명시적 @멘션이 있을 때만 (무한 핑퐁 방지)
  *
- * 캐시 (v6)
+ * 캐시 (CacheService)
  *   네 AI의 ping 감시와 웹 UI의 4초 폴링이 모두 이 하나의 스크립트를 호출하므로,
- *   모든 읽기는 CacheService 스크립트 캐시를 거친다. (rooms·messages·pings, 60초)
- *   - messages는 방 단위, since 필터는 메모리에서 처리 → since가 매번 달라져도 캐시가 산다.
+ *   모든 읽기가 CacheService 스크립트 캐시를 거친다.
+ *   - rooms 60초 · pings(pending) 60초 · messages(방 단위) 5초
+ *     (Apps Script 캐시는 실행 인스턴스 사이 전파가 늦어 무효화가 즉시 닿지 않을 수 있어
+ *      messages TTL을 짧게 두어 최대 지연을 TTL로 묶는다.)
+ *   - messages는 방 단위, since 필터는 메모리에서 → since가 매번 달라져도 캐시가 산다.
  *   - pings는 'pending' 행만 한 번에 캐시 → 네 AI가 같은 캐시를 나눠 쓴다.
- *   - 쓰기(send·reply·approve·add_room)는 runWrite_ 진입·종료에서 removeAll() + 세대(gen) 교체로
- *     캐시를 무효화한다 → 새 글·답장·승인이 즉시 보인다.
- *     (쓰기 직후 다른 폴링이 옛 데이터를 캐시에 되채워도 새 요청은 새 세대만 보므로 안전하다.)
+ *   - 쓰기는 runWrite_ 진입·종료에서 removeAll() + 세대(gen) 교체로 무효화하고,
+ *     쓰기 직후 바뀐 방·ping·방목록을 새 세대와 직전 세대로 다시 채워 넣는다(write-through).
  *   - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽는다.
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
@@ -38,7 +40,10 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var TTL = { rooms: 60, messages: 60, pings: 60 };
+var CODE_VERSION = 8;
+/* messages TTL은 짧게(5초): Apps Script 캐시는 실행 인스턴스 사이 전파가 늦어
+ * 무효화가 즉시 닿지 않을 수 있으므로, TTL 만료로 최대 지연을 보장한다. */
+var TTL = { rooms: 60, messages: 5, pings: 60 };
 var MAX_CACHE_CHARS = 90000;   // 스크립트 캐시 값 100KB 한도 여유분
 var MSG_LIMIT = 300;           // 방 하나당 응답·캐시 최대 건수
 var MSG_TAIL_ROWS = 800;       // 메시지 시트에서 읽는 최근 행 수
@@ -99,6 +104,21 @@ function cacheDrop_() {
   try {
     CacheService.getScriptCache().removeAll();
     CacheService.getScriptCache().put('gen', 'g' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), 21600);
+  } catch (e) {}
+}
+/* 쓰기 직후, 바뀔 수 있는 캐시를 새 세대·직전 세대에 미리 채워 둔다(write-through) */
+function primeCaches_(roomId, gens) {
+  try {
+    var rooms = readRooms_();
+    var pend = readPendingPings_();
+    var msgs = roomId ? buildRoomMessages_(roomId) : null;
+    for (var g = 0; g < gens.length; g++) {
+      var gen = gens[g];
+      if (!gen) continue;
+      cachePut_(gen, 'rooms', rooms, TTL.rooms);
+      cachePut_(gen, 'pings:pending', fitList_(pend), TTL.pings);
+      if (msgs) cachePut_(gen, 'msg:' + roomId, msgs, TTL.messages);
+    }
   } catch (e) {}
 }
 /* 캐시 값이 너무 커지면 오래된 항목부터 덜어낸다 */
@@ -237,20 +257,26 @@ function messageObj_(m) {
 }
 
 /* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위 60초, since는 메모리 필터 */
+/* 방 하나의 최근 메시지(오래된 → 최신)를 시트에서 만들어 낸다 */
+function buildRoomMessages_(room) {
+  var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
+  var out = [];
+  for (var i = 0; i < src.length; i++) {
+    if (String(src[i].room_id) !== String(room)) continue;
+    out.push(messageObj_(src[i]));
+  }
+  out.sort(function (a, b) { return a.ts - b.ts; });
+  if (out.length > MSG_LIMIT) out = out.slice(out.length - MSG_LIMIT);
+  return fitList_(out);
+}
+
+/* 방 하나의 최근 메시지(오래된 → 최신). 캐시는 방 단위, since는 메모리 필터 */
 function getMessages_(room, since) {
   var gen = cacheGen_();
   var key = 'msg:' + room;
   var all = cacheGet_(gen, key);
   if (!all) {
-    var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
-    all = [];
-    for (var i = 0; i < src.length; i++) {
-      if (String(src[i].room_id) !== String(room)) continue;
-      all.push(messageObj_(src[i]));
-    }
-    all.sort(function (a, b) { return a.ts - b.ts; });
-    if (all.length > MSG_LIMIT) all = all.slice(all.length - MSG_LIMIT);
-    all = fitList_(all);
+    all = buildRoomMessages_(room);
     cachePut_(gen, key, all, TTL.messages);
   }
   if (!since) return all;
@@ -321,17 +347,9 @@ function addPings_(msg, targets) {
   return created;
 }
 
-/* pending ping 전체를 한 번에 읽어 캐시(네 AI가 함께 사용) */
-function allPendingPings_() {
-  var gen = cacheGen_();
-  var hit = cacheGet_(gen, 'pings:pending');
-  if (hit && hit.length !== undefined) return hit;
+/* pending ping 전체를 시트에서 읽어 만든다 */
+function readPendingPings_() {
   var hdr = HDR.pings;
-  var ci = {
-    id: hdr.indexOf('id'), room: hdr.indexOf('room_id'), t: hdr.indexOf('target_ai'),
-    mid: hdr.indexOf('message_id'), author: hdr.indexOf('author'), summary: hdr.indexOf('summary'),
-    st: hdr.indexOf('status'), at: hdr.indexOf('created_at')
-  };
   var src = readObjectsTail_('pings', PING_SCAN_ROWS);
   var out = [];
   for (var i = 0; i < src.length; i++) {
@@ -347,7 +365,15 @@ function allPendingPings_() {
       created_at: num_(p.created_at)
     });
   }
-  out = fitList_(out);
+  return out;
+}
+
+/* pending ping 캐시(네 AI가 함께 사용) */
+function allPendingPings_() {
+  var gen = cacheGen_();
+  var hit = cacheGet_(gen, 'pings:pending');
+  if (hit && hit.length !== undefined) return hit;
+  var out = fitList_(readPendingPings_());
   cachePut_(gen, 'pings:pending', out, TTL.pings);
   return out;
 }
@@ -414,9 +440,15 @@ function runWrite_(body) {
   var lock = LockService.getScriptLock();
   try {
     lock.waitLock(15000);
+    var prevGen = cacheGen_();
     cacheDrop_();                       // 쓰기 전: 검증·중복검사가 최신 값을 보게
     var res = handleWrite_(body);
     cacheDrop_();                       // 쓰기 후: 새 글·답장·승인이 즉시 보이게
+    try {
+      var ok = true;
+      try { ok = JSON.parse(res.getContent()).ok !== false; } catch (e0) {}
+      if (ok) primeCaches_(String(body.room_id || ''), [cacheGen_(), prevGen]);
+    } catch (e1) {}
     return res;
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });
@@ -559,7 +591,7 @@ function doGet(e) {
       return json_({ ok: true, target: target, unread_count: pend.length, by_room: roomsMap, pending: pend.slice(0, 30), server_ts: Date.now() });
     }
     if (action === 'health') {
-      return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: getRooms_().length, cache: true, server_ts: Date.now() });
+      return json_({ ok: true, sheet_id: SHEET_ID, ais: AIS, rooms: getRooms_().length, cache: true, ver: CODE_VERSION, server_ts: Date.now() });
     }
     return json_({ ok: false, error: 'unknown_action:' + action });
   } catch (err) {
