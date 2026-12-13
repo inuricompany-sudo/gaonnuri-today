@@ -631,3 +631,39 @@ function cleanupTestData() {
 function inspectRooms() {
   return getRooms_();
 }
+
+/* 관리용: 검증용 임시 메시지 정리 (편집기에서 실행, 웹앱에는 노출되지 않음)
+ * summary가 '캐시반영테스트'·'캐시지연측정'으로 시작하는 최선임 글만 지운다. */
+function deleteVerifyMessages() {
+  var sh = sheet_('messages'), hdr = HDR.messages;
+  var last = sh.getLastRow();
+  if (last < 2) return { deleted: 0 };
+  var vals = sh.getRange(2, 1, last - 1, hdr.length).getValues();
+  var cId = hdr.indexOf('id'), cSum = hdr.indexOf('summary');
+  var keep = [], delIds = {};
+  for (var i = 0; i < vals.length; i++) {
+    var s = String(vals[i][cSum] || '');
+    if (s.indexOf('캐시반영테스트') === 0 || s.indexOf('캐시지연측정') === 0) {
+      delIds[String(vals[i][cId])] = true;
+    } else {
+      keep.push(vals[i]);
+    }
+  }
+  var n = Object.keys(delIds).length;
+  if (!n) return { deleted: 0 };
+  sh.getRange(2, 1, last - 1, hdr.length).clearContent();
+  if (keep.length) sh.getRange(2, 1, keep.length, hdr.length).setValues(keep);
+  var psh = sheet_('pings'), phdr = HDR.pings, plast = psh.getLastRow();
+  if (plast > 1) {
+    var pvals = psh.getRange(2, 1, plast - 1, phdr.length).getValues();
+    var cMid = phdr.indexOf('message_id');
+    var pkeep = [];
+    for (var k = 0; k < pvals.length; k++) if (!delIds[String(pvals[k][cMid])]) pkeep.push(pvals[k]);
+    if (pkeep.length !== pvals.length) {
+      psh.getRange(2, 1, plast - 1, phdr.length).clearContent();
+      if (pkeep.length) psh.getRange(2, 1, pkeep.length, phdr.length).setValues(pkeep);
+    }
+  }
+  cacheDrop_();
+  return { deleted: n, remaining: keep.length };
+}
