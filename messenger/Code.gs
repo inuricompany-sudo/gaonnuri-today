@@ -398,3 +398,17 @@ function initDatabase() {
   seedRooms_();
   return { ok: true, rooms: getRooms_() };
 }
+
+/* 관리용: 테스트 메시지·핑 정리 (편집기에서 실행, 웹앱에는 노출되지 않음) */
+function cleanupTestData() {
+  var m = sheet_('messages');
+  if (m.getLastRow() > 1) m.getRange(2, 1, m.getLastRow() - 1, HDR.messages.length).clearContent();
+  var p = sheet_('pings');
+  if (p.getLastRow() > 1) p.getRange(2, 1, p.getLastRow() - 1, HDR.pings.length).clearContent();
+  return { ok: true, messages: m.getLastRow() - 1, pings: p.getLastRow() - 1 };
+}
+
+/* 관리용: ai-messenger 방 id 보정·방 목록 확인 */
+function inspectRooms() {
+  return getRooms_();
+}
