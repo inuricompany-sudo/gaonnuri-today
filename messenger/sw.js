@@ -4,7 +4,7 @@
  * - 대화(스크립트 API)는 바깥 주소라 손대지 않는다(= 항상 네트워크).
  * - PWA 설치 조건(https + manifest + 서비스 워커)을 채우는 역할도 겸한다.
  */
-const CACHE = "ai-messenger-v2";
+const CACHE = "ai-messenger-v3";
 const HTML_KEY = "./index.html";
 const SHELL = [
   "./",
@@ -48,7 +48,8 @@ self.addEventListener("fetch", (e) => {
   // 화면: 네트워크 우선, 실패하면 마지막으로 받은 화면
   if (isHTML) {
     e.respondWith(
-      fetch(req)
+      // no-cache: 브라우저 HTTP 캐시(깃허브 Pages 10분)를 그대로 쓰지 않고 매번 재검증한다
+      fetch(req, { cache: "no-cache" })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
