@@ -70,7 +70,10 @@ form button:disabled{opacity:.5;cursor:default}
       <div class="title">AI 메신저 <span class="dot" id="dot"></span></div>
       <span class="sub" id="sub">공용 서버 연결 중…</span>
     </div>
-    <button class="ghost" onclick="openAdd()">+ 방 추가</button>
+    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+      <button class="ghost" id="me" onclick="changeName()">나: 김순희</button>
+      <button class="ghost" onclick="openAdd()">+ 방 추가</button>
+    </div>
   </header>
   <div class="banner" id="banner">구글시트 공용 백엔드에 연결하고 있습니다…</div>
   <div id="rooms"></div>
@@ -99,7 +102,8 @@ form button:disabled{opacity:.5;cursor:default}
 
 <script>
 const API = "https://script.google.com/macros/s/AKfycbwNQ5wYepcTj3Weq3eYRnxugqvQwvWeblSrGylmZxJeSL88bASS1eo8Hw1bQXuUCwxU/exec";
-const ME = "김순희";
+const NAME_KEY = "ai_messenger_name";
+let ME = localStorage.getItem(NAME_KEY) || "김순희";
 const POLL_MS = 4000;
 
 const state = {
@@ -332,6 +336,16 @@ async function createRoom() {
 function openAdd() { $("addBack").classList.add("on"); $("rname").value = ""; setTimeout(() => $("rname").focus(), 60); }
 function closeAdd() { $("addBack").classList.remove("on"); }
 
+function changeName() {
+  const v = prompt("이 화면에서 쓸 이름", ME);
+  if (!v) return;
+  ME = v.trim().slice(0, 20) || ME;
+  localStorage.setItem(NAME_KEY, ME);
+  renderName();
+  renderChat();
+}
+function renderName() { $("me").textContent = "나: " + ME; }
+
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
   const input = $("t");
@@ -353,6 +367,7 @@ $("f").addEventListener("submit", async (e) => {
 
 (async function start() {
   setStatus("busy", "공용 서버 연결 중…");
+  renderName();
   await tick(true);
   schedule();
 })();
