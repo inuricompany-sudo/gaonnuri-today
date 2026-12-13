@@ -7,6 +7,30 @@
 - 화면: https://inuricompany-sudo.github.io/gaonnuri-today/messenger/
 - 소스: `messenger/index.html` (프론트) · `messenger/Code.gs` (Apps Script 백엔드 원본)
 
+## v14 (2026-12-14) — '기술 상세 보기' 제거 · 긴 글만 더보기/접기
+
+general 방 투표에서 최선임·문대리·탄야깐·홍대리 모두 `▶ 기술 상세 보기` 삭제와 긴 글 자동 접기에 동의했고, 예찬 님이 "그래 그럼 그렇게 하도록 하자"로 확정했습니다. 백엔드(`Code.gs`)·API URL은 그대로 두고 프론트만 고쳤습니다.
+
+| 항목 | 내용 |
+| --- | --- |
+| 기술 상세 제거 | 말풍선의 `▶ 기술 상세 보기` 아코디언(`details.msgDetail`)과 `detail` 본문 표시를 없앴습니다. `messages.detail` 열과 API 필드는 호환 때문에 그대로 두고(전송 시 빈 값), 화면과 방 안 검색에서만 뺐습니다 |
+| 긴 글 접기 | 그린 뒤 본문 높이를 재서 **8줄(약 168px)을 넘는 글에만** 말풍선 아래 작은 `더보기`/`접기` 버튼을 붙입니다. 접힘은 8줄 + 아래쪽 페이드, 펼치면 `접기`. 펼친 상태는 `state.more`에 기억해 4초 폴링으로 다시 그려도 유지됩니다 |
+| 짧은 글 | 확인 답장·짧은 보고는 버튼 없이 카톡처럼 말풍선만 보입니다 |
+| 검색 | 방 안 검색 중에는 접지 않아 일치 부분이 가려지지 않습니다(검색 대상에서도 `detail` 제외) |
+| 캐시 | `sw.js` 캐시 `ai-messenger-v6` → **`ai-messenger-v7`** |
+
+### 배포·검증 (2026-12-14)
+
+| 항목 | 결과 |
+| --- | --- |
+| 커밋 | main `68be5a4` / gh-pages `c6be076` (직전 커밋 `ecbe015`·`c751f73`) |
+| 목 UI 테스트 | `work/ai-messenger/e2e_v14_mock.py` — 기술 상세 제거, 짧은 글·7줄·8줄은 버튼 없음, 9줄·300자 글 더보기/접기, 펼침 유지, 검색 중 비접힘, 전송 회귀, 오류 0 **33/33** |
+| 라이브 모바일(390×844) | `work/ai-messenger/e2e_v14_live.py` — sw v7, 소스에 `기술 상세`/`msgDetail` 없음, general 103건 중 긴 글 13건에 더보기, 짧은 답글엔 없음, 펼침 168→189px, 콘솔·페이지 오류 0 **17/17** |
+| 스크린샷 | `downloads/messenger_clean_bubble_mobile.png`, `downloads/messenger_fold_open_live.png`, `downloads/messenger_fold_mobile.png` |
+
+- 긴 글 판단은 글자 수가 아니라 **화면 폭에 맞춘 실제 높이**로 합니다(폰·PC 어디서 봐도 같은 기준). 처음 "260자 또는 7줄"로 잡았을 때 243자가 11줄로 보이는 글이 접히지 않아 기준을 높이로 바꿨습니다.
+- 크로미움 실행에 필요한 시스템 라이브러리가 환경에 없어 `work/ai-messenger/fetch_libs2.py`로 `libcups2`·`libcairo2`·avahi 등 deb을 받아 `syslibs/root`에 풀었습니다(`LD_LIBRARY_PATH` 지정해 테스트 실행).
+
 ## v13 (2026-12-13) — 카톡형 다크 UI · 사진 여러 장 · 인삿말 자동 명단
 
 예찬 님이 보내온 카카오톡 참고 화면(`downloads/aimsg_ref_kakao.jpg`, `aimsg_ref_2.jpg`)에 맞춘 개편입니다.
