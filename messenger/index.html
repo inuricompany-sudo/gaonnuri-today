@@ -139,14 +139,25 @@ form button.attach:active{background:#2b2b2e}
 .panelTop{display:flex;align-items:center;justify-content:space-between;padding:10px 12px;padding-top:calc(10px + env(safe-area-inset-top,0px));border-bottom:1px solid #1c1c1e;flex-shrink:0}
 .panelTop .pt{font-size:16px;font-weight:700}
 .panelTop button{border:0;background:transparent;color:#e8e8ec;font-size:20px;width:38px;height:38px;border-radius:50%;cursor:pointer}
-.roomList{flex:1;overflow-y:auto;padding:8px}
-.roomItem{display:flex;align-items:center;gap:11px;width:100%;border:0;background:#111113;border-radius:14px;padding:13px 12px;margin-bottom:7px;color:#f2f2f4;text-align:left;cursor:pointer}
-.roomItem.on{background:#241f00;box-shadow:inset 0 0 0 1px #fae10055}
-.roomItem .ico{width:38px;height:38px;border-radius:12px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0}
+.roomList{flex:1;overflow-y:auto;padding:4px 8px}
+.roomItem{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#0d0d0f;border-radius:14px;padding:11px 10px;margin-bottom:4px;color:#f2f2f4;text-align:left;cursor:pointer}
+.roomItem:active{background:#1c1c1e}
+.roomItem.on{background:#1f1b05;box-shadow:inset 0 0 0 1px #fae10044}
+.roomItem .ico{width:46px;height:46px;border-radius:16px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .roomItem .tx{flex:1;min-width:0}
-.roomItem b{display:block;font-size:14.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.roomItem small{display:block;font-size:11.5px;color:#8e8e93;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.roomItem .chk{color:#fae100;font-size:15px}
+.roomItem .rtop{display:flex;align-items:center;gap:5px;min-width:0}
+.roomItem b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomItem .rai{font-size:10.5px;color:#8e8e93;flex-shrink:0}
+.roomItem small{display:block;font-size:12.5px;color:#8e8e93;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomItem .rmeta{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;flex-shrink:0;min-width:46px}
+.roomItem .rtime{font-size:11px;color:#7c7c82;white-space:nowrap}
+.ubadge{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 6px;border-radius:999px;background:#ff3b30;color:#fff;font-size:11px;font-weight:700;line-height:1}
+.ubadge[hidden]{display:none}
+.hbtn{position:relative}
+.hbadge{position:absolute;top:2px;right:1px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;background:#ff3b30;color:#fff;font-size:10px;font-weight:700;line-height:16px;text-align:center;pointer-events:none}
+.hbadge[hidden]{display:none}
+.dmoveRow{display:flex;gap:6px;margin-bottom:5px}
+.dmoveRow button{margin-bottom:0;justify-content:center;flex:1}
 .addRoomBtn{margin:8px;border:0;background:#fae100;color:#111;border-radius:14px;padding:14px;font-size:14.5px;font-weight:700;cursor:pointer;flex-shrink:0}
 .drawerBack{position:fixed;inset:0;background:#0008;z-index:80;display:flex;justify-content:flex-end}
 .drawerBack[hidden]{display:none}
@@ -230,7 +241,7 @@ form button.attach:active{background:#2b2b2e}
 <body>
 <div id="app">
   <header>
-    <button class="hbtn" id="backBtn" type="button" onclick="openRoomsPanel()" aria-label="방 목록" title="방 목록">←</button>
+    <button class="hbtn" id="backBtn" type="button" onclick="openRoomsPanel()" aria-label="방 목록" title="방 목록">←<span class="hbadge" id="totalUnreadBadge" hidden>0</span></button>
     <button class="htitle" type="button" onclick="openRoomsPanel()">
       <span class="dot" id="dot"></span>
       <span class="tx"><span class="hname" id="roomName">AI 메신저</span><span class="hsub" id="roomSub">참여자 확인 중</span></span>
@@ -313,6 +324,11 @@ form button.attach:active{background:#2b2b2e}
       <div id="dMembers"></div>
     </div>
     <div class="dacts">
+      <button type="button" onclick="openRenameRoom()">✏️ 방 이름 변경</button>
+      <div class="dmoveRow">
+        <button type="button" id="dMovePrev" onclick="moveRoom(-1)">◀ 앞으로</button>
+        <button type="button" id="dMoveNext" onclick="moveRoom(1)">뒤로 ▶</button>
+      </div>
       <button type="button" onclick="openNoticeEditor()">📢 방 공지</button>
       <button type="button" onclick="closeDrawer();changeName()">👤 내 이름 바꾸기</button>
       <button type="button" onclick="closeDrawer();openAdd()">＋ 방 추가</button>
@@ -387,6 +403,19 @@ form button.attach:active{background:#2b2b2e}
     <div class="row2">
       <button type="button" class="cancel" onclick="closeDelete2()">취소</button>
       <button type="button" class="dangerbtn" id="delFinal" disabled onclick="doDeleteRoom()">삭제</button>
+    </div>
+  </div>
+</div>
+
+<div class="sheet-back" id="renameBack" onclick="if(event.target===this)closeRenameRoom()">
+  <div class="sheet">
+    <h3>방 이름 변경</h3>
+    <label for="renameInput">새 방 이름</label>
+    <input id="renameInput" maxlength="40" placeholder="방 이름을 입력하세요" oninput="document.getElementById('renameErr').hidden=true">
+    <div class="err" id="renameErr" hidden>방 이름을 입력하세요.</div>
+    <div class="row2">
+      <button type="button" class="cancel" onclick="closeRenameRoom()">취소</button>
+      <button type="button" class="ok" id="renameSaveBtn" onclick="doRenameRoom()">변경</button>
     </div>
   </div>
 </div>
@@ -532,6 +561,40 @@ function avatarHtml(name) {
 }
 
 /* ---------- 방 목록 ---------- */
+function fmtRoomTime(ts) {
+  const n = Number(ts) || 0;
+  if (!n) return "";
+  const d = new Date(n);
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  if (sameDay) return d.toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" });
+  const yest = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (d.getFullYear() === yest.getFullYear() && d.getMonth() === yest.getMonth() && d.getDate() === yest.getDate()) return "어제";
+  return (d.getMonth() + 1) + "." + d.getDate();
+}
+
+function getLocalReadTs(roomId) {
+  let ls = 0;
+  try { ls = Number(localStorage.getItem("aimsg_read_" + roomId) || 0); } catch (e) {}
+  return Math.max(ls, readSent[roomId] || 0);
+}
+
+function roomUnreadCount(r) {
+  if (!r) return 0;
+  if (r.id === state.room) {
+    const c = state.cache[r.id];
+    if (c && c.loaded) return 0;
+  }
+  const lastTs = Number(r.last_message_ts || 0);
+  const localTs = getLocalReadTs(r.id);
+  if (lastTs && localTs >= lastTs) return 0;
+  const srv = Number(r.unread_count || 0);
+  if (srv > 0) return srv;
+  const srvRead = Number(r.last_read_ts || 0);
+  if (lastTs && lastTs > Math.max(localTs, srvRead) && r.last_message_author && r.last_message_author !== ME) return 1;
+  return 0;
+}
+
 function renderHeader() {
   const r = currentRoom();
   const name = r ? r.name : "AI 메신저";
@@ -539,6 +602,13 @@ function renderHeader() {
   const n = participants().length;
   $("roomSub").textContent = "대화상대 " + n + (r && r.primary_ai ? " · " + r.primary_ai + " 담당" : "");
   if (document.title) document.title = name + " · AI 메신저";
+  const badge = $("totalUnreadBadge");
+  if (badge) {
+    let tot = 0;
+    state.rooms.forEach(rm => { if (rm.id !== state.room) tot += roomUnreadCount(rm); });
+    badge.textContent = tot > 99 ? "99+" : String(tot);
+    badge.hidden = tot <= 0;
+  }
 }
 
 function renderRooms() {
@@ -546,11 +616,20 @@ function renderRooms() {
   if (wrap) {
     wrap.innerHTML = state.rooms.map(r => {
       const on = r.id === state.room;
+      const unread = roomUnreadCount(r);
+      const prev = r.last_message_text
+        ? ((r.last_message_author ? r.last_message_author + ": " : "") + r.last_message_text.replace(/\s+/g, " "))
+        : (r.primary_ai ? r.primary_ai + " 담당" : "아직 대화가 없습니다");
+      const rtime = fmtRoomTime(r.last_message_ts);
       return '<button type="button" class="roomItem' + (on ? " on" : "") + '" onclick="pickRoom(\'' + esc(r.id) + '\')">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
-        '<span class="tx"><b>' + esc(r.name) + (r.notice ? " 📌" : "") + '</b>' +
-        '<small>' + esc(r.primary_ai ? r.primary_ai + " 담당" : "담당 AI 없음") + (r.notice ? " · 공지 있음" : "") + '</small></span>' +
-        (on ? '<span class="chk">✓</span>' : '') + '</button>';
+        '<span class="tx"><span class="rtop"><b>' + esc(r.name) + (r.notice ? " 📌" : "") + '</b>' +
+        (r.primary_ai ? '<span class="rai">' + esc(r.primary_ai) + '</span>' : '') + '</span>' +
+        '<small>' + esc(prev) + '</small></span>' +
+        '<span class="rmeta">' +
+        (rtime ? '<span class="rtime">' + esc(rtime) + '</span>' : '') +
+        '<span class="ubadge"' + (unread > 0 ? '' : ' hidden') + '>' + (unread > 99 ? '99+' : unread) + '</span>' +
+        '</span></button>';
     }).join("");
   }
   renderHeader();
@@ -857,7 +936,7 @@ function mergeInto(roomId, list) {
 }
 
 async function loadRooms() {
-  const data = await apiGet({ action: "rooms" });
+  const data = await apiGet({ action: "rooms", reader: ME });
   if (!data.ok) throw new Error(data.error || "rooms 오류");
   state.rooms = data.rooms || [];
   if (!state.rooms.some(r => r.id === state.room) && state.rooms.length) state.room = state.rooms[0].id;
@@ -1216,8 +1295,10 @@ function markRead(roomId) {
   const c = state.cache[roomId];
   if (!c || !c.loaded || !c.messages.length) return;
   const last = Number(c.messages[c.messages.length - 1].ts) || 0;
-  if (!last || (readSent[roomId] || 0) >= last) return;
+  if (!last || getLocalReadTs(roomId) >= last) return;
   readSent[roomId] = last;
+  try { localStorage.setItem("aimsg_read_" + roomId, String(last)); } catch (e) {}
+  renderRooms();
   apiPost({ action: "read", room_id: roomId, reader: ME, last_read_ts: last })
     .then(d => { if (d && d.ok) applyReads(roomId, d.reads || []); })
     .catch(() => {});
@@ -1334,11 +1415,70 @@ function openDrawer() {
   const del = $("dDelete");
   del.disabled = prot;
   del.title = prot ? "기본 방은 삭제할 수 없습니다" : "";
+  const idx = state.rooms.findIndex(x => x.id === state.room);
+  if ($("dMovePrev")) $("dMovePrev").disabled = idx <= 0;
+  if ($("dMoveNext")) $("dMoveNext").disabled = idx < 0 || idx >= state.rooms.length - 1;
   $("drawerBack").hidden = false;
   renderDrawer();
   loadMembers();
 }
 function closeDrawer() { $("drawerBack").hidden = true; }
+
+function openRenameRoom() {
+  const r = currentRoom(); if (!r) return;
+  closeDrawer();
+  $("renameInput").value = r.name || "";
+  $("renameErr").hidden = true;
+  $("renameBack").classList.add("on");
+  setTimeout(() => { $("renameInput").focus(); $("renameInput").select(); }, 80);
+}
+function closeRenameRoom() { $("renameBack").classList.remove("on"); }
+async function doRenameRoom() {
+  const r = currentRoom(); if (!r) return;
+  const newName = $("renameInput").value.trim();
+  if (!newName) { $("renameErr").hidden = false; $("renameInput").focus(); return; }
+  if (newName === r.name) { closeRenameRoom(); return; }
+  const btn = $("renameSaveBtn");
+  btn.disabled = true;
+  try {
+    const d = await apiPost({ action: "rename_room", room_id: r.id, name: newName });
+    if (!d.ok) throw new Error(d.error || "이름 변경 실패");
+    if (Array.isArray(d.rooms)) state.rooms = d.rooms;
+    else r.name = newName;
+    closeRenameRoom();
+    renderRooms();
+    renderHeader();
+    showToast("방 이름을 바꿨습니다");
+  } catch (e) {
+    setBanner("err", e.message || String(e));
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+async function moveRoom(dir) {
+  const idx = state.rooms.findIndex(x => x.id === state.room);
+  const next = idx + dir;
+  if (idx < 0 || next < 0 || next >= state.rooms.length) return;
+  const prevRooms = state.rooms.slice();
+  const arr = state.rooms.slice();
+  const tmp = arr[idx]; arr[idx] = arr[next]; arr[next] = tmp;
+  state.rooms = arr;
+  renderRooms();
+  if ($("dMovePrev")) $("dMovePrev").disabled = next <= 0;
+  if ($("dMoveNext")) $("dMoveNext").disabled = next >= arr.length - 1;
+  try {
+    const d = await apiPost({ action: "reorder_rooms", room_ids: arr.map(x => x.id) });
+    if (!d.ok) throw new Error(d.error || "순서 변경 실패");
+    if (Array.isArray(d.rooms)) state.rooms = d.rooms;
+    renderRooms();
+    showToast(dir < 0 ? "방을 앞으로 옮겼습니다" : "방을 뒤로 옮겼습니다");
+  } catch (e) {
+    state.rooms = prevRooms;
+    renderRooms();
+    setBanner("err", e.message || String(e));
+  }
+}
 function renderDrawer() {
   const people = participants().filter(p => !p.is_ai);
   const bots = [];

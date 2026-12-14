@@ -86,7 +86,7 @@ var APPROVAL_SKIP = [
 ];
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
-  rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id'],
+  rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id', 'sort_order'],
   messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name', 'image_urls', 'reply_to_id', 'reply_to_author', 'reply_to_text'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at'],
   reads: ['room_id', 'reader', 'last_read_ts', 'updated_at'],
@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 14;
+var CODE_VERSION = 15;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -287,7 +287,11 @@ function seedRooms_(existing) {
 
 function readRooms_() {
   ensureColumns_('rooms');
-  return readObjects_('rooms').map(function (r) {
+  var raw = readObjects_('rooms');
+  var needBackfill = false;
+  var mapped = raw.map(function (r, idx) {
+    var so = num_(r.sort_order);
+    if (!so) needBackfill = true;
     return {
       id: str_(r.id),
       name: str_(r.name || r.id),
@@ -296,8 +300,65 @@ function readRooms_() {
       notice: str_(r.notice || ''),
       notice_author: str_(r.notice_author || ''),
       notice_updated_at: num_(r.notice_updated_at),
-      client_request_id: str_(r.client_request_id || '')
+      client_request_id: str_(r.client_request_id || ''),
+      sort_order: so || (idx + 1)
     };
+  });
+  mapped.sort(function (a, b) {
+    return (a.sort_order - b.sort_order) || (a.created_at - b.created_at);
+  });
+  if (needBackfill && mapped.length) {
+    try {
+      var rsh = sheet_('rooms'), rhdr = HDR.rooms;
+      var cOrder = rhdr.indexOf('sort_order');
+      var rlast = rsh.getLastRow();
+      if (rlast >= 2 && cOrder >= 0) {
+        var rids = rsh.getRange(2, 1, rlast - 1, 1).getValues();
+        var orderMap = {};
+        for (var i = 0; i < mapped.length; i++) {
+          mapped[i].sort_order = i + 1;
+          orderMap[mapped[i].id] = i + 1;
+        }
+        var outOrders = [];
+        for (var j = 0; j < rids.length; j++) {
+          outOrders.push([orderMap[String(rids[j][0])] || (j + 1)]);
+        }
+        rsh.getRange(2, cOrder + 1, outOrders.length, 1).setValues(outOrders);
+      }
+    } catch (eBackfill) {}
+  }
+  return mapped;
+}
+
+function enrichRooms_(rooms, reader) {
+  var rdr = String(reader || '').trim();
+  return rooms.map(function (r) {
+    var copy = {};
+    for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
+    var msgs = getMessages_(r.id, 0);
+    var last = msgs.length ? msgs[msgs.length - 1] : null;
+    copy.last_message_text = last ? str_(last.summary || last.text || (last.image_url || (last.image_urls && last.image_urls.length) ? '사진을 보냈습니다.' : '')) : '';
+    copy.last_message_author = last ? str_(last.author || '') : '';
+    copy.last_message_ts = last ? num_(last.ts) : 0;
+    copy.last_message_has_image = last ? !!(last.image_url || (last.image_urls && last.image_urls.length)) : false;
+    var lastReadTs = 0;
+    var unread = 0;
+    if (rdr) {
+      var reads = roomReads_(r.id);
+      for (var i = 0; i < reads.length; i++) {
+        if (String(reads[i].reader) === rdr) {
+          lastReadTs = num_(reads[i].last_read_ts);
+          break;
+        }
+      }
+      for (var j = 0; j < msgs.length; j++) {
+        var m = msgs[j];
+        if (num_(m.ts) > lastReadTs && String(m.author || '') !== rdr) unread++;
+      }
+    }
+    copy.last_read_ts = lastReadTs;
+    copy.unread_count = unread;
+    return copy;
   });
 }
 
@@ -1065,6 +1126,11 @@ function handleWrite_(body) {
     var id = String(body.id || '').trim();
     if (!id) id = 'room-' + nowAdd.toString(36) + Math.random().toString(36).slice(2, 5);
     if (roomById_(id)) return json_({ ok: false, error: 'room_exists:' + id });
+    var maxOrder = 0;
+    for (var q3 = 0; q3 < list0.length; q3++) {
+      var ord = num_(list0[q3].sort_order);
+      if (ord > maxOrder) maxOrder = ord;
+    }
     var newRoom = {
       id: id,
       name: addName,
@@ -1073,11 +1139,63 @@ function handleWrite_(body) {
       notice: '',
       notice_author: '',
       notice_updated_at: '',
-      client_request_id: reqId
+      client_request_id: reqId,
+      sort_order: maxOrder + 1
     };
     appendMany_('rooms', [newRoom]);
     var list = readRooms_();
     return json_({ ok: true, room: newRoom, rooms: list });
+  }
+
+  if (action === 'rename_room') {
+    var rnId = String(body.room_id || body.id || '').trim();
+    var rnName = String(body.name || '').trim();
+    if (!rnId) return json_({ ok: false, error: 'room_id_required' });
+    if (!rnName) return json_({ ok: false, error: 'empty_room_name' });
+    var rnSh = sheet_('rooms'), rnHdr = HDR.rooms;
+    ensureColumns_('rooms');
+    var rnLast = rnSh.getLastRow();
+    if (rnLast < 2) return json_({ ok: false, error: 'room_not_found' });
+    var rnVals = rnSh.getRange(2, 1, rnLast - 1, rnHdr.length).getValues();
+    var cRnName = rnHdr.indexOf('name');
+    var rnHit = false;
+    for (var rni = 0; rni < rnVals.length; rni++) {
+      if (String(rnVals[rni][0]) !== rnId) continue;
+      rnSh.getRange(2 + rni, cRnName + 1).setValue(rnName);
+      rnHit = true;
+      break;
+    }
+    if (!rnHit) return json_({ ok: false, error: 'room_not_found' });
+    return json_({ ok: true, room_id: rnId, name: rnName, rooms: readRooms_() });
+  }
+
+  if (action === 'reorder_rooms') {
+    var ordIds = body.room_ids;
+    if (typeof ordIds === 'string' && ordIds) ordIds = ordIds.split(',');
+    if (!Array.isArray(ordIds)) return json_({ ok: false, error: 'invalid_room_order' });
+    var curList = readRooms_();
+    if (ordIds.length !== curList.length) return json_({ ok: false, error: 'invalid_room_order' });
+    var curSet = {};
+    for (var ci = 0; ci < curList.length; ci++) curSet[curList[ci].id] = true;
+    var orderById = {};
+    for (var oi = 0; oi < ordIds.length; oi++) {
+      var oid = String(ordIds[oi] || '').trim();
+      if (!oid || !curSet[oid] || orderById[oid]) return json_({ ok: false, error: 'invalid_room_order' });
+      orderById[oid] = oi + 1;
+    }
+    var oSh = sheet_('rooms'), oHdr = HDR.rooms;
+    ensureColumns_('rooms');
+    var oLast = oSh.getLastRow();
+    var cOrd = oHdr.indexOf('sort_order');
+    if (oLast >= 2 && cOrd >= 0) {
+      var oIds = oSh.getRange(2, 1, oLast - 1, 1).getValues();
+      var oOut = [];
+      for (var rj = 0; rj < oIds.length; rj++) {
+        oOut.push([orderById[String(oIds[rj][0])] || (rj + 1)]);
+      }
+      oSh.getRange(2, cOrd + 1, oOut.length, 1).setValues(oOut);
+    }
+    return json_({ ok: true, rooms: readRooms_() });
   }
 
   if (action === 'notice') {
@@ -1146,7 +1264,7 @@ function doGet(e) {
     var p = (e && e.parameter) || {};
     var action = p.action || 'rooms';
     if (action === 'send' || action === 'reply' || action === 'add_room' || action === 'approve' ||
-        action === 'notice' || action === 'delete_room') {
+        action === 'notice' || action === 'delete_room' || action === 'rename_room' || action === 'reorder_rooms') {
       var wbody = {};
       for (var k in p) if (Object.prototype.hasOwnProperty.call(p, k)) wbody[k] = p[k];
       wbody.author_is_ai = p.author_is_ai === true || p.author_is_ai === 'true' || p.author_is_ai === '1';
@@ -1158,7 +1276,8 @@ function doGet(e) {
       return runWrite_(wbody);
     }
     if (action === 'rooms') {
-      return json_({ ok: true, rooms: getRooms_(), server_ts: Date.now() });
+      var readerName = String(p.reader || '').trim();
+      return json_({ ok: true, rooms: enrichRooms_(getRooms_(), readerName), ver: CODE_VERSION, server_ts: Date.now() });
     }
     if (action === 'read') {
       var rbody = {};
