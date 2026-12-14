@@ -149,7 +149,7 @@ form button.attach:active{background:#2b2b2e}
 .roomItem{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#0d0d0f;border-radius:14px;padding:11px 10px;margin-bottom:4px;color:#f2f2f4;text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:transform .12s,background .12s}
 .roomItem:active{background:#1c1c1e}
 .roomItem.on{background:#1f1b05;box-shadow:inset 0 0 0 1px #fae10044}
-.roomItem.dragging{background:#2d2d30;outline:2px solid #fae100;transform:scale(1.01)}
+.roomItem.dragging{background:#2d2d30;outline:2px solid #fae100;transform:scale(1.01);touch-action:none}
 .roomItem .ico{width:46px;height:46px;border-radius:16px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .roomItem .tx{flex:1;min-width:0}
 .roomItem .rtop{display:flex;align-items:center;gap:5px;min-width:0}
@@ -532,27 +532,44 @@ async function apiGet(params) {
   try { return JSON.parse(txt); } catch (e) { throw new Error("응답을 해석할 수 없습니다 (HTTP " + res.status + ")"); }
 }
 
+function isTransientPostError(data) {
+  const err = String((data && data.error) || "");
+  return /lock|timeout|timed out|image_save_failed|service invoked too many|too many times|internal error|server error/i.test(err);
+}
+
 async function apiPost(body) {
-  try {
-    const res = await fetch(API, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(body),
-      redirect: "follow"
-    });
-    const txt = await res.text();
-    const data = JSON.parse(txt);
-    if (data && data.ok) return data;
-    return { ...data, _postFailed: true };
-  } catch (e) {
-    // 사진이 붙은 글은 GET으로 대신 보낼 수 없다(URL 길이 한도)
-    if (body.image_data || body.images) throw new Error("사진 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
+  const hasImage = !!(body.image_data || (body.images && body.images.length));
+  /* 사진 글은 본문이 크고 서버 저장(Drive)이 오래 걸려 첫 시도가
+   * 일시 오류로 끊기는 일이 있었다. 최대 3회까지 자동 재시도한다. */
+  const maxTry = hasImage ? 3 : 1;
+  let lastErr = null;
+  for (let attempt = 1; attempt <= maxTry; attempt++) {
+    if (attempt > 1) await new Promise(r => setTimeout(r, attempt === 2 ? 1500 : 3500));
+    try {
+      const res = await fetch(API, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(body),
+        redirect: "follow"
+      });
+      const txt = await res.text();
+      const data = JSON.parse(txt);
+      if (data && data.ok) return data;
+      if (attempt < maxTry && isTransientPostError(data)) { lastErr = new Error(data.error); continue; }
+      return { ...data, _postFailed: true };
+    } catch (e) {
+      lastErr = e;
+      if (attempt < maxTry) continue;
+      // 사진이 붙은 글은 GET으로 대신 보낼 수 없다(URL 길이 한도)
+      if (hasImage) throw new Error("사진 전송에 실패했습니다. 잠시 후 다시 시도해 주세요.");
     const q = new URLSearchParams(body);
     if (body.ack_ids) q.set("ack_ids", body.ack_ids.join(","));
     const res2 = await fetch(API + "?" + q.toString(), { cache: "no-store" });
     const txt2 = await res2.text();
     try { return JSON.parse(txt2); } catch (e2) { throw new Error("전송에 실패했습니다 (HTTP " + res2.status + ")"); }
+    }
   }
+  throw lastErr || new Error("전송에 실패했습니다");
 }
 
 /* ---------- 상태·알림 ---------- */
@@ -997,7 +1014,9 @@ function startRoomDrag(row, pointerId) {
   if (!list) return;
   roomDrag = {
     row,
-    origOrder: Array.from(list.querySelectorAll(".roomItem")).map(r => r.dataset.roomId)
+    origOrder: Array.from(list.querySelectorAll(".roomItem")).map(r => r.dataset.roomId),
+    lastY: null,
+    scrollTimer: null
   };
   row.classList.add("dragging");
   if (navigator.vibrate) navigator.vibrate(15);
@@ -1005,31 +1024,60 @@ function startRoomDrag(row, pointerId) {
   row.onpointermove = moveRoomDrag;
   row.onpointerup = endRoomDrag;
   row.onpointercancel = endRoomDrag;
+  /* 목록 가장자리에 대고 있으면 자동으로 스크롤해, 손을 떼지 않고도
+   * 화면 밖 방까지 한 번에 옮길 수 있게 한다. */
+  roomDrag.scrollTimer = setInterval(() => {
+    if (!roomDrag || roomDrag.lastY == null) return;
+    const scroller = list.scrollHeight > list.clientHeight ? list : $("roomsPanel");
+    if (!scroller) return;
+    const rect = scroller.getBoundingClientRect();
+    const EDGE = 56, STEP = 14;
+    let dy = 0;
+    if (roomDrag.lastY < rect.top + EDGE) dy = -STEP;
+    else if (roomDrag.lastY > rect.bottom - EDGE) dy = STEP;
+    if (dy && scroller.scrollHeight > scroller.clientHeight) {
+      scroller.scrollTop += dy;
+      placeRoomDrag(roomDrag.lastY);
+    }
+  }, 30);
+}
+
+/* 포인터 위치에 맞는 자리를 한 번에 계산한다.
+ * 예전 코드는 pointermove 한 번에 이웃 한 칸과만 자리를 바꿔서,
+ * 빠르게 끌어 목표 지점에서 멈추면 한 칸만 이동한 것처럼 보였다. */
+function placeRoomDrag(clientY) {
+  if (!roomDrag) return;
+  const list = $("roomsList");
+  if (!list) return;
+  const rows = Array.from(list.querySelectorAll(".roomItem")).filter(r => r !== roomDrag.row);
+  let before = null;
+  for (const r of rows) {
+    const rect = r.getBoundingClientRect();
+    if (clientY < rect.top + rect.height / 2) { before = r; break; }
+  }
+  if (before) {
+    if (roomDrag.row.nextSibling !== before) list.insertBefore(roomDrag.row, before);
+  } else if (list.lastElementChild !== roomDrag.row) {
+    list.appendChild(roomDrag.row);
+  }
 }
 
 function moveRoomDrag(ev) {
   if (!roomDrag) return;
-  const list = $("roomsList");
-  const rows = Array.from(list.querySelectorAll(".roomItem"));
-  for (const r of rows) {
-    if (r === roomDrag.row) continue;
-    const rect = r.getBoundingClientRect();
-    const mid = rect.top + rect.height / 2;
-    if (ev.clientY < mid && roomDrag.row.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_PRECEDING) {
-      list.insertBefore(roomDrag.row, r);
-      break;
-    }
-    if (ev.clientY > mid && roomDrag.row.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) {
-      list.insertBefore(roomDrag.row, r.nextSibling);
-      break;
-    }
-  }
+  roomDrag.lastY = ev.clientY;
+  placeRoomDrag(ev.clientY);
 }
+
+/* 드래그 중에는 화면 스크롤이 제스처를 가져가지 않게 막는다 */
+document.addEventListener("touchmove", (e) => {
+  if (roomDrag) e.preventDefault();
+}, { passive: false });
 
 async function endRoomDrag() {
   if (!roomDrag) return;
   suppressNextClick = true;
   const { row, origOrder } = roomDrag;
+  if (roomDrag.scrollTimer) clearInterval(roomDrag.scrollTimer);
   roomDrag = null;
   row.classList.remove("dragging");
   row.onpointermove = row.onpointerup = row.onpointercancel = null;
@@ -1487,11 +1535,20 @@ function shrinkImage(file, idx) {
         w = Math.max(1, Math.round(w * sc));
         h = Math.max(1, Math.round(h * sc));
         const c = document.createElement("canvas");
-        c.width = w; c.height = h;
         const g = c.getContext("2d");
-        g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
-        g.drawImage(im, 0, 0, w, h);
-        const dataUrl = c.toDataURL("image/jpeg", 0.78);
+        const encode = (cw, ch, q) => {
+          c.width = cw; c.height = ch;
+          g.fillStyle = "#fff"; g.fillRect(0, 0, cw, ch);
+          g.drawImage(im, 0, 0, cw, ch);
+          return c.toDataURL("image/jpeg", q);
+        };
+        let dataUrl = encode(w, h, 0.78);
+        const MAX_B64 = 400000;
+        if (dataUrl.length > MAX_B64) dataUrl = encode(w, h, 0.62);
+        while (dataUrl.length > MAX_B64 && w > 480 && h > 480) {
+          w = Math.round(w * 0.8); h = Math.round(h * 0.8);
+          dataUrl = encode(w, h, 0.62);
+        }
         URL.revokeObjectURL(url);
         resolve({ dataUrl: dataUrl, mime: "image/jpeg", name: makeImageName(idx || 0), w: w, h: h, bytes: Math.round(dataUrl.length * 0.75) });
       } catch (e) { URL.revokeObjectURL(url); reject(e); }
