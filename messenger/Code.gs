@@ -67,7 +67,7 @@
  *   - 값이 90,000자를 넘으면(스크립트 캐시 키 100KB 한도) 캐시를 건너뛰고 시트를 직접 읽는다.
  */
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
-var AIS = ['뮤즈', '홍대리', '최선임', '탄야깐', '문대리'];
+var AIS = ['뮤즈', '황PM', '최선임', '탄야깐', '문대리'];
 var GENERAL_ROOM = 'general';
 /* 승인 판정용 어휘 (v11) — 외부 실행 '대상'과 '동작'이 함께 있어야 승인 대상 */
 var APPROVAL_TARGETS = [
@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 15;
+var CODE_VERSION = 16;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';

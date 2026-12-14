@@ -431,7 +431,7 @@ let ME = localStorage.getItem(NAME_KEY) || "김순희";
 const POLL_MS = 4000;        // 새 대화 증분(since) 조회 주기
 const META_MS = 30000;       // 방 목록·명단 갱신 주기
 const MAX_IMAGES = 10;
-const BASE_AIS = ["뮤즈", "홍대리", "최선임", "탄야깐", "문대리"];
+const BASE_AIS = ["뮤즈", "황PM", "최선임", "탄야깐", "문대리"];
 
 const state = {
   rooms: [],
@@ -875,7 +875,7 @@ function renderChat() {
   }
   if (!msgs.length) {
     const empty = state.room === "general"
-      ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 뮤즈·홍대리·최선임·탄야깐·문대리 모두에게 전달됩니다.'
+      ? '아직 대화가 없습니다.<br>아래에 메시지를 남기면 뮤즈·황PM·최선임·탄야깐·문대리 모두에게 전달됩니다.'
       : '아직 대화가 없습니다.<br>아래에 메시지를 남기면 @멘션한 AI(또는 주담당 AI)가 응답합니다.';
     box.innerHTML = '<div class="empty">' + empty + '</div>' + pendingHtml();
     renderHeader();
