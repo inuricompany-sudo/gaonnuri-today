@@ -315,23 +315,18 @@ form button.attach:active{background:#2b2b2e}
 
   <input type="file" id="fileGallery" accept="image/*" multiple hidden>
   <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
-  <!-- 하단 탭: 채팅 | 앱(더보기)  (appstore.js가 동작을 맡습니다) -->
-  <nav class="tabbar" id="tabbar" aria-label="하단 탭">
-    <button type="button" class="tabbtn on" id="tabChat" data-tab="chat" aria-selected="true">
-      <span class="tabico">💬<span class="tabdot" id="chatDot" hidden></span></span>
-      <span class="tabtx">채팅</span>
-    </button>
-    <button type="button" class="tabbtn" id="tabApps" data-tab="apps" aria-selected="false">
-      <span class="tabico">🗂<span class="tabdot" id="tabDot" hidden></span></span>
-      <span class="tabtx">앱<span class="tabsub">(더보기)</span></span>
-    </button>
-  </nav>
 </div>
 
-<!-- 앱(더보기) — 가온누리 앱스토어 4열 아이콘 그리드 -->
-<section class="appspanel" id="appsPanel" hidden aria-label="앱(더보기)">
+
+<!-- 방 목록 -->
+<div class="overlay" id="roomsPanel" hidden>
+  <div class="panelTop"><span class="pt">방 목록</span><button type="button" onclick="closeRoomsPanel()" aria-label="닫기">✕</button></div>
+  <div class="roomList" id="roomsList"></div>
+  <button type="button" class="addRoomBtn" onclick="openAdd()">＋ 새 방 만들기</button>
+  <!-- 앱(더보기) — 방 선택 화면 안 섹션 (가온누리 앱스토어 4열 아이콘 그리드) -->
+  <section class="appsInRooms" id="appsPanel" aria-label="앱(더보기)">
   <div class="apsTop">
-    <span class="apsTitle">앱</span>
+    <span class="apsTitle">앱<span class="tabsub">(더보기)</span><span class="tabdot apsDot" id="tabDot" hidden></span></span>
     <span class="apsMeta" id="apsMeta"></span>
     <button type="button" class="apsRefresh" id="apsRefresh" aria-label="앱 목록 새로고침" title="앱 목록 새로고침">↻</button>
   </div>
@@ -344,13 +339,7 @@ form button.attach:active{background:#2b2b2e}
   <div class="apsSheetBack" id="apsSheetBack" hidden>
     <div class="apsSheet" id="apsSheet" role="dialog" aria-modal="true"></div>
   </div>
-</section>
-
-<!-- 방 목록 -->
-<div class="overlay" id="roomsPanel" hidden>
-  <div class="panelTop"><span class="pt">방 목록</span><button type="button" onclick="closeRoomsPanel()" aria-label="닫기">✕</button></div>
-  <div class="roomList" id="roomsList"></div>
-  <button type="button" class="addRoomBtn" onclick="openAdd()">＋ 새 방 만들기</button>
+  </section>
 </div>
 
 <!-- 대화상대·방 설정 서랍 -->

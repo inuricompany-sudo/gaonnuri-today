@@ -1,7 +1,8 @@
 /* ==========================================================================
    appstore.js — 가온누리 AI 메신저 「앱(더보기)」 탭
    --------------------------------------------------------------------------
-   · 하단 탭(채팅 | 앱)과 4열 아이콘 그리드 런처, 새 버전 빨간 점 배지를 담당합니다.
+   · 방 선택 화면 안의 앱(더보기) 섹션(4열 아이콘 그리드 런처)과 새 버전 빨간 점 배지를 담당합니다.
+   · 대화창에는 하단 탭을 두지 않습니다(2026-12-15 이예찬 지시).
    · 앱 목록은 기존 「가온누리 앱스토어」 API v2 의 catalog 액션을 그대로 씁니다.
        - 비밀번호 없이도 공개(일반노출=Y) 앱 목록을 받을 수 있습니다.
        - 같은 주소(gaonnuri-sudo.github.io)의 앱스토어 웹(store-web)에서 로그인해 둔
@@ -81,7 +82,9 @@
     filter: "all",
     tab: "chat",
     sheetApp: null,
-    baselined: false
+    baselined: false,
+    native: null,        // 패키지명 -> {installed, versionName, versionCode} (네이티브 앱에서만)
+    nativeBusy: false    // 일괄 업데이트 진행 중
   };
 
   /* ---------- 작은 도구 ---------- */
@@ -141,10 +144,122 @@
   function saveSeen(m) { lsSet(SEEN_KEY, JSON.stringify(m || {})); }
   function seenOf(appId) { return loadSeen()[appId] || null; }
   function isUpdated(a) {
+    /* 네이티브 앱 안에서는 '본 버전'이 아니라 폰에 실제 설치된 버전과 비교한다 */
+    var st = nativeStatusOf(a);
+    if (st === "update") return true;
+    if (st === "latest" || st === "newer" || st === "not-installed") return false;
     var s = seenOf(a.appId);
     if (!s || !s.v) return false;
     return verCmp(a.version, s.v) > 0;
   }
+
+  /* ---------- 네이티브 브리지 (일괄 업데이트) ----------
+     웹앱/PWA는 폰에 설치된 앱을 알 수 없다. 네이티브 껍데기 앱이
+     window.GaonnuriNative 를 넣어 줄 때만 설치 여부·버전을 읽고
+     여러 APK를 한 번에 설치 큐에 넣을 수 있다.
+     브리지 규격:
+       getInstalledApps(jsonPackages) -> json {pkg:{installed,versionName,versionCode}}
+       installApps(jsonQueue)         -> json {ok,queued,message}
+         queue 항목: {appId,name,package,version,versionCode,url,sha256,size}
+       canInstall()                   -> "true"|"false" (출처를 알 수 없는 앱 설치 허용)
+       openInstallSettings()          -> 설치 허용 설정 화면 열기
+     네이티브 -> 웹 이벤트: window.__gaonnuriNativeEvent(json)
+       {type:"progress"|"done"|"error", message, package}                        */
+  function nativeBridge() {
+    try {
+      var b = window.GaonnuriNative;
+      return (b && typeof b.getInstalledApps === "function" &&
+              typeof b.installApps === "function") ? b : null;
+    } catch (e) { return null; }
+  }
+  function refreshNative() {
+    var b = nativeBridge();
+    if (!b) { state.native = null; return false; }
+    var pkgs = state.apps.filter(function (a) { return a.type === "android" && a.package; })
+      .map(function (a) { return a.package; });
+    if (!pkgs.length) { state.native = {}; return true; }
+    try {
+      var out = b.getInstalledApps(JSON.stringify(pkgs));
+      state.native = (typeof out === "string") ? JSON.parse(out) : (out || {});
+      return true;
+    } catch (e) { state.native = null; return false; }
+  }
+  /* 반환: null(대상 아님) | "web"(브리지 없음) | "unknown" |
+           "not-installed" | "update" | "latest" | "newer" */
+  function nativeStatusOf(a) {
+    if (!a || a.type !== "android" || !a.package) return null;
+    if (!nativeBridge()) return "web";
+    if (!state.native) return "unknown";
+    var info = state.native[a.package];
+    if (!info) return "unknown";
+    if (!info.installed) return "not-installed";
+    var wantCode = Number(a.versionCode) || 0;
+    var haveCode = Number(info.versionCode) || 0;
+    var c;
+    if (wantCode > 0 && haveCode > 0) c = wantCode === haveCode ? 0 : (wantCode > haveCode ? 1 : -1);
+    else c = verCmp(a.version, info.versionName || "");
+    return c > 0 ? "update" : (c < 0 ? "newer" : "latest");
+  }
+  function nativeInfoOf(a) {
+    return (state.native && a && a.package) ? state.native[a.package] : null;
+  }
+  function apkUrlOf(a) {
+    if (a.apkUrl) return a.apkUrl;
+    if (a.fileId) return "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(a.fileId);
+    if (a.url && /\.apk($|\?)/i.test(a.url)) return a.url;
+    return "";
+  }
+  /* 업데이트(설치됨+새 버전) 대상만 일괄 큐에 넣는다. 미설치는 상세에서 개별 설치. */
+  function batchQueue() {
+    return state.apps.filter(function (a) { return nativeStatusOf(a) === "update"; })
+      .map(function (a) {
+        return { appId: a.appId, name: a.name, package: a.package,
+                 version: String(a.version || ""), versionCode: Number(a.versionCode) || 0,
+                 url: apkUrlOf(a), sha256: a.sha256 || "", size: Number(a.size) || 0 };
+      });
+  }
+  function startInstall(queue, label) {
+    var b = nativeBridge();
+    if (!b) { toastSafe("일괄 업데이트는 네이티브 앱에서만 됩니다.", true); return; }
+    if (!queue.length) { toastSafe("업데이트할 앱이 없습니다."); return; }
+    var noUrl = queue.filter(function (q) { return !q.url; });
+    if (noUrl.length) {
+      toastSafe("내려받기 주소가 없는 앱이 있습니다. 앱스토어 로그인 후 다시 시도해 주세요: " +
+        noUrl.map(function (q) { return q.name; }).join(", "), true);
+      return;
+    }
+    try {
+      if (typeof b.canInstall === "function" && String(b.canInstall()) !== "true") {
+        toastSafe("먼저 '출처를 알 수 없는 앱 설치'를 허용해 주세요.", true);
+        if (typeof b.openInstallSettings === "function") b.openInstallSettings();
+        return;
+      }
+    } catch (e) { /* 확인 실패 시에도 설치 시도는 계속한다 */ }
+    state.nativeBusy = true;
+    render();
+    try {
+      var out = b.installApps(JSON.stringify(queue));
+      var r = (typeof out === "string") ? JSON.parse(out) : (out || {});
+      if (r && r.ok) toastSafe((label || "일괄 업데이트") + " 시작: " + queue.length + "개 앱");
+      else { state.nativeBusy = false; render(); toastSafe((r && r.message) || "설치를 시작하지 못했습니다.", true); }
+    } catch (e) {
+      state.nativeBusy = false; render();
+      toastSafe("설치를 시작하지 못했습니다: " + ((e && e.message) || e), true);
+    }
+  }
+  /* 네이티브가 설치 진행/완료를 알려 주는 통로 */
+  window.__gaonnuriNativeEvent = function (payload) {
+    var ev = payload;
+    try { if (typeof payload === "string") ev = JSON.parse(payload); } catch (e) { ev = {}; }
+    if (!ev) return;
+    if (ev.message) toastSafe(ev.message, ev.type === "error");
+    if (ev.type === "done" || ev.type === "error") {
+      state.nativeBusy = false;
+      refreshNative();
+      render();
+      updateDots();
+    }
+  };
   function markSeen(a) {
     if (!a || !a.appId) return;
     var m = loadSeen();
@@ -237,6 +352,7 @@
 
   function afterLoad() {
     baselineIfFirst(state.apps);
+    refreshNative();   /* 네이티브 앱이면 실제 설치 버전으로 배지를 다시 잡는다 */
     /* 분류 칩이 사라진 분류로 남아 있으면 '전체'로 되돌린다 */
     if (state.filter !== "all" && !state.apps.some(function (a) { return a.type === state.filter; })) {
       state.filter = "all";
@@ -274,9 +390,16 @@
     });
     chips.innerHTML = chipHtml;
 
-    /* 새 버전 배너 */
+    /* 새 버전 배너 — 네이티브 앱에서는 실제 설치 기준 업데이트를 일괄 실행 */
     var up = updatedCount();
-    if (up > 0) {
+    var batch = batchQueue();
+    if (nativeBridge() && batch.length > 0) {
+      banner.hidden = false;
+      banner.innerHTML = "<span>설치된 앱 업데이트 <b>" + batch.length + "개</b>: " +
+        esc(batch.map(function (q) { return q.name; }).join(", ")) + "</span>" +
+        '<button type="button" data-act="batchupdate"' + (state.nativeBusy ? " disabled" : "") + ">" +
+        (state.nativeBusy ? "업데이트 중…" : "모두 업데이트") + "</button>";
+    } else if (up > 0) {
       banner.hidden = false;
       banner.innerHTML = "<span>새 버전 <b>" + up + "개</b>가 있습니다. 아이콘의 빨간 점을 눌러 확인하세요.</span>" +
         '<button type="button" data-act="ackall">모두 확인</button>';
@@ -294,6 +417,12 @@
         var upd = isUpdated(a);
         var s = seenOf(a.appId);
         var ver = a.version ? String(a.version) : "";
+        var nst = nativeStatusOf(a);
+        var ninfo = nativeInfoOf(a);
+        var verText = ver || "-";
+        if (nst === "update" && ninfo) verText = (ninfo.versionName || "?") + " → " + ver;
+        else if (nst === "not-installed") verText = "미설치 · " + ver;
+        else if (nst === "latest") verText = ver + " · 최신";
         var title = a.name + (ver ? " · " + ver : "") + (TYPE_LABEL[a.type] ? " · " + TYPE_LABEL[a.type] : "");
         return '<button type="button" class="tile" data-app="' + esc(a.appId) + '" aria-label="' + esc(title) + '">' +
           '<span class="icw">' +
@@ -302,7 +431,8 @@
           "</span>" +
           '<span class="nm">' + esc(a.name) + "</span>" +
           '<span class="vr' + (upd ? " up" : "") + '">' +
-            (upd && s && s.v ? esc(s.v) + " → " + esc(ver) : esc(ver || "-")) +
+            esc((nst && nst !== "web" && nst !== "unknown") ? verText
+              : (upd && s && s.v ? s.v + " → " + ver : verText)) +
           "</span>" +
         "</button>";
       }).join("");
@@ -321,6 +451,9 @@
     }
     if (state.source !== "live") {
       says.push('<br><button type="button" class="fbtn" data-act="retry">다시 불러오기</button>');
+    }
+    if (!nativeBridge() && state.apps.some(function (a) { return a.type === "android"; })) {
+      says.push("설치 여부 확인과 일괄 업데이트는 네이티브 앱에서만 됩니다(웹앱은 폰 설치 상태를 알 수 없습니다).");
     }
     says.push('<button type="button" class="fbtn" data-act="storeweb">가온누리 앱스토어 열기</button>');
     foot.innerHTML = says.join(" ");
@@ -371,7 +504,7 @@
     if (a.type === "web" && a.url) return { href: a.url, label: "앱 열기", kind: "open" };
     if (a.type === "server" && a.url) return { href: a.url, label: "주소 열기", kind: "open" };
     if (a.type === "pc" && a.url) return { href: a.url, label: "내려받기" + (sizeText(a.size) ? " (" + sizeText(a.size) + ")" : ""), kind: "download" };
-    if (a.fileId) return { href: "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(a.fileId), label: "내려받기" + (sizeText(a.size) ? " (" + sizeText(a.size) + ")" : ""), kind: "download" };
+    if (a.fileId) return { href: "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(a.fileId), label: "내려받기" + (sizeText(a.size) ? " (" + sizeText(a.size) + ")" : ""), kind: "download" };
     if (a.url) return { href: a.url, label: "열기", kind: "open" };
     return { href: STORE_WEB, label: "앱스토어에서 받기", kind: "store" };
   }
@@ -395,7 +528,16 @@
       '<button type="button" class="shX" data-act="close" aria-label="닫기">✕</button>' +
     "</div>";
 
-    if (upd) {
+    var nst2 = nativeStatusOf(a);
+    var ninfo2 = nativeInfoOf(a);
+    if (nst2 === "update") {
+      h += '<div class="shUpd">업데이트 가능 <b>' + esc(a.version) + "</b>" +
+        ' <span>(설치됨 ' + esc((ninfo2 && ninfo2.versionName) || "?") + ")</span></div>";
+    } else if (nst2 === "latest") {
+      h += '<div class="shUpd">최신 버전이 설치돼 있습니다 <b>' + esc(a.version) + "</b></div>";
+    } else if (nst2 === "not-installed") {
+      h += '<div class="shUpd">아직 설치되지 않았습니다 <b>' + esc(a.version) + "</b></div>";
+    } else if (upd) {
       h += '<div class="shUpd">새 버전 <b>' + esc(a.version) + "</b>" +
         (s && s.v ? ' <span>(지난번 ' + esc(s.v) + ")</span>" : "") + "</div>";
     }
@@ -407,6 +549,10 @@
     if (meta.length) h += '<div class="shMeta">' + meta.join("<br>") + "</div>";
 
     h += '<div class="shActs">';
+    if (nst2 === "update" || nst2 === "not-installed") {
+      h += '<button type="button" class="shMain" data-act="nativeinstall">' +
+        (nst2 === "update" ? "지금 업데이트" : "지금 설치") + "</button>";
+    }
     h += '<button type="button" class="shMain" data-act="primary" data-href="' + esc(p.href) + '">' + esc(p.label) + "</button>";
     if (p.kind !== "store" && (a.type === "android" || a.type === "pc") && a.fileId) {
       h += '<button type="button" class="shMain alt" data-act="drive">드라이브에서 바로 내려받기 (' + esc(sizeText(a.size) || "파일") + ")</button>";
@@ -465,26 +611,28 @@
     else window.location.href = href;   /* 팝업이 막히면 같은 창에서 */
   }
 
-  /* ---------- 탭 ---------- */
+  /* ---------- 앱(더보기) 섹션 ----------
+     대화창 하단 탭은 없앴고, 앱 섹션은 방 선택 화면(#roomsPanel) 안에 있다. */
+  function roomsOpen() {
+    var rp = $("roomsPanel");
+    return !!(rp && !rp.hidden);
+  }
+  function ensureCatalog() {
+    if (!state.apps.length) loadCatalog(false);
+    else if (Date.now() - state.at > CACHE_MS) loadCatalog(false);
+  }
+  /* 예전 showTab 호환: "apps"면 방 선택 화면을 열고 앱 섹션으로 스크롤, "chat"이면 닫는다 */
   function setTab(tab, silent) {
-    var apps = tab === "apps";
-    state.tab = apps ? "apps" : "chat";
-    var panel = $("appsPanel");
-    if (panel) panel.hidden = !apps;
-    var tc = $("tabChat"), ta = $("tabApps");
-    if (tc) { tc.classList.toggle("on", !apps); tc.setAttribute("aria-selected", String(!apps)); }
-    if (ta) { ta.classList.toggle("on", apps); ta.setAttribute("aria-selected", String(apps)); }
-    if (!silent) lsSet(TAB_KEY, state.tab);
-
-    if (apps) {
-      var t = $("t");
-      if (t) t.blur();                                  /* 키보드 내리기 */
-      /* 목록이 없거나 오래됐으면 받아 온다 */
-      if (!state.apps.length) loadCatalog(false);
-      else if (Date.now() - state.at > CACHE_MS) loadCatalog(false);
-      var sc = $("apsScroll");
-      if (sc) sc.scrollTop = 0;
+    var rp = $("roomsPanel");
+    state.tab = tab === "apps" ? "apps" : "chat";
+    if (!rp) return;
+    if (tab === "apps") {
+      rp.hidden = false;
+      ensureCatalog();
+      var sec = $("appsPanel");
+      if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
     } else {
+      rp.hidden = true;
       closeSheet();
     }
   }
@@ -498,9 +646,14 @@
 
   /* ---------- 이벤트 ---------- */
   function wire() {
-    var tc = $("tabChat"), ta = $("tabApps");
-    if (tc) tc.addEventListener("click", function () { setTab("chat"); });
-    if (ta) ta.addEventListener("click", function () { setTab("apps"); });
+    /* 방 선택 화면이 열릴 때 앱 목록을 받아 온다 */
+    var rp = $("roomsPanel");
+    if (rp && window.MutationObserver) {
+      new MutationObserver(function () {
+        if (roomsOpen()) { ensureCatalog(); refreshNative(); render(); updateDots(); }
+        else closeSheet();
+      }).observe(rp, { attributes: true, attributeFilter: ["hidden"] });
+    }
 
     var rf = $("apsRefresh");
     if (rf) rf.addEventListener("click", function () {
@@ -530,6 +683,14 @@
       var kind = act.getAttribute("data-act");
       if (kind === "close") { closeSheet(); }
       else if (kind === "retry") { loadCatalog(true); }
+      else if (kind === "batchupdate") { startInstall(batchQueue(), "일괄 업데이트"); }
+      else if (kind === "nativeinstall") {
+        var na = state.sheetApp;
+        if (na) startInstall([{ appId: na.appId, name: na.name, package: na.package,
+          version: String(na.version || ""), versionCode: Number(na.versionCode) || 0,
+          url: apkUrlOf(na), sha256: na.sha256 || "", size: Number(na.size) || 0 }],
+          na.name + " 설치");
+      }
       else if (kind === "storeweb") { openHref(STORE_WEB); }
       else if (kind === "ackall") {
         var m = loadSeen();
@@ -561,7 +722,7 @@
     if (back) back.addEventListener("click", function (e) { if (e.target === back) closeSheet(); });
 
     document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && state.tab === "apps" && !$("apsSheetBack").hidden) closeSheet();
+      if (e.key === "Escape" && roomsOpen() && !$("apsSheetBack").hidden) closeSheet();
     });
 
     /* 채팅 탭 새 대화 점 — 헤더 배지 변화를 따라간다 */
@@ -576,24 +737,21 @@
     /* 화면으로 돌아왔을 때: 앱 탭이면 목록이 오래됐는지 확인 */
     document.addEventListener("visibilitychange", function () {
       if (document.visibilityState !== "visible") return;
-      if (state.tab === "apps" && state.apps.length && Date.now() - state.at > CACHE_MS) loadCatalog(false);
+      if (roomsOpen() && refreshNative()) { render(); updateDots(); }
+      if (roomsOpen() && state.apps.length && Date.now() - state.at > CACHE_MS) loadCatalog(false);
     });
   }
 
   /* ---------- 시작 ---------- */
   function init() {
-    if (!$("appsPanel") || !$("tabApps")) return;   /* 이 화면에 탭이 없으면 아무 것도 하지 않는다 */
+    if (!$("appsPanel")) return;   /* 앱 섹션이 없으면 아무 것도 하지 않는다 */
 
-    /* 지난번 탭 기억 — 앱 탭에서 새로고침해도 그 자리로 */
-    var last = lsGet(TAB_KEY, "chat");
     var c = readCache();
     if (c) { state.apps = c.apps; state.at = c.at; state.source = "cache"; }
     wire();
     if (state.apps.length) { render(); updateDots(); }
 
-    if (last === "apps") setTab("apps", true);
-
-    /* 첫 화면(채팅)이 뜬 뒤에 앱 목록을 한 번 받아 둔다 → 앱 탭 빨간 점을 미리 알 수 있다 */
+    /* 첫 화면(대화창)이 뜬 뒤에 앱 목록을 한 번 받아 둔다 → 방 선택 화면을 열면 바로 보인다 */
     setTimeout(function () {
       if (state.loading) return;
       if (!state.at || Date.now() - state.at > CACHE_MS) loadCatalog(false);
@@ -611,6 +769,10 @@
   window.AIStore = {
     reload: function () { return loadCatalog(true); },
     state: state,
-    showTab: setTab
+    showTab: setTab,
+    nativeStatusOf: nativeStatusOf,
+    batchQueue: batchQueue,
+    refreshNative: refreshNative,
+    _test: { verCmp: verCmp, apkUrlOf: apkUrlOf }
   };
 })();
