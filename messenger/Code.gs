@@ -86,7 +86,7 @@ var APPROVAL_SKIP = [
 ];
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
-  rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id', 'sort_order'],
+  rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id', 'sort_order', 'auto_mention_ais'],
   messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name', 'image_urls', 'reply_to_id', 'reply_to_author', 'reply_to_text'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at'],
   reads: ['room_id', 'reader', 'last_read_ts', 'updated_at'],
@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 17;
+var CODE_VERSION = 18;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -285,6 +285,25 @@ function seedRooms_(existing) {
   ]);
 }
 
+function parseAutoMentionAis_(rawVal, primaryAi, roomId) {
+  var s = String(rawVal === undefined || rawVal === null ? '' : rawVal).trim();
+  if (s) {
+    try {
+      var arr = JSON.parse(s);
+      if (Array.isArray(arr)) {
+        var out = [];
+        for (var i = 0; i < arr.length; i++) {
+          var v = String(arr[i] || '').trim();
+          if (v && out.indexOf(v) < 0) out.push(v);
+        }
+        return out;
+      }
+    } catch (e) {}
+  }
+  if (String(roomId) === GENERAL_ROOM) return allAis_().slice(0);
+  return primaryAi ? [primaryAi] : [];
+}
+
 function readRooms_() {
   ensureColumns_('rooms');
   var raw = readObjects_('rooms');
@@ -292,10 +311,13 @@ function readRooms_() {
   var mapped = raw.map(function (r, idx) {
     var so = num_(r.sort_order);
     if (!so) needBackfill = true;
+    var pAi = str_(r.primary_ai || '');
+    var rid = str_(r.id);
     return {
-      id: str_(r.id),
+      id: rid,
       name: str_(r.name || r.id),
-      primary_ai: str_(r.primary_ai || ''),
+      primary_ai: pAi,
+      auto_mention_ais: parseAutoMentionAis_(r.auto_mention_ais, pAi, rid),
       created_at: num_(r.created_at),
       notice: str_(r.notice || ''),
       notice_author: str_(r.notice_author || ''),
@@ -1080,13 +1102,18 @@ function handleWrite_(body) {
     /* 인삿말·자기소개·합류 선언이면 명단에 자동 등록(멱등) */
     var memberNew = registerMember_(msg.author, isAi, msg.room_id, msg.id, text + '\n' + summary);
 
-    var targets = mentions_(text + '\n' + summary + '\n' + detail);
+    var fullBody = text + '\n' + summary + '\n' + detail;
+    var targets = mentions_(fullBody);
+    if (/(^|\s)@all(\s|$)/i.test(fullBody)) {
+      var amList = room.auto_mention_ais || [];
+      for (var ai = 0; ai < amList.length; ai++) {
+        if (targets.indexOf(amList[ai]) < 0) targets.push(amList[ai]);
+      }
+    }
     if (isAi) {
       if (!targets.length) targets = [];          // AI끼리 무한 핑퐁 방지: 명시적 멘션만
-    } else if (String(room.id) === GENERAL_ROOM) {
-      targets = allAis_().slice(0);               // 전체 소통방 사람 글: 멘션이 없어도 AI 전원에게 알림
-    } else {
-      if (!targets.length && room.primary_ai) targets = [room.primary_ai];
+    } else if (!targets.length) {
+      targets = (room.auto_mention_ais || []).slice(0);
     }
     if (rep.target_ai && targets.indexOf(rep.target_ai) < 0 && rep.target_ai !== msg.author) {
       targets.push(rep.target_ai);
@@ -1178,7 +1205,8 @@ function handleWrite_(body) {
       notice_author: '',
       notice_updated_at: '',
       client_request_id: reqId,
-      sort_order: maxOrder + 1
+      sort_order: maxOrder + 1,
+      auto_mention_ais: JSON.stringify(addAi ? [addAi] : [])
     };
     appendMany_('rooms', [newRoom]);
     var list = readRooms_();
@@ -1234,6 +1262,37 @@ function handleWrite_(body) {
       oSh.getRange(2, cOrd + 1, oOut.length, 1).setValues(oOut);
     }
     return json_({ ok: true, rooms: readRooms_() });
+  }
+
+  if (action === 'set_auto_mentions') {
+    var amId = String(body.room_id || body.id || '').trim();
+    if (!amId) return json_({ ok: false, error: 'room_id_required' });
+    var rawAis = Array.isArray(body.ais) ? body.ais : (Array.isArray(body.auto_mention_ais) ? body.auto_mention_ais : null);
+    if (!rawAis) return json_({ ok: false, error: 'ais_array_required' });
+    var allowed = allAis_();
+    var cleanAis = [];
+    for (var ami = 0; ami < rawAis.length; ami++) {
+      var an = String(rawAis[ami] || '').trim();
+      if (an && allowed.indexOf(an) >= 0 && cleanAis.indexOf(an) < 0) cleanAis.push(an);
+    }
+    var amSh = sheet_('rooms'), amHdr = HDR.rooms;
+    ensureColumns_('rooms');
+    var amLast = amSh.getLastRow();
+    if (amLast < 2) return json_({ ok: false, error: 'room_not_found' });
+    var amVals = amSh.getRange(2, 1, amLast - 1, amHdr.length).getValues();
+    var cAmAis = amHdr.indexOf('auto_mention_ais');
+    var cAmPrim = amHdr.indexOf('primary_ai');
+    var amHit = false;
+    var nextPrimary = cleanAis.length ? cleanAis[0] : '';
+    for (var amr = 0; amr < amVals.length; amr++) {
+      if (String(amVals[amr][0]) !== amId) continue;
+      if (cAmAis >= 0) amSh.getRange(2 + amr, cAmAis + 1).setValue(JSON.stringify(cleanAis));
+      if (cAmPrim >= 0) amSh.getRange(2 + amr, cAmPrim + 1).setValue(nextPrimary);
+      amHit = true;
+      break;
+    }
+    if (!amHit) return json_({ ok: false, error: 'room_not_found' });
+    return json_({ ok: true, room_id: amId, auto_mention_ais: cleanAis, primary_ai: nextPrimary, rooms: readRooms_() });
   }
 
   if (action === 'notice') {

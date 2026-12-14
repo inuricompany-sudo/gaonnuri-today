@@ -320,6 +320,8 @@ form button.attach:active{background:#2b2b2e}
       <button type="button" onclick="closeDrawer()" aria-label="닫기">✕</button>
     </div>
     <div class="dscroll">
+      <div class="dsec">자동 멘션 AI <span id="dAutoLabel"></span></div>
+      <div id="dAutoList"></div>
       <div class="dsec">챗봇 <span id="dBots">0</span></div>
       <div id="dBotList"></div>
       <div class="dsec">대화상대 <span id="dCount2">0</span></div>
@@ -597,12 +599,23 @@ function roomUnreadCount(r) {
   return 0;
 }
 
+function roomAutoAis(r) {
+  if (!r) return [];
+  if (Array.isArray(r.auto_mention_ais)) return r.auto_mention_ais;
+  return r.primary_ai ? [r.primary_ai] : [];
+}
+function roomAutoLabel(r) {
+  const ais = roomAutoAis(r);
+  if (!ais.length) return "자동 호출 없음";
+  return "자동 멘션 " + ais.join("·");
+}
+
 function renderHeader() {
   const r = currentRoom();
   const name = r ? r.name : "AI 메신저";
   $("roomName").textContent = name;
   const n = participants().length;
-  $("roomSub").textContent = "대화상대 " + n + (r && r.primary_ai ? " · " + r.primary_ai + " 담당" : "");
+  $("roomSub").textContent = "대화상대 " + n + (r ? " · " + roomAutoLabel(r) : "");
   if (document.title) document.title = name + " · AI 메신저";
   const badge = $("totalUnreadBadge");
   if (badge) {
@@ -621,12 +634,13 @@ function renderRooms() {
       const unread = roomUnreadCount(r);
       const prev = r.last_message_text
         ? ((r.last_message_author ? r.last_message_author + ": " : "") + r.last_message_text.replace(/\s+/g, " "))
-        : (r.primary_ai ? r.primary_ai + " 담당" : "아직 대화가 없습니다");
+        : (roomAutoAis(r).length ? roomAutoLabel(r) : "아직 대화가 없습니다");
       const rtime = fmtRoomTime(r.last_message_ts);
+      const aiBadge = roomAutoAis(r).length ? '<span class="rai">' + esc(roomAutoAis(r).join("·")) + '</span>' : '';
       return '<button type="button" class="roomItem' + (on ? " on" : "") + '" onclick="pickRoom(\'' + esc(r.id) + '\')">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
         '<span class="tx"><span class="rtop"><b>' + esc(r.name) + (r.notice ? " 📌" : "") + '</b>' +
-        (r.primary_ai ? '<span class="rai">' + esc(r.primary_ai) + '</span>' : '') + '</span>' +
+        aiBadge + '</span>' +
         '<small>' + esc(prev) + '</small></span>' +
         '<span class="rmeta">' +
         (rtime ? '<span class="rtime">' + esc(rtime) + '</span>' : '') +
@@ -731,8 +745,8 @@ function sideHtml(m, showTime, total, mine) {
       : '<span class="sending">전송 중</span>') + '</div>';
   }
   const info = readsInfo(m, total);
-  const num = (showTime && info.unread > 0) ? '<span class="unread" title="' + esc(info.reads.join(", ")) + '">' + info.unread + '</span>' : "";
-  const read = (showTime && info.unread === 0 && mine) ? '<span class="readtxt" title="' + esc(info.reads.join(", ")) + '">읽음</span>' : "";
+  const num = showTime ? '<span class="unread"' + (info.unread > 0 ? '' : ' hidden') + ' title="' + esc(info.reads.join(", ")) + '">' + (info.unread > 0 ? info.unread : '') + '</span>' : "";
+  const read = (showTime && mine) ? '<span class="readtxt"' + (info.unread === 0 ? '' : ' hidden') + ' title="' + esc(info.reads.join(", ")) + '">읽음</span>' : "";
   const t = showTime ? '<span class="time">' + fmtTime(m.ts) + '</span>' : "";
   return '<div class="side">' + num + read + t + '</div>';
 }
@@ -954,7 +968,80 @@ function mergeInto(roomId, list) {
     if (w && w.room === roomId && ts >= w.ts) delete state.waiting[m.author];
   });
   c.messages.sort((a, b) => (Number(a.ts) || 0) - (Number(b.ts) || 0));
+  if (added) saveLocalCache();
   return added;
+}
+
+const LOCAL_CACHE_KEY = "ai-messenger-cache-v1";
+let cacheSaveTimer = null;
+function saveLocalCache() {
+  clearTimeout(cacheSaveTimer);
+  cacheSaveTimer = setTimeout(() => {
+    try {
+      const compactCache = {};
+      Object.keys(state.cache).forEach(rid => {
+        const e = state.cache[rid];
+        if (!e || !e.loaded) return;
+        compactCache[rid] = {
+          lastTs: e.lastTs || 0,
+          loaded: true,
+          messages: (e.messages || []).slice(-30)
+        };
+      });
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify({
+        rooms: state.rooms || [],
+        members: state.members || [],
+        cache: compactCache
+      }));
+    } catch (e) {}
+  }, 300);
+}
+
+function restoreLocalCache() {
+  try {
+    const raw = localStorage.getItem(LOCAL_CACHE_KEY);
+    if (!raw) return false;
+    const obj = JSON.parse(raw);
+    if (Array.isArray(obj.rooms) && obj.rooms.length) state.rooms = obj.rooms;
+    if (Array.isArray(obj.members)) state.members = obj.members;
+    if (obj.cache && typeof obj.cache === "object") {
+      Object.keys(obj.cache).forEach(rid => {
+        const e = obj.cache[rid];
+        if (e && Array.isArray(e.messages)) {
+          state.cache[rid] = { messages: e.messages, lastTs: Number(e.lastTs || 0), loaded: !!e.loaded };
+        }
+      });
+    }
+    if (!state.rooms.some(r => r.id === state.room) && state.rooms.length) state.room = state.rooms[0].id;
+    return state.rooms.length > 0;
+  } catch (e) { return false; }
+}
+
+let prefetchedOnce = false;
+function prefetchTopRooms() {
+  if (prefetchedOnce) return;
+  prefetchedOnce = true;
+  const run = async () => {
+    const cands = (state.rooms || [])
+      .filter(r => r.id !== state.room)
+      .sort((a, b) => Number(b.last_message_ts || 0) - Number(a.last_message_ts || 0))
+      .slice(0, 3);
+    for (const r of cands) {
+      const e = state.cache[r.id];
+      if (e && e.loaded && Number(r.last_message_ts || 0) <= e.lastTs) continue;
+      try {
+        const since = (e && e.loaded) ? e.lastTs : 0;
+        const d = await apiGet({ action: "messages", room: r.id, since });
+        if (d && d.ok) {
+          mergeInto(r.id, d.messages || []);
+          cacheEntry(r.id).loaded = true;
+          saveLocalCache();
+        }
+      } catch (err) {}
+    }
+  };
+  if (window.requestIdleCallback) window.requestIdleCallback(() => run(), { timeout: 2000 });
+  else setTimeout(run, 800);
 }
 
 async function loadRooms() {
@@ -962,9 +1049,11 @@ async function loadRooms() {
   if (!data.ok) throw new Error(data.error || "rooms 오류");
   state.rooms = data.rooms || [];
   if (!state.rooms.some(r => r.id === state.room) && state.rooms.length) state.room = state.rooms[0].id;
+  saveLocalCache();
   renderRooms();
   renderNotice();
   renderHeader();
+  prefetchTopRooms();
 }
 
 async function loadMembers() {
@@ -1325,6 +1414,33 @@ function markRead(roomId) {
     .then(d => { if (d && d.ok) applyReads(roomId, d.reads || []); })
     .catch(() => {});
 }
+function updateReadState(roomId) {
+  if (state.room !== roomId) return;
+  const c = state.cache[roomId];
+  if (!c) return;
+  const total = participants().length;
+  const byId = {};
+  c.messages.forEach(m => { byId[m.id] = m; });
+  document.querySelectorAll('#chat .row[id^="m-"]').forEach(rowEl => {
+    const mid = rowEl.id.slice(2);
+    const m = byId[mid];
+    if (!m || m._temp) return;
+    const info = readsInfo(m, total);
+    const title = info.reads.join(", ");
+    const uEl = rowEl.querySelector(".side .unread");
+    if (uEl) {
+      uEl.hidden = info.unread <= 0;
+      uEl.textContent = info.unread > 0 ? String(info.unread) : "";
+      uEl.title = title;
+    }
+    const rEl = rowEl.querySelector(".side .readtxt");
+    if (rEl) {
+      rEl.hidden = info.unread !== 0;
+      rEl.title = title;
+    }
+  });
+}
+
 function applyReads(roomId, reads) {
   const c = state.cache[roomId];
   if (!c || !reads || !reads.length) return;
@@ -1335,7 +1451,7 @@ function applyReads(roomId, reads) {
     const cur = Array.isArray(m.read_by) ? m.read_by : [];
     if (arr.length !== cur.length || arr.some((x, i) => x !== cur[i])) { m.read_by = arr; changed = true; }
   });
-  if (changed && state.room === roomId) renderChat();
+  if (changed && state.room === roomId) updateReadState(roomId);
 }
 
 /* ---------- 방 공지 ---------- */
@@ -1501,12 +1617,52 @@ async function moveRoom(dir) {
     setBanner("err", e.message || String(e));
   }
 }
+async function toggleAutoMention(aiName, checked) {
+  const r = currentRoom(); if (!r) return;
+  const prev = roomAutoAis(r).slice();
+  const next = prev.filter(x => x !== aiName);
+  if (checked) next.push(aiName);
+  r.auto_mention_ais = next;
+  r.primary_ai = next[0] || "";
+  renderDrawer();
+  renderRooms();
+  renderHeader();
+  try {
+    const d = await apiPost({ action: "set_auto_mentions", room_id: r.id, ais: next });
+    if (!d.ok) throw new Error(d.error || "저장 실패");
+    if (Array.isArray(d.rooms)) state.rooms = d.rooms;
+    saveLocalCache();
+    renderDrawer();
+    renderRooms();
+    renderHeader();
+  } catch (e) {
+    r.auto_mention_ais = prev;
+    r.primary_ai = prev[0] || "";
+    renderDrawer();
+    renderRooms();
+    renderHeader();
+    setBanner("err", e.message || String(e));
+  }
+}
+
 function renderDrawer() {
   const people = participants().filter(p => !p.is_ai);
   const bots = [];
   BASE_AIS.forEach(n => bots.push({ name: n, is_ai: true }));
   (state.members || []).forEach(m => { if (m.is_ai && !bots.some(b => b.name === m.name)) bots.push({ name: m.name, is_ai: true }); });
   $("dCount").textContent = "대화상대 " + participants().length + " · 방 설정";
+  const r = currentRoom();
+  const curAuto = roomAutoAis(r);
+  if ($("dAutoLabel")) $("dAutoLabel").textContent = curAuto.length ? (curAuto.length + "명") : "없음";
+  if ($("dAutoList")) {
+    $("dAutoList").innerHTML = bots.map(b => {
+      const ck = curAuto.indexOf(b.name) >= 0;
+      return '<label class="ditem" style="cursor:pointer;justify-content:space-between">' +
+        '<span style="display:flex;align-items:center;gap:10px">' + avatarHtml(b.name) + '<span class="nm">' + esc(b.name) + '</span></span>' +
+        '<input type="checkbox"' + (ck ? ' checked' : '') + ' onchange="toggleAutoMention(\'' + esc(b.name) + '\', this.checked)" style="width:18px;height:18px;accent-color:#fae100">' +
+        '</label>';
+    }).join("");
+  }
   $("dBots").textContent = String(bots.length);
   $("dCount2").textContent = String(people.length);
   const row = (p) => '<div class="ditem">' + avatarHtml(p.name) +
@@ -1771,9 +1927,17 @@ if (window.matchMedia) {
 window.addEventListener("resize", refreshInstallBtn);
 
 (async function start() {
-  setStatus("busy", "공용 서버 연결 중…");
-  renderHeader();
-  renderNotice();
+  const hasCache = restoreLocalCache();
+  if (hasCache) {
+    renderRooms();
+    renderNotice();
+    renderHeader();
+    renderChat();
+  } else {
+    setStatus("busy", "공용 서버 연결 중…");
+    renderHeader();
+    renderNotice();
+  }
   updateSendState();
   refreshInstallBtn();
   /* 방 목록·명단·대화를 차례로 기다리지 않고 동시에 받는다 */
