@@ -109,6 +109,10 @@ mark{background:#fae100;color:#111;border-radius:3px;padding:0 1px}
 /* 대기·빈 화면 */
 .pending{display:flex;align-items:center;gap:6px;align-self:flex-start;background:#1c1c1e;border-radius:12px;padding:6px 10px;font-size:11.5px;color:#a9a9b0;margin-top:8px}
 .pending .spin{width:9px;height:9px;border-radius:50%;background:#a9a9b0;animation:pulse 1s infinite}
+.historyBar{display:flex;justify-content:center;padding:10px 0 4px}
+.historyBar button{border:1px solid #3a3a3c;background:#1c1c1e;color:#f2f2f4;border-radius:16px;padding:8px 16px;font-size:13px;font-weight:600;cursor:pointer}
+.historyBar button:active{opacity:.6}
+.historyBar .done{color:#8e8e93;font-size:12px;padding:4px 0}
 .empty{margin:auto;text-align:center;color:#8e8e93;font-size:13.5px;line-height:1.7;padding:0 18px}
 .empty .spin{display:inline-block;width:11px;height:11px;border-radius:50%;background:#8e8e93;animation:pulse 1s infinite;margin-right:7px;vertical-align:-1px}
 @keyframes pulse{0%,100%{opacity:.25}50%{opacity:1}}
@@ -245,6 +249,8 @@ form button.attach:active{background:#2b2b2e}
 #replyBar .rbar-body small{display:block;font-size:12px;color:#b5b5ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #replyCancel{background:none;border:0;color:#999;font-size:18px;padding:2px 6px;cursor:pointer;line-height:1}
 </style>
+<!-- 앱(더보기) 탭 스타일 — 반드시 위 <style> 뒤에 둡니다(같은 선택자일 때 이 파일이 이깁니다) -->
+<link rel="stylesheet" href="./appstore.css">
 </head>
 <body>
 <div id="app">
@@ -309,7 +315,36 @@ form button.attach:active{background:#2b2b2e}
 
   <input type="file" id="fileGallery" accept="image/*" multiple hidden>
   <input type="file" id="fileCamera" accept="image/*" capture="environment" hidden>
+  <!-- 하단 탭: 채팅 | 앱(더보기)  (appstore.js가 동작을 맡습니다) -->
+  <nav class="tabbar" id="tabbar" aria-label="하단 탭">
+    <button type="button" class="tabbtn on" id="tabChat" data-tab="chat" aria-selected="true">
+      <span class="tabico">💬<span class="tabdot" id="chatDot" hidden></span></span>
+      <span class="tabtx">채팅</span>
+    </button>
+    <button type="button" class="tabbtn" id="tabApps" data-tab="apps" aria-selected="false">
+      <span class="tabico">🗂<span class="tabdot" id="tabDot" hidden></span></span>
+      <span class="tabtx">앱<span class="tabsub">(더보기)</span></span>
+    </button>
+  </nav>
 </div>
+
+<!-- 앱(더보기) — 가온누리 앱스토어 4열 아이콘 그리드 -->
+<section class="appspanel" id="appsPanel" hidden aria-label="앱(더보기)">
+  <div class="apsTop">
+    <span class="apsTitle">앱</span>
+    <span class="apsMeta" id="apsMeta"></span>
+    <button type="button" class="apsRefresh" id="apsRefresh" aria-label="앱 목록 새로고침" title="앱 목록 새로고침">↻</button>
+  </div>
+  <div class="apsScroll" id="apsScroll">
+    <div class="apsBanner" id="apsBanner" hidden></div>
+    <div class="apsChips" id="apsChips"></div>
+    <div class="apsGrid" id="apsGrid"></div>
+    <div class="apsFoot" id="apsFoot"></div>
+  </div>
+  <div class="apsSheetBack" id="apsSheetBack" hidden>
+    <div class="apsSheet" id="apsSheet" role="dialog" aria-modal="true"></div>
+  </div>
+</section>
 
 <!-- 방 목록 -->
 <div class="overlay" id="roomsPanel" hidden>
@@ -1070,7 +1105,7 @@ function renderChat() {
     return;
   }
   const total = participants().length;
-  let html = "";
+  let html = historyBarHtml(c, msgs.length);
   for (let i = 0; i < list.length; i++) {
     const m = list[i], prev = list[i - 1], next = list[i + 1];
     const day = dayKey(m.ts);
@@ -1112,7 +1147,7 @@ function renderPendingOnly() {
 }
 
 function cacheEntry(roomId) {
-  return state.cache[roomId] || (state.cache[roomId] = { messages: [], lastTs: 0, loaded: false });
+  return state.cache[roomId] || (state.cache[roomId] = { messages: [], lastTs: 0, loaded: false, hasMore: null, loadingOlder: false });
 }
 
 /* 화면에 그릴 대화 = 캐시된 서버 글 + 아직 서버 응답을 못 받은 내 글(낙관적 전송) */
@@ -1182,7 +1217,7 @@ function restoreLocalCache() {
       Object.keys(obj.cache).forEach(rid => {
         const e = obj.cache[rid];
         if (e && Array.isArray(e.messages)) {
-          state.cache[rid] = { messages: e.messages, lastTs: Number(e.lastTs || 0), loaded: !!e.loaded };
+          state.cache[rid] = { messages: e.messages, lastTs: Number(e.lastTs || 0), loaded: !!e.loaded, hasMore: null, loadingOlder: false };
         }
       });
     }
@@ -1241,15 +1276,60 @@ async function loadMembers() {
   } catch (e) { /* 명단은 없어도 대화는 계속 */ }
 }
 
+/* ---------- 이전 글 전체 보기 ----------
+ * 서버는 기본 최근 50건만 주고 has_more로 이전 글 존재를 알린다.
+ * before_ts(지금 가장 오래된 글 시각)로 거슬러 올라가며 처음 글까지 모두 불러온다.
+ * 새 AI가 합류했을 때 방의 모든 글을 읽고 업무에 적응할 수 있게 하기 위함. */
+function historyBarHtml(c, count) {
+  if (!c || c.hasMore === null || c.hasMore === undefined) return "";
+  if (c.loadingOlder) return '<div class="historyBar"><span class="done">이전 글을 불러오는 중입니다…</span></div>';
+  if (c.hasMore) return '<div class="historyBar"><button type="button" id="loadAllHistory">이전 글 모두 보기 (처음 글부터)</button></div>';
+  return '<div class="historyBar"><span class="done">처음 글부터 모두 표시 중 · 총 ' + count + '건</span></div>';
+}
+
+async function loadAllHistory(roomId) {
+  const c = cacheEntry(roomId);
+  if (c.loadingOlder || c.hasMore !== true) return;
+  c.loadingOlder = true;
+  if (state.room === roomId) renderChat();
+  try {
+    while (c.hasMore) {
+      const oldest = c.messages.length ? Number(c.messages[0].ts) || 0 : 0;
+      if (!oldest) { c.hasMore = false; break; }
+      const data = await apiGet({ action: "messages", room: roomId, before_ts: oldest, limit: 100 });
+      if (!data.ok) throw new Error(data.error || "messages 오류");
+      const list = data.messages || [];
+      const added = mergeInto(roomId, list);
+      c.hasMore = !!data.has_more && list.length > 0;
+      if (!added && !list.length) c.hasMore = false;
+      if (state.room !== roomId) break;
+      /* 읽던 위치 유지: 늘어난 높이만큼 스크롤을 내려 같은 글이 같은 자리에 보이게 */
+      const box = $("chat");
+      const prevH = box.scrollHeight, prevTop = box.scrollTop;
+      renderChat();
+      box.scrollTop = prevTop + (box.scrollHeight - prevH);
+    }
+  } catch (e) {
+    if (state.room === roomId) setBanner("err", "이전 글을 불러오지 못했습니다 (" + e.message + "). 맨 위 버튼으로 다시 시도해 주세요.");
+  } finally {
+    c.loadingOlder = false;
+    if (state.room === roomId) renderChat();
+  }
+}
+
 async function loadMessages(roomId) {
   const before = state.cache[roomId];
   const wasUnloaded = !before || !before.loaded;
-  const since = wasUnloaded ? 0 : before.lastTs;
+  /* 로컬 캐시(최근 30건)만 복원된 방은 이전 글 존재 여부를 모르므로(hasMore=null)
+   * 이번 실행 첫 조회에서는 since=0으로 최근 50건과 has_more를 다시 확인한다. */
+  const needHistoryCheck = wasUnloaded || !before || before.hasMore === null || before.hasMore === undefined;
+  const since = needHistoryCheck ? 0 : before.lastTs;
   const data = await apiGet({ action: "messages", room: roomId, since: since });
   if (!data.ok) throw new Error(data.error || "messages 오류");
   const added = mergeInto(roomId, data.messages || []);
   const c = cacheEntry(roomId);   // 빈 방도 '불러옴'으로 표시해야 '불러오는 중'에 멈추지 않는다
   c.loaded = true;
+  if (since === 0) c.hasMore = !!data.has_more;
   if (data.room_info) applyRoomInfo(data.room_info);
   if (state.room !== roomId) return;
   if (wasUnloaded || added) renderChat();
@@ -2085,6 +2165,10 @@ $("t").addEventListener("input", () => { autoResizeInput(); updateSendState(); }
 $("chat").addEventListener("scroll", () => {
   const box = $("chat");
   stickBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
+  if (box.scrollTop < 80) loadAllHistory(state.room);
+});
+$("chat").addEventListener("click", (e) => {
+  if (e.target && e.target.id === "loadAllHistory") loadAllHistory(state.room);
 });
 $("attachBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleAttachMenu(); });
 $("attachMenu").addEventListener("click", (e) => e.stopPropagation());
@@ -2130,5 +2214,7 @@ window.addEventListener("resize", refreshInstallBtn);
   });
 })();
 </script>
+<!-- 앱(더보기) 탭 — 위 메신저 스크립트 다음에 실행됩니다(기존 기능은 건드리지 않습니다) -->
+<script src="./appstore.js"></script>
 </body>
 </html>
