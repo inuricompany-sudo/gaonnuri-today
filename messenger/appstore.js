@@ -203,6 +203,27 @@
   function nativeInfoOf(a) {
     return (state.native && a && a.package) ? state.native[a.package] : null;
   }
+  /* 타일 버전 글자 — render()와 updateDots()가 반드시 같은 규칙을 써야 한다.
+     (updateDots가 네이티브 표시를 버전만으로 덮어써 미설치·배너가 안 보이던
+      황PM 검수 FAIL의 원인, 2026-12-15) */
+  function tileVersionText(a) {
+    var ver = a && a.version ? String(a.version) : "";
+    var nst = nativeStatusOf(a);
+    var ninfo = nativeInfoOf(a);
+    if (nst === "update" && ninfo) return (ninfo.versionName || "?") + " → " + ver;
+    if (nst === "not-installed") return "미설치 · " + ver;
+    if (nst === "latest") return ver + " · 최신";
+    if (nst && nst !== "web" && nst !== "unknown") return ver || "-";
+    var seen = seenOf(a.appId);
+    if (isUpdated(a) && seen && seen.v) return seen.v + " → " + ver;
+    return ver || "-";
+  }
+  /* 네이티브 앱 안에서는 PWA 설치 버튼(📲)이 필요 없다 */
+  function hidePwaInstallBtn() {
+    if (!nativeBridge()) return;
+    var b = $("installBtn");
+    if (b && !b.hidden) b.hidden = true;
+  }
   function apkUrlOf(a) {
     if (a.apkUrl) return a.apkUrl;
     if (a.fileId) return "https://drive.google.com/uc?export=download&confirm=t&id=" + encodeURIComponent(a.fileId);
@@ -415,14 +436,7 @@
     } else {
       grid.innerHTML = list.map(function (a) {
         var upd = isUpdated(a);
-        var s = seenOf(a.appId);
         var ver = a.version ? String(a.version) : "";
-        var nst = nativeStatusOf(a);
-        var ninfo = nativeInfoOf(a);
-        var verText = ver || "-";
-        if (nst === "update" && ninfo) verText = (ninfo.versionName || "?") + " → " + ver;
-        else if (nst === "not-installed") verText = "미설치 · " + ver;
-        else if (nst === "latest") verText = ver + " · 최신";
         var title = a.name + (ver ? " · " + ver : "") + (TYPE_LABEL[a.type] ? " · " + TYPE_LABEL[a.type] : "");
         return '<button type="button" class="tile" data-app="' + esc(a.appId) + '" aria-label="' + esc(title) + '">' +
           '<span class="icw">' +
@@ -430,10 +444,7 @@
             '<span class="dot"' + (upd ? "" : " hidden") + "></span>" +
           "</span>" +
           '<span class="nm">' + esc(a.name) + "</span>" +
-          '<span class="vr' + (upd ? " up" : "") + '">' +
-            esc((nst && nst !== "web" && nst !== "unknown") ? verText
-              : (upd && s && s.v ? s.v + " → " + ver : verText)) +
-          "</span>" +
+          '<span class="vr' + (upd ? " up" : "") + '">' + esc(tileVersionText(a)) + "</span>" +
         "</button>";
       }).join("");
     }
@@ -447,7 +458,9 @@
       says.push('<span class="warn">앱스토어에 연결하지 못했습니다. 기본 목록만 보여 줍니다.</span>');
       if (state.err) says.push("<br>" + esc(state.err));
     } else if (!state.authed) {
-      says.push("공개 앱만 보입니다. 앱스토어에서 로그인하면 관리자 앱까지 함께 보이고 바로 내려받을 수 있습니다.");
+      says.push(nativeBridge()
+        ? "일괄 업데이트(모두 업데이트)를 쓰려면 아래 '가온누리 앱스토어 열기'에서 먼저 로그인해 주세요. 로그인 전에는 내려받기 주소가 공개되지 않습니다."
+        : "공개 앱만 보입니다. 앱스토어에서 로그인하면 관리자 앱까지 함께 보이고 바로 내려받을 수 있습니다.");
     }
     if (state.source !== "live") {
       says.push('<br><button type="button" class="fbtn" data-act="retry">다시 불러오기</button>');
@@ -490,10 +503,9 @@
       var d = tiles[i].querySelector(".dot");
       if (d) d.hidden = !upd;
       var vr = tiles[i].querySelector(".vr");
-      var s = seenOf(a.appId);
       if (vr) {
         vr.className = "vr" + (upd ? " up" : "");
-        vr.textContent = (upd && s && s.v) ? (s.v + " → " + (a.version || "")) : (a.version || "-");
+        vr.textContent = tileVersionText(a);
       }
     }
     setMeta();
@@ -646,6 +658,13 @@
 
   /* ---------- 이벤트 ---------- */
   function wire() {
+    hidePwaInstallBtn();
+    var ib = $("installBtn");
+    if (ib && nativeBridge() && window.MutationObserver) {
+      new MutationObserver(hidePwaInstallBtn).observe(ib, {
+        attributes: true, attributeFilter: ["hidden"]
+      });
+    }
     /* 방 선택 화면이 열릴 때 앱 목록을 받아 온다 */
     var rp = $("roomsPanel");
     if (rp && window.MutationObserver) {
@@ -749,7 +768,7 @@
     var c = readCache();
     if (c) { state.apps = c.apps; state.at = c.at; state.source = "cache"; }
     wire();
-    if (state.apps.length) { render(); updateDots(); }
+    if (state.apps.length) { refreshNative(); render(); updateDots(); }
 
     /* 첫 화면(대화창)이 뜬 뒤에 앱 목록을 한 번 받아 둔다 → 방 선택 화면을 열면 바로 보인다 */
     setTimeout(function () {
@@ -773,6 +792,8 @@
     nativeStatusOf: nativeStatusOf,
     batchQueue: batchQueue,
     refreshNative: refreshNative,
-    _test: { verCmp: verCmp, apkUrlOf: apkUrlOf }
+    render: render,
+    updateDots: updateDots,
+    _test: { verCmp: verCmp, apkUrlOf: apkUrlOf, tileVersionText: tileVersionText }
   };
 })();
