@@ -142,9 +142,10 @@ form button.attach:active{background:#2b2b2e}
 .panelTop .pt{font-size:16px;font-weight:700}
 .panelTop button{border:0;background:transparent;color:#e8e8ec;font-size:20px;width:38px;height:38px;border-radius:50%;cursor:pointer}
 .roomList{flex:1;overflow-y:auto;padding:4px 8px}
-.roomItem{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#0d0d0f;border-radius:14px;padding:11px 10px;margin-bottom:4px;color:#f2f2f4;text-align:left;cursor:pointer}
+.roomItem{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#0d0d0f;border-radius:14px;padding:11px 10px;margin-bottom:4px;color:#f2f2f4;text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:transform .12s,background .12s}
 .roomItem:active{background:#1c1c1e}
 .roomItem.on{background:#1f1b05;box-shadow:inset 0 0 0 1px #fae10044}
+.roomItem.dragging{background:#2d2d30;outline:2px solid #fae100;transform:scale(1.01)}
 .roomItem .ico{width:46px;height:46px;border-radius:16px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .roomItem .tx{flex:1;min-width:0}
 .roomItem .rtop{display:flex;align-items:center;gap:5px;min-width:0}
@@ -228,10 +229,15 @@ form button.attach:active{background:#2b2b2e}
 .row.me .quote{background:rgba(0,0,0,.07);border-left-color:rgba(0,0,0,.38)}
 .quote .qauthor{font-size:11.5px;font-weight:700;opacity:.9;margin-bottom:1px}
 .quote .qtext{font-size:12px;opacity:.82;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
-.msgacts{display:flex;margin-top:2px}
-.row.me .msgacts{justify-content:flex-end}
-.replybtn{background:none;border:0;color:#8e8e93;font-size:11.5px;padding:2px 4px;cursor:pointer;line-height:1.2}
-.replybtn:hover{color:#fff}
+.bubble{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y}
+.bubble.pressing{filter:brightness(1.25)}
+#msgmenu{display:none;position:fixed;inset:0;background:#000a;z-index:90;align-items:flex-end;justify-content:center}
+#msgmenu.on{display:flex}
+#msgmenu .sheet{width:min(520px,100%);background:#1f1f1f;border-radius:22px 22px 0 0;padding:10px 14px calc(16px + env(safe-area-inset-bottom,0px))}
+#msgmenu .sheet .preview{color:#aaa;font-size:13.5px;padding:8px 6px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#msgmenu .sheet button{display:block;width:100%;text-align:left;border:0;background:none;color:#fff;font-size:16.5px;padding:14px 6px;cursor:pointer;border-top:1px solid #333}
+#msgmenu .sheet .unreadbox{border-top:1px solid #333;padding:12px 6px 4px;font-size:14px;color:#ddd}
+#msgmenu .sheet .unreadbox small{display:block;color:#999;font-size:13px;margin-top:4px;line-height:1.45;word-break:keep-all}
 #replyBar{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#242427;border-top:1px solid rgba(255,255,255,.08);color:#eee}
 #replyBar[hidden]{display:none}
 #replyBar .rbar-body{flex:1;min-width:0;border-left:3px solid #fae100;padding-left:8px}
@@ -424,6 +430,7 @@ form button.attach:active{background:#2b2b2e}
   </div>
 </div>
 
+<div id="msgmenu" onclick="if(event.target===this)closeMsgMenu()"><div class="sheet" id="msgmenuSheet"></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -453,6 +460,20 @@ const state = {
   metaAt: 0,            // 마지막 방 목록·명단 갱신 시각
   search: { on: false, q: "", idx: 0 }
 };
+
+const LONG_PRESS_MS = 500;
+let suppressNextClick = false;
+let roomDrag = null;
+document.addEventListener("click", ev => {
+  if (suppressNextClick) {
+    suppressNextClick = false;
+    ev.preventDefault();
+    ev.stopPropagation();
+  }
+}, true);
+document.addEventListener("touchmove", ev => {
+  if (roomDrag) ev.preventDefault();
+}, { passive: false });
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -637,7 +658,7 @@ function renderRooms() {
         : (roomAutoAis(r).length ? roomAutoLabel(r) : "아직 대화가 없습니다");
       const rtime = fmtRoomTime(r.last_message_ts);
       const aiBadge = roomAutoAis(r).length ? '<span class="rai">' + esc(roomAutoAis(r).join("·")) + '</span>' : '';
-      return '<button type="button" class="roomItem' + (on ? " on" : "") + '" onclick="pickRoom(\'' + esc(r.id) + '\')">' +
+      return '<button type="button" class="roomItem' + (on ? " on" : "") + '" data-room-id="' + esc(r.id) + '" onclick="pickRoom(this.dataset.roomId)" onpointerdown="startRoomLongPress(event, this)" oncontextmenu="return false">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
         '<span class="tx"><span class="rtop"><b>' + esc(r.name) + (r.notice ? " 📌" : "") + '</b>' +
         aiBadge + '</span>' +
@@ -832,27 +853,180 @@ function msgHtml(m, o) {
       ? '<div class="warn ok">승인됨 · 실행 가능</div>'
       : '<div class="warn">⚠ 위험 행동 — 사람 승인 필요<button type="button" onclick="approve(\'' + esc(m.id) + '\')">승인</button></div>';
   }
+  const lp = m._temp ? "" : ' onpointerdown="startMsgLongPress(event, this)" oncontextmenu="openMsgMenuByEl(this); return false;"';
   let content;
   if (urls.length) {
     /* 사진은 말풍선 밖에 앨범으로, 글이나 인용이 있으면 그 아래 별도 말풍선(카톡처럼) */
-    const caption = (quote || bodyText) ? '<div class="bubble caption">' + quote + body + '</div>' : '';
+    const caption = (quote || bodyText) ? '<div class="bubble caption"' + lp + '>' + quote + body + '</div>' : '';
     content = album + caption + warn;
   } else {
-    content = '<div class="bubble">' + quote + body + warn + '</div>';
+    content = '<div class="bubble"' + lp + '>' + quote + body + warn + '</div>';
   }
-  const acts = m._temp ? "" : '<div class="msgacts"><button type="button" class="replybtn" onclick="startReply(\'' + esc(m.id) + '\')">↩ 답장</button></div>';
   const hit = q ? " searchhit" : "";
   const side = sideHtml(m, o.showTime, o.total, mine);
   const tcls = m._temp ? (" temp" + (m._temp === "fail" ? " failed" : "")) : "";
   if (mine) {
-    return '<div class="row me' + tcls + hit + '" id="m-' + esc(m.id) + '">' + side + '<div class="col">' + content + acts + '</div></div>';
+    return '<div class="row me' + tcls + hit + '" id="m-' + esc(m.id) + '">' + side + '<div class="col">' + content + '</div></div>';
   }
   const av = o.showProfile ? avatarHtml(m.author) : '<div class="av gap"></div>';
   const name = o.showProfile
     ? '<div class="name">' + esc(m.author) + (isAiName(m.author) ? '<span class="bot">AI</span>' : '') + '</div>'
     : "";
   return '<div class="row other' + tcls + hit + '" id="m-' + esc(m.id) + '">' + av +
-    '<div class="col">' + name + content + acts + '</div>' + side + '</div>';
+    '<div class="col">' + name + content + '</div>' + side + '</div>';
+}
+
+function startMsgLongPress(ev, el) {
+  if (ev.pointerType === "mouse" && ev.button !== 0) return;
+  const startX = ev.clientX, startY = ev.clientY;
+  el.classList.add("pressing");
+  let timer = setTimeout(() => {
+    timer = null;
+    el.classList.remove("pressing");
+    suppressNextClick = true;
+    if (navigator.vibrate) navigator.vibrate(15);
+    openMsgMenuByEl(el);
+  }, LONG_PRESS_MS);
+  const cancel = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    el.classList.remove("pressing");
+    el.onpointermove = el.onpointerup = el.onpointercancel = null;
+  };
+  el.onpointermove = e => {
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+  };
+  el.onpointerup = cancel;
+  el.onpointercancel = cancel;
+}
+
+function unreadNames(m) {
+  const readers = Array.isArray(m.read_by) ? m.read_by.filter(Boolean) : [];
+  return (state.members || []).map(x => x.name).filter(n => n && n !== m.author && readers.indexOf(n) < 0);
+}
+
+function openMsgMenuByEl(el) {
+  const row = el && el.closest(".row");
+  if (!row || !row.id || !row.id.startsWith("m-")) return;
+  const mid = row.id.slice(2);
+  const m = allMessages().find(x => x.id === mid);
+  if (!m || m._temp) return;
+  const unread = unreadNames(m);
+  const prev = (m.summary || m.text || "").replace(/\s+/g, " ");
+  const sheet = $("msgmenuSheet");
+  sheet.innerHTML =
+    '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
+    '<button type="button" onclick="closeMsgMenu(); startReply(\'' + esc(m.id) + '\')">↩ 답장</button>' +
+    '<button type="button" onclick="copyMsg(\'' + esc(m.id) + '\')">📋 복사</button>' +
+    '<div class="unreadbox">안읽은 사람 ' + unread.length + '명<small>' +
+    (unread.length ? esc(unread.join(", ")) : "모두 읽었어요") + "</small></div>";
+  $("msgmenu").classList.add("on");
+}
+
+function closeMsgMenu() {
+  $("msgmenu").classList.remove("on");
+}
+
+function copyMsg(mid) {
+  const m = allMessages().find(x => x.id === mid);
+  closeMsgMenu();
+  if (!m) return;
+  const txt = (m.detail && m.detail.trim()) ? m.detail : (m.summary || m.text || "");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => showToast("복사됐어요"), () => fallbackCopy(txt));
+  } else {
+    fallbackCopy(txt);
+  }
+}
+
+function fallbackCopy(txt) {
+  const ta = document.createElement("textarea");
+  ta.value = txt;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand("copy"); showToast("복사됐어요"); }
+  catch (e) { showToast("복사에 실패했습니다", "err"); }
+  ta.remove();
+}
+
+function startRoomLongPress(ev, row) {
+  if (ev.pointerType === "mouse" && ev.button !== 0) return;
+  const startX = ev.clientX, startY = ev.clientY, pointerId = ev.pointerId;
+  let timer = setTimeout(() => {
+    timer = null;
+    startRoomDrag(row, pointerId);
+  }, LONG_PRESS_MS);
+  const cancel = () => {
+    if (timer) { clearTimeout(timer); timer = null; }
+    row.onpointermove = row.onpointerup = row.onpointercancel = null;
+  };
+  row.onpointermove = e => {
+    if (Math.hypot(e.clientX - startX, e.clientY - startY) > 10) cancel();
+  };
+  row.onpointerup = cancel;
+  row.onpointercancel = cancel;
+}
+
+function startRoomDrag(row, pointerId) {
+  const list = $("roomsList");
+  if (!list) return;
+  roomDrag = {
+    row,
+    origOrder: Array.from(list.querySelectorAll(".roomItem")).map(r => r.dataset.roomId)
+  };
+  row.classList.add("dragging");
+  if (navigator.vibrate) navigator.vibrate(15);
+  try { row.setPointerCapture(pointerId); } catch (e) {}
+  row.onpointermove = moveRoomDrag;
+  row.onpointerup = endRoomDrag;
+  row.onpointercancel = endRoomDrag;
+}
+
+function moveRoomDrag(ev) {
+  if (!roomDrag) return;
+  const list = $("roomsList");
+  const rows = Array.from(list.querySelectorAll(".roomItem"));
+  for (const r of rows) {
+    if (r === roomDrag.row) continue;
+    const rect = r.getBoundingClientRect();
+    const mid = rect.top + rect.height / 2;
+    if (ev.clientY < mid && roomDrag.row.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_PRECEDING) {
+      list.insertBefore(roomDrag.row, r);
+      break;
+    }
+    if (ev.clientY > mid && roomDrag.row.compareDocumentPosition(r) & Node.DOCUMENT_POSITION_FOLLOWING) {
+      list.insertBefore(roomDrag.row, r.nextSibling);
+      break;
+    }
+  }
+}
+
+async function endRoomDrag() {
+  if (!roomDrag) return;
+  suppressNextClick = true;
+  const { row, origOrder } = roomDrag;
+  roomDrag = null;
+  row.classList.remove("dragging");
+  row.onpointermove = row.onpointerup = row.onpointercancel = null;
+  const list = $("roomsList");
+  const newOrder = Array.from(list.querySelectorAll(".roomItem")).map(r => r.dataset.roomId);
+  if (newOrder.length === origOrder.length && newOrder.some((id, i) => id !== origOrder[i])) {
+    const prevRooms = state.rooms.slice();
+    const byId = new Map(state.rooms.map(r => [r.id, r]));
+    state.rooms = newOrder.map(id => byId.get(id)).filter(Boolean);
+    try {
+      const d = await apiPost({ action: "reorder_rooms", room_ids: newOrder });
+      if (!d.ok) throw new Error(d.error || "순서 변경 실패");
+      if (Array.isArray(d.rooms)) state.rooms = d.rooms;
+      renderRooms();
+      showToast("방 순서를 저장했습니다");
+    } catch (e) {
+      state.rooms = prevRooms;
+      renderRooms();
+      setBanner("err", e.message || String(e));
+    }
+  }
 }
 
 function pendingHtml() {
