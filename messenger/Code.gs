@@ -87,14 +87,14 @@ var APPROVAL_SKIP = [
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
   rooms: ['id', 'name', 'primary_ai', 'created_at', 'notice', 'notice_author', 'notice_updated_at', 'client_request_id'],
-  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name', 'image_urls'],
+  messages: ['id', 'room_id', 'author', 'author_is_ai', 'text', 'summary', 'detail', 'needs_approval', 'approved', 'ts', 'image_url', 'image_name', 'image_urls', 'reply_to_id', 'reply_to_author', 'reply_to_text'],
   pings: ['id', 'room_id', 'target_ai', 'message_id', 'author', 'summary', 'status', 'created_at', 'done_at'],
   reads: ['room_id', 'reader', 'last_read_ts', 'updated_at'],
   members: ['name', 'is_ai', 'first_seen', 'last_seen', 'room_id', 'source', 'source_msg_id']
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 13;
+var CODE_VERSION = 14;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -335,8 +335,30 @@ function messageObj_(m) {
     approved: bool_(m.approved),
     ts: num_(m.ts),
     image_url: str_(m.image_url || ''),
-    image_urls: imageUrls_(m.image_urls, m.image_url)
+    image_urls: imageUrls_(m.image_urls, m.image_url),
+    reply_to_id: str_(m.reply_to_id || ''),
+    reply_to_author: str_(m.reply_to_author || ''),
+    reply_to_text: str_(m.reply_to_text || '')
   };
+}
+
+function resolveReply_(roomId, replyToId) {
+  var rid = String(replyToId || '').trim();
+  if (!rid) return { ok: true, id: '', author: '', text: '', target_ai: '' };
+  var src = readObjectsTail_('messages', MSG_TAIL_ROWS);
+  var orig = null;
+  for (var i = src.length - 1; i >= 0; i--) {
+    if (String(src[i].id) === rid) { orig = src[i]; break; }
+  }
+  if (!orig) return { ok: false, error: 'reply_target_not_found' };
+  if (String(orig.room_id) !== String(roomId)) return { ok: false, error: 'reply_target_wrong_room' };
+  var raw = str_(orig.text || orig.summary || '').replace(/\s+/g, ' ').trim();
+  if (!raw && (orig.image_url || orig.image_urls)) raw = '[사진]';
+  var snap = raw.slice(0, 200);
+  var author = str_(orig.author);
+  var ais = allAis_();
+  var targetAi = (bool_(orig.author_is_ai) && ais.indexOf(author) >= 0) ? author : '';
+  return { ok: true, id: str_(orig.id), author: author, text: snap, target_ai: targetAi };
 }
 
 /* image_urls(JSON 배열 열) → 배열. 예전 글은 image_url 한 장으로 채운다. */
@@ -911,6 +933,8 @@ function handleWrite_(body) {
   if (action === 'send') {
     var room = roomById_(body.room_id);
     if (!room) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
+    var rep = resolveReply_(room.id, body.reply_to_id);
+    if (!rep.ok) return json_({ ok: false, error: rep.error });
     var text = String(body.text || body.summary || '');
     var imgs = normalizeImages_(body);
     if (imgs.length > MAX_IMAGES) return json_({ ok: false, error: 'too_many_images' });
@@ -934,7 +958,10 @@ function handleWrite_(body) {
       ts: Date.now(),
       image_url: '',
       image_name: imgName,
-      image_urls: ''
+      image_urls: '',
+      reply_to_id: rep.id,
+      reply_to_author: rep.author,
+      reply_to_text: rep.text
     };
     var dup = findRecentDuplicate_(msg);
     if (dup) return json_({ ok: true, duplicate: true, message: dup, pinged: [], targets: [] });
@@ -962,6 +989,9 @@ function handleWrite_(body) {
     } else {
       if (!targets.length && room.primary_ai) targets = [room.primary_ai];
     }
+    if (rep.target_ai && targets.indexOf(rep.target_ai) < 0 && rep.target_ai !== msg.author) {
+      targets.push(rep.target_ai);
+    }
     var pinged = addPings_(msg, targets);
     return json_({ ok: true, message: messageObj_(msg), pinged: pinged, targets: targets, room_primary_ai: room.primary_ai, member_registered: memberNew });
   }
@@ -969,6 +999,8 @@ function handleWrite_(body) {
   if (action === 'reply') {
     var room2 = roomById_(body.room_id);
     if (!room2) return json_({ ok: false, error: 'unknown_room:' + body.room_id });
+    var rep2 = resolveReply_(room2.id, body.reply_to_id);
+    if (!rep2.ok) return json_({ ok: false, error: rep2.error });
     var rText = String(body.text || body.summary || '');
     var rSummary = String(body.summary || rText);
     var rMsg = {
@@ -984,7 +1016,10 @@ function handleWrite_(body) {
       ts: Date.now(),
       image_url: '',
       image_name: '',
-      image_urls: ''
+      image_urls: '',
+      reply_to_id: rep2.id,
+      reply_to_author: rep2.author,
+      reply_to_text: rep2.text
     };
     var dupR = findRecentDuplicate_(rMsg);
     if (dupR) {
@@ -996,6 +1031,9 @@ function handleWrite_(body) {
     var memberNew2 = registerMember_(rMsg.author, true, rMsg.room_id, rMsg.id, rText + '\n' + rSummary);
     var acked = markPingsDone_(room2.id, String(body.target || rMsg.author), body.ack_ids || []);
     var mentions2 = mentions_(rSummary + '\n' + String(body.detail || ''));
+    if (rep2.target_ai && mentions2.indexOf(rep2.target_ai) < 0 && rep2.target_ai !== rMsg.author) {
+      mentions2.push(rep2.target_ai);
+    }
     var pinged2 = mentions2.length ? addPings_(rMsg, mentions2) : [];
     return json_({ ok: true, message: messageObj_(rMsg), acked: acked, pinged: pinged2, member_registered: memberNew2 });
   }
