@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 16;
+var CODE_VERSION = 17;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -332,34 +332,68 @@ function readRooms_() {
 
 function enrichRooms_(rooms, reader) {
   var rdr = String(reader || '').trim();
-  return rooms.map(function (r) {
+  var gen = cacheGen_();
+  var ckey = 'enriched_rooms:' + (rdr || '_');
+  var hit = cacheGet_(gen, ckey);
+  if (hit && hit.length !== undefined) return hit;
+
+  var srcMsgs = readObjectsTail_('messages', MSG_TAIL_ROWS);
+  var lastByRoom = {};
+  var msgsByRoom = {};
+  for (var mi = 0; mi < srcMsgs.length; mi++) {
+    var row = srcMsgs[mi];
+    var rid = str_(row.room_id);
+    if (!rid) continue;
+    var ts = num_(row.ts);
+    if (!lastByRoom[rid] || ts >= lastByRoom[rid].ts) {
+      lastByRoom[rid] = {
+        ts: ts,
+        author: str_(row.author || ''),
+        summary: str_(row.summary || ''),
+        text: str_(row.text || ''),
+        image_url: str_(row.image_url || ''),
+        image_urls: imageUrls_(row.image_urls, row.image_url)
+      };
+    }
+    if (rdr) {
+      if (!msgsByRoom[rid]) msgsByRoom[rid] = [];
+      msgsByRoom[rid].push({ ts: ts, author: str_(row.author || '') });
+    }
+  }
+
+  var readMap = {};
+  if (rdr) {
+    var allReads = readReads_();
+    for (var ri = 0; ri < allReads.length; ri++) {
+      if (String(allReads[ri].reader) === rdr) {
+        readMap[String(allReads[ri].room_id)] = num_(allReads[ri].last_read_ts);
+      }
+    }
+  }
+
+  var out = rooms.map(function (r) {
     var copy = {};
     for (var k in r) if (Object.prototype.hasOwnProperty.call(r, k)) copy[k] = r[k];
-    var msgs = getMessages_(r.id, 0);
-    var last = msgs.length ? msgs[msgs.length - 1] : null;
+    var last = lastByRoom[r.id] || null;
     copy.last_message_text = last ? str_(last.summary || last.text || (last.image_url || (last.image_urls && last.image_urls.length) ? '사진을 보냈습니다.' : '')) : '';
     copy.last_message_author = last ? str_(last.author || '') : '';
     copy.last_message_ts = last ? num_(last.ts) : 0;
     copy.last_message_has_image = last ? !!(last.image_url || (last.image_urls && last.image_urls.length)) : false;
-    var lastReadTs = 0;
+    var lastReadTs = rdr ? (readMap[r.id] || 0) : 0;
     var unread = 0;
-    if (rdr) {
-      var reads = roomReads_(r.id);
-      for (var i = 0; i < reads.length; i++) {
-        if (String(reads[i].reader) === rdr) {
-          lastReadTs = num_(reads[i].last_read_ts);
-          break;
-        }
-      }
-      for (var j = 0; j < msgs.length; j++) {
-        var m = msgs[j];
-        if (num_(m.ts) > lastReadTs && String(m.author || '') !== rdr) unread++;
+    if (rdr && msgsByRoom[r.id]) {
+      var rmsgs = msgsByRoom[r.id];
+      for (var j = 0; j < rmsgs.length; j++) {
+        if (rmsgs[j].ts > lastReadTs && rmsgs[j].author !== rdr) unread++;
       }
     }
     copy.last_read_ts = lastReadTs;
     copy.unread_count = unread;
     return copy;
   });
+
+  cachePut_(gen, ckey, out, 20);
+  return out;
 }
 
 function getRooms_() {
@@ -957,7 +991,11 @@ function handleReadAction_(body) {
     var reader = String((body && (body.reader || body.author)) || '').trim();
     if (!reader) return json_({ ok: false, error: 'reader_required' });
     var rr = upsertRead_(room.id, reader, body.last_read_ts);
-    try { CacheService.getScriptCache().remove(readCacheKey_(room.id)); } catch (e) {}
+    try {
+      var c = CacheService.getScriptCache();
+      c.remove(readCacheKey_(room.id));
+      c.remove(CACHE_PREFIX + cacheGen_() + ':enriched_rooms:' + reader);
+    } catch (e) {}
     return json_({ ok: true, read: rr, reads: roomReads_(room.id), ver: CODE_VERSION });
   } catch (err) {
     return json_({ ok: false, error: String((err && err.message) || err) });
@@ -1291,8 +1329,22 @@ function doGet(e) {
     if (action === 'messages') {
       var room = String(p.room || 'general');
       var since = num_(p.since);
+      var beforeTs = num_(p.before_ts);
+      var lim = num_(p.limit);
       var rInfo = roomById_(room);
-      return json_({ ok: true, room: room, messages: getMessages_(room, since),
+      var msgs = getMessages_(room, since);
+      var hasMore = false;
+      if (!since) {
+        if (beforeTs > 0) {
+          msgs = msgs.filter(function (m) { return num_(m.ts) < beforeTs; });
+        }
+        var effLim = lim > 0 ? Math.min(MSG_LIMIT, lim) : 50;
+        if (msgs.length > effLim) {
+          hasMore = true;
+          msgs = msgs.slice(msgs.length - effLim);
+        }
+      }
+      return json_({ ok: true, room: room, messages: msgs, has_more: hasMore,
         reads: roomReads_(room), room_info: rInfo, ver: CODE_VERSION, server_ts: Date.now() });
     }
     if (action === 'members') {

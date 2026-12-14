@@ -55,7 +55,7 @@ header{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 2px;backgroun
 .searchbar button{border:0;background:#1c1c1e;color:#e8e8ec;border-radius:50%;width:30px;height:30px;font-size:13px;cursor:pointer;padding:0}
 .searchbar button:disabled{opacity:.4}
 /* ---------- 대화 ---------- */
-#chat{flex:1;padding:8px 10px 10px;display:flex;flex-direction:column;overflow-y:auto;scroll-behavior:smooth;background:#000}
+#chat{flex:1;padding:8px 10px 10px;display:flex;flex-direction:column;overflow-y:auto;background:#000}
 .datePill{display:flex;justify-content:center;margin:14px 0 10px}
 .datePill span{background:#1c1c1e;color:#d5d5da;font-size:11.5px;padding:5px 14px;border-radius:14px;white-space:nowrap}
 .datePill span:after{content:"  ›";color:#8e8e93}
@@ -891,13 +891,15 @@ function renderChat() {
     const sameNext = !!next && next.author === m.author && dayKey(next.ts) === day && Math.abs(Number(next.ts) - Number(m.ts)) < 60000;
     html += msgHtml(m, { showProfile: !samePrev, showTime: !sameNext, total });
   }
+  const prevScrollTop = box.scrollTop;
   box.innerHTML = html + pendingHtml();
   applyFolds();
   if (q) {
     const el = document.getElementById("m-" + (list[Math.min(state.search.idx, list.length - 1)] || list[0]).id);
     if (el) { el.scrollIntoView({ block: "center" }); renderHeader(); return; }
   }
-  box.scrollTop = box.scrollHeight;
+  if (stickBottom) box.scrollTop = box.scrollHeight;
+  else box.scrollTop = prevScrollTop;
   renderHeader();
 }
 
