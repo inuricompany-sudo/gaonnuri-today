@@ -72,6 +72,8 @@ header{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 2px;backgroun
 .bubble.photo{background:transparent;padding:0;box-shadow:none}
 .bubble.caption{margin-top:2px}
 .bubble .body{white-space:pre-wrap}
+.bubble .body a.mlink{color:#6cb6ff;text-decoration:underline;word-break:break-all}
+.row.me .bubble .body a.mlink{color:#0b57d0}
 .row .side{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;gap:1px;font-size:10px;color:#8e8e93;padding-bottom:3px;flex-shrink:0;min-width:34px;align-self:flex-end;margin-bottom:2px}
 .row.me .side{align-items:flex-end}
 .row .side .time{white-space:nowrap}
@@ -129,7 +131,7 @@ form button.attach:active{background:#2b2b2e}
 #attachMenu[hidden]{display:none}
 #attachMenu button{border:0;background:#1c1c1e;color:#f2f2f4;text-align:left;padding:11px 12px;border-radius:9px;font-size:13.5px;cursor:pointer;white-space:nowrap}
 #attachMenu button:active{background:#2b2b2e}
-#t{flex:1;min-width:0;background:#1c1c1e;border:0;border-radius:20px;padding:11px 14px;font-size:14.5px;color:#fff;outline:none;line-height:1.35;height:40px}
+#t{flex:1;min-width:0;background:#1c1c1e;border:0;border-radius:20px;padding:10px 14px;font-size:14.5px;color:#fff;outline:none;line-height:1.35;height:40px;min-height:40px;max-height:120px;resize:none;overflow-y:auto;font-family:inherit;box-sizing:border-box}
 #t::placeholder{color:#77777e}
 #send{width:40px;height:40px;border-radius:50%;border:0;background:#fae100;color:#111;font-size:16px;font-weight:700;padding:0;cursor:pointer;flex-shrink:0;line-height:40px}
 #send:disabled{opacity:.35;cursor:default}
@@ -295,7 +297,7 @@ form button.attach:active{background:#2b2b2e}
         <button type="button" id="pickNotice">📢 방 공지 쓰기</button>
       </div>
     </div>
-    <input id="t" placeholder="메시지 입력" autocomplete="off">
+    <textarea id="t" rows="1" placeholder="메시지 입력" autocomplete="off"></textarea>
     <button type="submit" id="send" aria-label="전송">▲</button>
   </form>
 
@@ -670,7 +672,7 @@ function visibleMessages(msgs) {
   if (!q) return msgs;
   return msgs.filter(m => textOf(m).indexOf(q) >= 0);
 }
-function highlight(text, q) {
+function highlightPlain(text, q) {
   const s = String(text == null ? "" : text);
   if (!q) return esc(s);
   const lower = s.toLowerCase(), ql = q.toLowerCase();
@@ -681,6 +683,24 @@ function highlight(text, q) {
     out += esc(s.slice(i, k)) + '<mark>' + esc(s.slice(k, k + ql.length)) + '</mark>';
     i = k + ql.length;
   }
+  return out;
+}
+function highlight(text, q) {
+  const s = String(text == null ? "" : text);
+  const urlRe = /https?:\/\/[^\s<>"'`]+/gi;
+  let out = "", last = 0, m;
+  while ((m = urlRe.exec(s)) !== null) {
+    if (m.index > last) out += highlightPlain(s.slice(last, m.index), q);
+    let url = m[0], trail = "";
+    while (url.length > 8 && /[.,!?;:'"”’」』】)]$/.test(url)) {
+      if (url.endsWith(")") && (url.match(/\(/g) || []).length >= (url.match(/\)/g) || []).length) break;
+      trail = url.slice(-1) + trail;
+      url = url.slice(0, -1);
+    }
+    out += '<a class="mlink" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">' + highlightPlain(url, q) + '</a>' + highlightPlain(trail, q);
+    last = m.index + m[0].length;
+  }
+  if (last < s.length) out += highlightPlain(s.slice(last), q);
   return out;
 }
 
@@ -1697,6 +1717,7 @@ $("f").addEventListener("submit", (e) => {
   const rep = state.replyTo ? Object.assign({}, state.replyTo) : null;
   /* 입력창은 바로 비우고, 내 말풍선은 서버 응답을 기다리지 않고 지금 띄운다 */
   input.value = "";
+  autoResizeInput();
   if (imgs.length) clearPending();
   if (rep) clearReply();
   const t = addTemp(state.room, text, imgs, rep);
@@ -1707,7 +1728,28 @@ $("f").addEventListener("submit", (e) => {
   sendTemp(t);
 });
 
-$("t").addEventListener("input", updateSendState);
+function autoResizeInput() {
+  const el = $("t");
+  el.style.height = "40px";
+  el.style.height = Math.min(120, Math.max(40, el.scrollHeight)) + "px";
+}
+function isTouchInput() {
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") ||
+    (window.matchMedia && window.matchMedia("(pointer: coarse)").matches);
+}
+$("t").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing || e.keyCode === 229) return;
+  if (e.ctrlKey || e.metaKey) {
+    e.preventDefault();
+    $("f").requestSubmit();
+    return;
+  }
+  if (!e.shiftKey && !isTouchInput()) {
+    e.preventDefault();
+    $("f").requestSubmit();
+  }
+});
+$("t").addEventListener("input", () => { autoResizeInput(); updateSendState(); });
 $("chat").addEventListener("scroll", () => {
   const box = $("chat");
   stickBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 60;
