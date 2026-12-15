@@ -160,7 +160,12 @@
      브리지 규격:
        getInstalledApps(jsonPackages) -> json {pkg:{installed,versionName,versionCode}}
        installApps(jsonQueue)         -> json {ok,queued,message}
-         queue 항목: {appId,name,package,version,versionCode,url,sha256,size}
+         queue 항목: {appId,name,package,version,versionCode,url,sha256,size,
+                      storeApi,token,device,fileId}
+         · 비공개 Drive 파일은 네이티브가 Drive 직접 주소로 받지 못한다(로그인
+           HTML이 내려옴, 2026-12-15 실기기 확인). 그래서 STORE_API의
+           action:"download" 청크 중계에 필요한 값을 함께 넘긴다.
+         · url은 직접 APK 주소(apkUrl 또는 .apk url)가 있을 때만 fallback으로 쓴다.
        canInstall()                   -> "true"|"false" (출처를 알 수 없는 앱 설치 허용)
        openInstallSettings()          -> 설치 허용 설정 화면 열기
      네이티브 -> 웹 이벤트: window.__gaonnuriNativeEvent(json)
@@ -230,23 +235,37 @@
     if (a.url && /\.apk($|\?)/i.test(a.url)) return a.url;
     return "";
   }
+  /* 네이티브 설치 큐 항목 — Drive 직접 주소는 넣지 않는다.
+     비공개 파일은 STORE_API download 청크 중계(storeApi/token/device/fileId)로 받고,
+     직접 APK 주소가 있을 때만 url fallback을 함께 준다. */
+  function queueItemOf(a) {
+    var direct = a.apkUrl || (a.url && /\.apk($|\?)/i.test(a.url) ? a.url : "");
+    return { appId: a.appId, name: a.name, package: a.package,
+             version: String(a.version || ""), versionCode: Number(a.versionCode) || 0,
+             url: direct, sha256: a.sha256 || "", size: Number(a.size) || 0,
+             storeApi: STORE_API, token: readStoreToken(), device: readStoreDevice(),
+             fileId: a.fileId || "" };
+  }
+  function queueReady(q) {
+    return !!(q.url || (q.storeApi && q.token && q.fileId));
+  }
   /* 업데이트(설치됨+새 버전) 대상만 일괄 큐에 넣는다. 미설치는 상세에서 개별 설치. */
   function batchQueue() {
     return state.apps.filter(function (a) { return nativeStatusOf(a) === "update"; })
-      .map(function (a) {
-        return { appId: a.appId, name: a.name, package: a.package,
-                 version: String(a.version || ""), versionCode: Number(a.versionCode) || 0,
-                 url: apkUrlOf(a), sha256: a.sha256 || "", size: Number(a.size) || 0 };
-      });
+      .map(queueItemOf);
   }
   function startInstall(queue, label) {
     var b = nativeBridge();
     if (!b) { toastSafe("일괄 업데이트는 네이티브 앱에서만 됩니다.", true); return; }
     if (!queue.length) { toastSafe("업데이트할 앱이 없습니다."); return; }
-    var noUrl = queue.filter(function (q) { return !q.url; });
+    var noUrl = queue.filter(function (q) { return !queueReady(q); });
     if (noUrl.length) {
-      toastSafe("내려받기 주소가 없는 앱이 있습니다. 앱스토어 로그인 후 다시 시도해 주세요: " +
-        noUrl.map(function (q) { return q.name; }).join(", "), true);
+      var needLogin = noUrl.some(function (q) { return q.fileId && !q.token; });
+      toastSafe(needLogin
+        ? "먼저 아래 '가온누리 앱스토어 열기'에서 로그인해 주세요. 로그인해야 비공개 배포 파일을 받을 수 있습니다: " +
+          noUrl.map(function (q) { return q.name; }).join(", ")
+        : "내려받기 주소가 없는 앱이 있습니다. 앱스토어 로그인 후 다시 시도해 주세요: " +
+          noUrl.map(function (q) { return q.name; }).join(", "), true);
       return;
     }
     try {
@@ -316,6 +335,19 @@
   function readStoreToken() {
     try {
       return localStorage.getItem("sw2_token") || sessionStorage.getItem("sw2_token") || "";
+    } catch (e) { return ""; }
+  }
+  /* 스토어 웹과 같은 기기 식별자(sw_device)를 쓴다. 없으면 만들어 저장한다.
+     download 중계는 token과 함께 device를 요구한다(최선임 확인 규격). */
+  function readStoreDevice() {
+    try {
+      var d = localStorage.getItem("sw_device") || "";
+      if (!d) {
+        d = "web-" + ((window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+          : String(Date.now()) + "-" + Math.random().toString(36).slice(2));
+        localStorage.setItem("sw_device", d);
+      }
+      return d;
     } catch (e) { return ""; }
   }
 
@@ -705,10 +737,7 @@
       else if (kind === "batchupdate") { startInstall(batchQueue(), "일괄 업데이트"); }
       else if (kind === "nativeinstall") {
         var na = state.sheetApp;
-        if (na) startInstall([{ appId: na.appId, name: na.name, package: na.package,
-          version: String(na.version || ""), versionCode: Number(na.versionCode) || 0,
-          url: apkUrlOf(na), sha256: na.sha256 || "", size: Number(na.size) || 0 }],
-          na.name + " 설치");
+        if (na) startInstall([queueItemOf(na)], na.name + " 설치");
       }
       else if (kind === "storeweb") { openHref(STORE_WEB); }
       else if (kind === "ackall") {
@@ -794,6 +823,7 @@
     refreshNative: refreshNative,
     render: render,
     updateDots: updateDots,
-    _test: { verCmp: verCmp, apkUrlOf: apkUrlOf, tileVersionText: tileVersionText }
+    _test: { verCmp: verCmp, apkUrlOf: apkUrlOf, tileVersionText: tileVersionText,
+             queueItemOf: queueItemOf, queueReady: queueReady, readStoreDevice: readStoreDevice }
   };
 })();
