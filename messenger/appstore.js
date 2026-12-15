@@ -88,7 +88,6 @@
     { appId: "today", name: "가온누리 오늘현황", type: "web", url: "https://inuricompany-sudo.github.io/gaonnuri-today/", version: "62.4.1", releaseNote: "오늘 근무 현황판(웹앱). 홈 화면에 추가해 씁니다." },
     { appId: "widget", name: "가온누리 오늘현황 위젯", type: "android", package: "com.gaonnuri.todaywidget", url: "https://inuricompany-sudo.github.io/gaonnuri-today/", version: "2.19", releaseNote: "홈 화면 위젯에서 오늘 근무 현황을 바로 봅니다." },
     { appId: "esign", name: "가온누리 전자서명", type: "web", url: "https://inuricompany-sudo.github.io/gaonnuri-today/esign/", version: "v34", releaseNote: "계약서 전자서명(관리자 ?admin=1, 수신자 ?t=토큰)." },
-    { appId: "bgsync", name: "가온누리 자동 올림", type: "android", package: "com.gaonnuri.bgsync", version: "1.5", releaseNote: "통화 후 요약·후속조치 자동 시행, 연락처 자동 저장." },
     { appId: "callhub", name: "가온누리 통화통합", type: "android", package: "com.gaonnuri.callhub", version: "1.8.3", releaseNote: "통화녹음·문자를 통화문자로그로 올리고 올린 폰을 구분합니다." },
     { appId: "payslip", name: "가온누리 급여명세서", type: "web", url: "https://inuricompany-sudo.github.io/gaonnuri-today/payslip/", version: "v1.4", releaseNote: "급여명세서 입력·미리보기·이미지 저장(이력은 구글시트)." }
   ];
