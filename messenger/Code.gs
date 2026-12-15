@@ -69,20 +69,20 @@
 var SHEET_ID = '1di3L5xSwHOftnNlTaPGD5wPDXx9b-sn6vj9ClqvgR0o';
 var AIS = ['뮤즈', '황PM', '최선임', '탄야깐', '문대리'];
 var GENERAL_ROOM = 'general';
-/* 승인 판정용 어휘 (v11) — 외부 실행 '대상'과 '동작'이 함께 있어야 승인 대상 */
+/* 승인 판정용 어휘 (v22) — 실제 외부 발송·삭제·결제 지시만 판정 (질문·현황·일반 지시 제외) */
 var APPROVAL_TARGETS = [
   '메일', '이메일', 'mail', '카톡', '카카오톡', '문자', 'sms', '알림톡',
-  '시트', '스프레드시트', 'sheet', '캘린더', 'calendar', '일정',
-  '결제', '송금', '이체', '입금', '바우처', '전자서명', '서명'
+  '결제', '송금', '이체', '입금', '파일', '행', '데이터', '기록', '계정', '방'
 ];
 var APPROVAL_ACTIONS = [
-  '발송', '보내', '보낼', '전송', '송신', '수정', '변경', '삭제', '지워', '지우',
-  '등록', '입력', '업데이트', '갱신', '추가', '만들', '결제', '송금', '이체', '입금', '넣어', '올려'
+  '발송', '보내', '보낼', '전송', '송신', '삭제', '지워', '지우', '결제', '송금', '이체', '입금'
 ];
-/* 같은 문장에 이 표현이 있으면 실행 요청이 아니라 설명·의견·부정으로 본다 */
+/* 같은 문장에 이 표현이 있으면 실행 요청이 아니라 질문·현황·설명·의견·부정으로 본다 */
 var APPROVAL_SKIP = [
   '아닌', '아니', '아님', '않', '말고', '빼고', '제외', '이외', '외에', '없이', '필요 없', '필요없',
-  '안 해', '안해', '오탐', '기준', '기능 추가', '기능추가', '불편', '개선 의견', '개선의견', '승인'
+  '안 해', '안해', '오탐', '기준', '기능 추가', '기능추가', '불편', '개선 의견', '개선의견', '승인',
+  '뭐지', '이유', '왜 ', '어때', '맞나', '맞아', '인가', '인지', '한지', '됐나', '되었나', '했나', '했어', '했지',
+  '확인해', '알려줘', '설명', '원인'
 ];
 var APPROVAL_SKIP_EN = ['not ', 'no need', 'without', 'false positive', 'criteria', 'rule'];
 var HDR = {
@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 21;
+var CODE_VERSION = 22;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -688,13 +688,15 @@ function hasAny_(low, list) {
   return false;
 }
 
-/* 사람 글: 실제 외부 실행 요청(발송·수정·삭제·결제)인가.
- * 문장 단위로 '대상 + 동작'이 같이 있을 때만 true, 설명·부정·메타 문장은 건너뛴다. */
+/* 사람 글: 실제 외부 발송·삭제·결제 지시인가.
+ * 질문('?'/'？'/의문 표현)·현황/과거 언급·설명·부정 문장은 건너뛴다. */
 function needsApprovalForHuman_(text) {
-  var sents = String(text || '').split(/[\n\r]+|[.!?。？！;·]+/);
+  var sents = String(text || '').match(/[^.!?\n\r。？！;·]+[.!?。？！]?/g) || [];
   for (var i = 0; i < sents.length; i++) {
-    var low = String(sents[i] || '').toLowerCase();
-    if (!low) continue;
+    var raw = String(sents[i] || '').trim();
+    if (!raw) continue;
+    if (/[?？]$/.test(raw) || raw.indexOf('?') >= 0 || raw.indexOf('？') >= 0) continue;
+    var low = raw.toLowerCase();
     if (hasAny_(low, APPROVAL_SKIP) || hasAny_(low, APPROVAL_SKIP_EN)) continue;
     if (hasAny_(low, APPROVAL_TARGETS) && hasAny_(low, APPROVAL_ACTIONS)) return true;
   }
