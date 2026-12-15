@@ -55,7 +55,8 @@ header{display:flex;align-items:center;gap:2px;padding:6px 6px 6px 2px;backgroun
 .searchbar button{border:0;background:#1c1c1e;color:#e8e8ec;border-radius:50%;width:30px;height:30px;font-size:13px;cursor:pointer;padding:0}
 .searchbar button:disabled{opacity:.4}
 /* ---------- 대화 ---------- */
-#chat{flex:1;padding:8px 10px 10px;display:flex;flex-direction:column;overflow-y:auto;background:#000}
+#chat{flex:1;padding:8px 10px 10px;display:flex;flex-direction:column;overflow-y:auto;background:#000;transition:background .2s}
+#chat.overdue{background:#26090b}
 .datePill{display:flex;justify-content:center;margin:14px 0 10px}
 .datePill span{background:#1c1c1e;color:#d5d5da;font-size:11.5px;padding:5px 14px;border-radius:14px;white-space:nowrap}
 .datePill span:after{content:"  ›";color:#8e8e93}
@@ -168,6 +169,8 @@ form button.attach:active{background:#2b2b2e}
 .roomItem{display:flex;align-items:center;gap:12px;width:100%;border:0;background:#0d0d0f;border-radius:14px;padding:11px 10px;margin-bottom:4px;color:#f2f2f4;text-align:left;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:transform .12s,background .12s}
 .roomItem:active{background:#1c1c1e}
 .roomItem.on{background:#1f1b05;box-shadow:inset 0 0 0 1px #fae10044}
+.roomItem.overdue{background:#2d0b0d;box-shadow:inset 0 0 0 1px #ff453a99}
+.roomItem.on.overdue{background:#3b1012;box-shadow:inset 0 0 0 1.5px #ff453a}
 .roomItem.dragging{background:#2d2d30;outline:2px solid #fae100;transform:scale(1.01);touch-action:none}
 .roomItem .ico{width:46px;height:46px;border-radius:16px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .roomItem .tx{flex:1;min-width:0}
@@ -193,6 +196,7 @@ form button.attach:active{background:#2b2b2e}
 .rstatus.approval{background:#332b00;color:#ffd60a}
 .rstatus.done{background:#0f2e1d;color:#7ee2a8}
 .rstatus.waiting{background:#331714;color:#ffb4ab}
+.rstatus.overdue{background:#521216;color:#ff8a80}
 .rstatus.idle{background:#1c1c1e;color:#8e8e93}
 .addRoomBtn{margin:8px;border:0;background:#fae100;color:#111;border-radius:14px;padding:14px;font-size:14.5px;font-weight:700;cursor:pointer;flex-shrink:0}
 .drawerBack{position:fixed;inset:0;background:#0008;z-index:80;display:flex;justify-content:flex-end}
@@ -757,6 +761,7 @@ function renderHeader() {
   const n = participants().length;
   $("roomSub").textContent = "대화상대 " + n + (r ? " · " + roomAutoLabel(r) : "");
   if (document.title) document.title = name + " · AI 메신저";
+  renderOverdueState();
   const badge = $("totalUnreadBadge");
   if (badge) {
     let tot = 0;
@@ -786,6 +791,23 @@ function parseStatusTag(text) {
   if (phase === "대기") return { kind: "idle", label: "대기" };
   var spaced = phase.replace(/(중|대기)$/, " $1");
   return { kind: "working", label: (who ? who + " " : "") + spaced };
+}
+const OVERDUE_MS = 10 * 60 * 1000;
+function roomOverdueInfo(r) {
+  if (!r || !r.overdue_since) return { overdue: false, ais: [], since: 0 };
+  const since = Number(r.overdue_since) || 0;
+  if (!since || (Date.now() - since) < OVERDUE_MS) return { overdue: false, ais: [], since: 0 };
+  let ais = Array.isArray(r.overdue_ais) ? r.overdue_ais.slice() : [];
+  const c = state.cache[r.id];
+  if (c && Array.isArray(c.msgs) && ais.length) {
+    ais = ais.filter(ai => !c.msgs.some(m => m && m.author === ai && Number(m.ts) > since));
+  }
+  return { overdue: ais.length > 0, ais, since };
+}
+function renderOverdueState() {
+  const curOv = roomOverdueInfo(currentRoom());
+  const chat = $("chat");
+  if (chat) chat.classList.toggle("overdue", curOv.overdue);
 }
 function roomStatusOf(r) {
   var ais = ["뮤즈", "황PM", "최선임", "탄야깐", "문대리", "홍대리"];
@@ -980,9 +1002,11 @@ function renderRooms() {
       const rtime = fmtRoomTime(r.last_message_ts);
       const aiBadge = roomAutoAis(r).length ? '<span class="rai">' + esc(roomAutoAis(r).join("·")) + '</span>' : '';
       const st = roomStatusOf(r);
+      const ov = roomOverdueInfo(r);
       const stBadge = '<span class="rstatus ' + esc(st.kind) + '">' + esc(st.label) + '</span>' +
+        (ov.overdue ? '<span class="rstatus overdue">10분+ 무응답 (' + esc(ov.ais.join("·")) + ')</span>' : '') +
         (st.waiting_reply ? '<span class="rstatus waiting">답변 대기</span>' : '');
-      return '<button type="button" class="roomItem' + (on ? " on" : "") + '" data-room-id="' + esc(r.id) + '" onclick="pickRoom(this.dataset.roomId)" onpointerdown="startRoomLongPress(event, this)" oncontextmenu="return false">' +
+      return '<button type="button" class="roomItem' + (on ? " on" : "") + (ov.overdue ? " overdue" : "") + '" data-room-id="' + esc(r.id) + '" onclick="pickRoom(this.dataset.roomId)" onpointerdown="startRoomLongPress(event, this)" oncontextmenu="return false">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
         '<span class="tx"><span class="rtop"><b>' + esc(r.name) + (r.notice ? " 📌" : "") + '</b>' +
         aiBadge + stBadge + '</span>' +
@@ -1691,6 +1715,7 @@ async function tick(forceMeta) {
       jobs.push(loadRooms().catch(() => {}), loadMembers());
     }
     await Promise.all(jobs);
+    renderOverdueState();
     if (state.online !== true) {
       state.online = true;
       setStatus("ok", "연결됨 · 4초 자동 갱신");

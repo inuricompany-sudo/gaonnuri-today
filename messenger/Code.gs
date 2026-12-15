@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 23;
+var CODE_VERSION = 24;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -446,9 +446,29 @@ function enrichRooms_(rooms, reader) {
         image_urls: imageUrls_(row.image_urls, row.image_url)
       };
     }
-    if (rdr) {
-      if (!msgsByRoom[rid]) msgsByRoom[rid] = [];
-      msgsByRoom[rid].push({ ts: ts, author: str_(row.author || '') });
+    if (!msgsByRoom[rid]) msgsByRoom[rid] = [];
+    msgsByRoom[rid].push({ ts: ts, author: str_(row.author || '') });
+  }
+
+  var pendPings = allPendingPings_();
+  var overdueByRoom = {};
+  for (var pi = 0; pi < pendPings.length; pi++) {
+    var p = pendPings[pi];
+    var prid = str_(p.room_id);
+    var pt = str_(p.target_ai);
+    var pts = num_(p.created_at);
+    if (!prid || !pt || !pts) continue;
+    var rlist = msgsByRoom[prid] || [];
+    var replied = false;
+    for (var rj = 0; rj < rlist.length; rj++) {
+      if (rlist[rj].author === pt && rlist[rj].ts > pts) { replied = true; break; }
+    }
+    if (!replied) {
+      if (!overdueByRoom[prid]) overdueByRoom[prid] = { since: pts, ais: [pt] };
+      else {
+        if (pts < overdueByRoom[prid].since) overdueByRoom[prid].since = pts;
+        if (overdueByRoom[prid].ais.indexOf(pt) < 0) overdueByRoom[prid].ais.push(pt);
+      }
     }
   }
 
@@ -484,6 +504,9 @@ function enrichRooms_(rooms, reader) {
     copy.status_kind = st.kind;
     copy.status_label = st.label;
     copy.waiting_reply = !!st.waiting_reply;
+    var ov = overdueByRoom[r.id] || null;
+    copy.overdue_since = ov ? ov.since : 0;
+    copy.overdue_ais = ov ? ov.ais : [];
     return copy;
   });
 
