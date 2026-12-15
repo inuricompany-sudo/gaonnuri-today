@@ -10,6 +10,18 @@
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
        → [오늘] 체크 구분(실근무/카드만/소급)·모달 '지난 날짜 소급 추가'에서 tag 를 골라 서버로 함께 보냅니다.
        기본값(tag '')은 지금까지와 똑같이 실근무=바우처입니다. -->
+  <!-- v68 (2026-12-15 이예찬 님 지시 · 황PM 재배치):
+       ① 바우처(카드체크) 일수 ↔ 실근무(급여) 일수를 나눠 셉니다
+          — '(카드)'·'(소급)' 으로 찍은 날은 바우처에만 오르고 급여·명세서 일수에서는 빠집니다.
+       ② 캘린더·[배정정보] 어느 칸이든 '[종료미정]'·'[연기]' 표기가 있으면
+          [종료] 탭 목록·endToday·빨간 경고(miss)에서 뺍니다. (표기를 지우면 정상 종료로 돌아옴)
+       ③ [오늘]·[종료]·[예정] 모든 줄이 body 의 같은 열 폭(--mw·--carecol)을 써서
+          관리사 이름이 탭을 바꿔도 같은 세로라인에 섭니다 (2인 서비스·쌍둥이 줄 포함). -->
+  <!-- v69 (2026-12-15 @뮤즈 교차검수 반영):
+       카드 기록이 있는 관리사(voucher > 0, 카드 집계에 포함)는 급여 일수를 work 값 그대로(0 포함) 씁니다.
+       — 실근무 0일이고 '(카드)'·'(소급)'만 있는 관리사가 || 폴백([배정정보] days·term·totalDays)으로
+         급여 일수가 되살아나는 것을 막습니다. 카드 기록이 전혀 없는 산모/관리사의 폴백은 그대로입니다.
+       — 그런 관리사의 [종료] 칩은 흐린 색(.zero)으로 두고, 명세서 기본사항은 '기본급 0원 — 급여 대상 아님'으로 적습니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -33,10 +45,18 @@
        (행 안쪽 폭 - 📩26 - 간격8 - 체크26 - 간격8) 의 34% = 34% - 23.12px */
     /* v65 (2026-12-11 이예찬 님 지시): 오늘 줄 오른쪽 끝에 '근무일수/총일수'(00/00) 한 칸.
        새 칸 폭(--dys 34px)은 산모·관리사 칸(--mw)에서 조금만 덜어 와 이름이 잘리지 않게 합니다. */
-    .row{--g:8px;--sms:26px;--chk:26px;--dys:34px;
+    /* ── v68 (2026-12-15 이예찬 님 지시): 관리사 이름 세로라인 맞춤 ─────────────
+       "업데이트 하는 김에 이소원의 이름이 다른 관리사와 세로라인을 맞출 수 있도록 조치도 해주고"
+       [오늘] 은 31%-18px, [종료]·[예정] 은 27.5% 로 열 폭을 따로 잡고 있어서, 탭을 바꾸면
+       관리사 이름이 36px(390px 폰) ~ 106px(PC) 옆으로 튀었습니다.
+       → 열 폭 변수를 body 한 곳에 두고 .row · .row.twin · .cdws · .pws 가 모두 같은 식을 씁니다.
+         (세 곳 모두 안쪽 폭이 같아 — 390px 에서 348px — 이름이 정확히 같은 x 에서 시작합니다) */
+    body{--g:8px;--sms:26px;--chk:26px;--dys:34px;
       --side:calc(var(--sms) + var(--g) + var(--chk) + var(--g) + var(--dys) + var(--g));
       --mw:calc(31% - 18px);
-      display:grid;grid-template-columns:var(--mw) minmax(6px,1fr) var(--mw) var(--sms) var(--chk) var(--dys);
+      /* v68: 관리사 칸 + 📩 + 체크 + 일수 = 한 덩어리 폭 (2인 서비스 줄과 같은 식) */
+      --carecol:calc(var(--mw) + var(--side))}
+    .row{display:grid;grid-template-columns:var(--mw) minmax(6px,1fr) var(--mw) var(--sms) var(--chk) var(--dys);
       column-gap:var(--g);align-items:center;
       background:#fff;border:1px solid #e8eae6;border-radius:12px;
       padding:9px 10px;margin:0 10px 7px;min-height:46px}
@@ -128,6 +148,21 @@
     .chip .ctag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:0 4px;line-height:1.6;white-space:nowrap}
     .chip .ctag.tagcard{background:#fdf3e0;color:#8a5300}
     .chip .ctag.tagretro{background:#e8eef6;color:#2f4f6f}
+    /* ── v68 (2026-12-15): 바우처와 실근무(급여)를 눈으로도 나눕니다 ──
+       [오늘] 줄 관리사 이름 옆 — 오늘 그 산모 카드가 '(카드)'·'(소급)' 으로 찍힌 날에만 붙습니다.
+       (급여에서는 빠지는 날이라, 다음 체크를 잘못 찍지 않도록 이름 옆에서 바로 보이게) */
+    .care .cktag{margin-left:3px;font-size:9.5px;font-weight:800;border-radius:6px;padding:0 4px;
+      line-height:1.6;white-space:nowrap;vertical-align:1px}
+    .care .cktag:empty{display:none}
+    .care .cktag.tagcard{background:#fdf3e0;color:#8a5300}
+    .care .cktag.tagretro{background:#e8eef6;color:#2f4f6f}
+    /* [종료] 줄 — 바우처 일수와 급여 일수가 다를 때만 한 줄로 알려 줍니다. */
+    .cdvx{margin-top:4px;font-size:10.5px;font-weight:700;color:#8a5300;line-height:1.45;
+      background:#fdf7ec;border:1px solid #f0e3cb;border-radius:8px;padding:3px 7px;word-break:keep-all}
+    /* 종료일 미정([종료미정]·[연기]) 산모 — 빨강 대신 회색 안내 */
+    .mother.hold{color:#5f6368;font-weight:600}
+    .holdtag{flex:0 0 auto;font-size:9.5px;font-weight:800;border-radius:6px;padding:1px 4px;line-height:1.4;
+      white-space:nowrap;background:#eef0ed;color:#5f6368}
     /* v16: 모달의 '일반' 배지 (쌍둥이 배지와 같은 모양) */
     .nbadge{font-size:10px;font-weight:700;color:#2f4f6f;background:#e8eef6;border-radius:6px;
       padding:1px 5px;line-height:1.4}
@@ -187,6 +222,15 @@
     .mcount b{font-size:16px;color:#2e6b2e;margin:0 1px}
     .mbreak{font-size:12px;color:#70757a;line-height:1.5}
     .mnote{font-size:11.5px;color:#9aa09a;margin-top:2px;line-height:1.5}
+    /* ── v68: 모달의 관리사별 바우처·급여 일수 (바우처에만 오른 날을 빼고 보여 줍니다) ── */
+    .mdsplit{border:1px solid #e4eae2;border-radius:10px;padding:7px 10px;margin:4px 0 6px;background:#fff}
+    .mdsplit .mdt{font-size:11px;font-weight:800;color:#5f6368;margin-bottom:3px}
+    .spline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding:3px 0;font-size:12.5px}
+    .spline+.spline{border-top:1px dashed #eef0ed}
+    .spline .sn{font-weight:700;color:#3c4043;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .spline .sv{flex:0 0 auto;color:#5f6368;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .spline .sv b{color:#202124}
+    .spline .sv b.less{color:#8a5300}
     .mlisthead{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;color:#70757a;
       margin:12px 2px 0;padding-top:10px;border-top:1px solid #eef0ed}
     .mday{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f3ef;font-size:13px}
@@ -375,20 +419,24 @@
     /* v62.3: 근무쌍 줄의 열 위치를 [오늘] 줄과 같게 맞춥니다.
        [오늘] 은 산모칸 27.5% · 연결선 21% · 관리사칸이 53% 지점에서 시작(390px 기준).
        예전 33%+1fr 로는 관리사 이름이 39% 지점에서 시작해 탭을 바꿀 때마다 선 길이가 달라 보였습니다. */
-    .cdws{display:grid;grid-template-columns:minmax(0,27.5%) minmax(8px,1fr) minmax(0,47%);
-      align-items:start;column-gap:7px;min-width:0}
+    .cdws{display:grid;grid-template-columns:var(--mw) minmax(8px,1fr) var(--carecol);
+      align-items:start;column-gap:var(--g);min-width:0}
     .cdws .cm{text-align:right;font-size:13.5px;font-weight:600;color:#202124;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis;min-width:0}
     .cdws .cdline{height:2px;background:#ccd1cb;border-radius:2px;min-width:8px;margin-top:9px}
     /* v62.4: 카드가 찍힌 관리사가 여럿이면 이름이 다음 줄로 접히게 합니다(넘쳐 잘리지 않게).
        이름+구분점을 한 묶음(.cdunit)으로 두어 구분점만 다음 줄에 남는 일이 없게 합니다. */
-    .cdws .cdcwrap{display:flex;align-items:flex-start;flex-wrap:wrap;gap:1px 0;min-width:0}
-    .cdws .cdunit{display:inline-flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
+    /* v68 (2026-12-15 이예찬 님 지시): 관리사가 둘 이상이면 한 줄에 하나씩 내려 씁니다.
+       예전에는 '이명숙 · 이소원' 처럼 옆으로 붙어서 두 번째 관리사 이름만 세로라인이 어긋났습니다.
+       → [오늘] 쌍둥이 줄처럼 한 명씩 쌓아, 모든 관리사 이름이 같은 x 에서 시작하게 합니다. */
+    .cdws .cdcwrap{display:grid;grid-auto-rows:auto;gap:1px 0;min-width:0}
+    .cdws .cdunit{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
     .cdws .cdcare{flex:0 1 auto;min-width:0;max-width:100%;font-family:inherit;font-size:13.5px;font-weight:600;color:#3c4043;
       background:none;border:0;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
       cursor:pointer;display:inline-flex;align-items:center;gap:2px;text-align:left}
     .cdws .cdcare:active{opacity:.5}
     .cdws .cdcare.cardonly{color:#b0b6b0}
+    .cdws .cdcare.zero{color:#9aa0a6}   /* v69: 근무표에 카드·소급 기록만 있어 실근무 0일 — 흐리게 */
     .cdws .cdcare.pending{color:#9aa0a6;cursor:default}
     .cdws .cdcare.none{color:#9aa0a6;font-size:13px;font-weight:600;cursor:default}
     .cdmeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -444,8 +492,8 @@
        둘째 줄: 시작일·기간 + 바우처·계약서·예약금·자부담 배지
        (v31 의 두 줄 구성에서 관리사를 이름 밑 작은 글씨에서 연결선 건너편으로 옮겨,
         [오늘] 탭과 같은 눈으로 읽히게 했습니다.) */
-    .pcard .pws{display:grid;grid-template-columns:minmax(0,27.5%) minmax(8px,1fr) minmax(0,47%);
-      align-items:center;column-gap:7px;min-width:0}
+    .pcard .pws{display:grid;grid-template-columns:var(--mw) minmax(8px,1fr) var(--carecol);
+      align-items:center;column-gap:var(--g);min-width:0}
     .pcard .pname{text-align:right;font-size:13.5px;font-weight:600;color:#202124;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis;min-width:0}
     .pcard .pline{height:2px;background:#ccd1cb;border-radius:2px;min-width:8px}
@@ -977,11 +1025,27 @@
         el.textContent = daysText_(el.getAttribute('data-m'), el.getAttribute('data-n') || '',
           el.getAttribute('data-x') === '1');
       }
+      paintTodayTags_();   // v68: 오늘 카드 표기((카드)/(소급))도 같이 채웁니다
+    }
+    /* ── v68: [오늘] 줄 관리사 이름 옆 오늘 카드 표기 ─────────────
+       카드 집계(motherStats)는 목록보다 늦게 오므로, 칸을 먼저 두고 도착하면 글자만 채웁니다.
+       바우처용으로만 찍힌 날(카드만·소급)이 급여에 섞이지 않는다는 것을 이름 옆에서 바로 보이게. */
+    function paintTodayTags_() {
+      var els = document.querySelectorAll('.care[data-idx]'), i, el, it, tag, sp;
+      for (i = 0; i < els.length; i++) {
+        el = els[i];
+        sp = el.querySelector('.cktag');
+        if (!sp) continue;
+        it = (DATA.items || [])[Number(el.getAttribute('data-idx'))];
+        tag = it ? (todayTagOf_(it.mother, it.caregiver) || it.ckTag || '') : '';
+        sp.textContent = tag || '';
+        sp.className = 'cktag' + (tag ? ' ' + tagCls_(tag) : '');
+      }
     }
     function daysHtml_(it) {
       var m = (it && it.mother) || '';
       if (!m) return '<span class="days"></span>';
-      return '<span class="days" data-m="' + esc(m) + '" data-n="' + esc(it.note || '') + '"' +
+      return '<span class="days" title="바우처(카드체크) 기준 근무일수/총일수" data-m="' + esc(m) + '" data-n="' + esc(it.note || '') + '"' +
         (it.isNormal ? ' data-x="1"' : '') + '></span>';
     }
 
@@ -1133,6 +1197,110 @@
       }
       return '';
     }
+
+    /* ══ v68 (2026-12-15 이예찬 님 지시): 바우처(카드체크) ↔ 실근무(급여) 분리 ═════════
+       "산모기준 바우처 상으로는 이소원·이명숙이 각각 20일씩 근무한걸로 되지만
+        급여계산은 이명숙 20일, 이소원이 19일이 된다는거야 … 결론은 카드체크와 실제근무는 다를 수 있다"
+
+       근무표 한 칸에는 바우처용으로만 찍은 날이 '(카드)'·'(소급)' 꼬리로 섞여 들어옵니다.
+         · '(카드)' — 출근 없이 카드만 찍은 날                    → 바우처 O · 급여 X
+         · '(소급)' — 지난 근무를 다른 관리사 이름으로 카드만 찍은 날 → 바우처 O · 급여 X
+       그래서 세는 곳을 두 갈래로 나눕니다.
+         · 바우처 일수 = 그 칸에 적힌 그대로 (산모·보건소 기준 — 앱 일수·[종료] 탭 표기)
+         · 급여 일수   = 꼬리 없는 실근무만 (급여명세서 기본사항·근무일수)
+       서버는 이미 '산모명(카드)'·'산모명(소급)' 으로 적어 주므로(v67) 프론트에서 나눠 셀니다. */
+    var DAY_SEP_ = ' · ';
+    /* 근무표 한 칸('이소원(소급) · 이명숙') → [{name:'이소원', tag:'(소급)'}, {name:'이명숙', tag:''}] */
+    function dayParts_(care) {
+      var parts = String(care == null ? '' : care).split(DAY_SEP_), out = [], i, p;
+      for (i = 0; i < parts.length; i++) {
+        p = tagSplit_(parts[i]);
+        if (p.name) out.push(p);
+      }
+      return out;
+    }
+    /* 그 칸에서 실제로 출근한(급여에 셈하는) 관리사 이름만 */
+    function workNames_(care) {
+      var ps = dayParts_(care), out = [], i;
+      for (i = 0; i < ps.length; i++) if (!ps[i].tag && out.indexOf(ps[i].name) < 0) out.push(ps[i].name);
+      return out;
+    }
+    /* 한 산모의 카드 기록을 관리사별로 — {list:[{name,voucher,work,card,retro,first,last}], by:{이름:행}} */
+    function daySplit_(mother, startIso, endIso) {
+      var st = (DATA.motherStats || {})[mother], days = (st && st.days) || [], by = {}, out = [], i, j, iso, ps, nm, r;
+      var fromM = startIso ? String(startIso).slice(0, 7) : '', toM = endIso ? String(endIso).slice(0, 7) : '';
+      for (i = 0; i < days.length; i++) {
+        iso = dayIso_(days[i], startIso || endIso);
+        if (fromM && iso.slice(0, 7) < fromM) continue;
+        if (toM && iso.slice(0, 7) > toM) continue;
+        ps = dayParts_(days[i].care);
+        for (j = 0; j < ps.length; j++) {
+          nm = ps[j].name;
+          r = by[nm];
+          if (!r) { r = by[nm] = { name: nm, voucher: 0, work: 0, card: 0, retro: 0, first: iso, last: iso }; out.push(r); }
+          r.voucher++;
+          if (ps[j].tag === '(카드)') r.card++;
+          else if (ps[j].tag === '(소급)') r.retro++;
+          else r.work++;
+          if (iso < r.first) r.first = iso;
+          if (iso > r.last) r.last = iso;
+        }
+      }
+      return { list: out, by: by };
+    }
+    /* 바우처 일수와 급여 일수가 다를 때만 — '바우처 20일 · 급여 19일 (소급 1일 제외)' */
+    function dayGapText_(r) {
+      if (!r || r.voucher === r.work) return '';
+      var why = [];
+      if (r.card) why.push('카드만 ' + r.card + '일');
+      if (r.retro) why.push('소급 ' + r.retro + '일');
+      return '바우처 ' + r.voucher + '일 · 급여 ' + r.work + '일' + (why.length ? ' (' + why.join(' · ') + ' 제외)' : '');
+    }
+
+    /* ── v68 (2026-12-15 이예찬 님 지시): 종료일 미정 산모는 [종료] 탭·빨강에서 빼기 ──
+       "이은주 산모의 경우 마지막 근무일이 확정되지 않았어. 이러한 예외상황에서 이은주가
+        종료탭에 뜨지 않고 빨갛게 표시되지 않을 방법을 찾아봐"
+       캘린더 제목·설명이나 [배정정보] 비고 등 어느 칸에든 아래 표기가 있으면
+       '종료가 확정되지 않은 산모'로 보고 ① [종료] 탭 목록 제외 ② endToday·빨간 경고 제외.
+       (표기를 지우고 실제 종료일이 잡히면 그대로 정상 종료로 돌아옵니다)
+       · [종료미정] · [연기]  (대괄호 없이 '종료미정' 만 적어도 인식) */
+    var HOLD_RE = /\[\s*종료\s*미정\s*\]|\[\s*연기\s*\]|종료\s*미정/;
+    function holdText_(s) { return HOLD_RE.test(String(s == null ? '' : s)); }
+    /* 그 자료(한 줄·한 칸) 어디에든 표기가 있는지 — 서버가 어느 칸에 담아 보내든 잡히게 글자를 훑습니다. */
+    function objHold_(o) {
+      if (o == null) return false;
+      if (typeof o === 'string') return holdText_(o);
+      if (typeof o !== 'object') return false;
+      var k, v;
+      for (k in o) {
+        if (!o.hasOwnProperty(k)) continue;
+        v = o[k];
+        if (typeof v === 'string') { if (holdText_(v)) return true; }
+        else if (v && typeof v === 'object') { if (objHold_(v)) return true; }
+      }
+      return false;
+    }
+    /* 그 산모에 대해 지금 앱이 가진 자료([배정정보]·세 탭 목록) 어디에든 표기가 있는지 */
+    function motherHold_(mother) {
+      if (!mother) return false;
+      if (objHold_((DATA.motherAssign || {})[mother])) return true;
+      var src = [ALL.today, ALL.ended, ALL.upcoming], i, j, a, arr, k;
+      for (i = 0; i < src.length; i++) {
+        if (!src[i]) continue;
+        a = [src[i].items || [], src[i].startsNext || [], src[i].continuing || [], src[i].closeDocs || []];
+        for (j = 0; j < a.length; j++) {
+          arr = a[j];
+          for (k = 0; k < arr.length; k++) {
+            if (arr[k] && arr[k].mother === mother && objHold_(arr[k])) return true;
+          }
+        }
+      }
+      return false;
+    }
+    function isHeld_(it) { return !!it && (objHold_(it) || motherHold_(it.mother)); }
+    /* 오늘 종료인가 — 종료일 미정 산모는 종료로 보지 않습니다 */
+    function endToday_(it) { return !!(it && it.endToday) && !isHeld_(it); }
+
     function tagButtons_(tags, cur, attr) {
       var h = '', i;
       for (i = 0; i < tags.length; i++) {
@@ -1271,7 +1439,8 @@
       if (lt && typeof lt === 'object' && !general) {   // v66: 일반산모는 종료안내문을 보내지 않으므로 빨강으로 만들지 않음
         var ltWait = (lt.state === 'wait') || (docState_('letter', lt.text || '') === DOC_SENT);
         if (ltWait) sent = true;
-        else if (!lt.done && it.endToday) miss = true;                  // 오늘 종료인데 안내문 미발송 → 빨강
+        /* v68: 종료일 미정([종료미정]·[연기]) 산모는 오늘 종료가 아니므로 빨강으로 만들지 않습니다 */
+        else if (!lt.done && endToday_(it)) miss = true;                  // 오늘 종료인데 안내문 미발송 → 빨강
       }
       if (miss) return 'miss';
       if (sent) return 'sent';
@@ -1310,15 +1479,17 @@
       var fixed = !!it.isNormal;                       // v16: 일반 산모
       var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
       var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
-      var motherClass = 'mother tap' + (it.endToday ? ' end' : '') + momStateCls_(it);
+      var motherClass = 'mother tap' + (endToday_(it) ? ' end' : '') + (isHeld_(it) ? ' hold' : '') + momStateCls_(it);
       var motherTitle = fixed ? ' title="일반 신청 산모 · 눌러서 자세히"'
-        : (it.endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
+        : (isHeld_(it) ? ' title="종료일 미정([종료미정]/[연기]) · 종료 처리하지 않았습니다 — 눌러서 카드체크 내역"'
+        : (endToday_(it) ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"'));
       return '<div class="row">' +
         '<div class="names">' +
           '<span class="mwrap"><span class="' + motherClass + '" data-mom="' + idx + '"' + motherTitle + '>' + esc(it.mother) + '</span>' +
           vTag_(it.voucher) + '</span>' +
           '<span class="line"></span>' +
-          '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) + badge + '</button>' +
+          '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) +
+            '<span class="cktag"></span>' + badge + '</button>' +
         '</div>' +
         '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
         chkHtml(it, idx) +
@@ -1338,16 +1509,18 @@
         var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
         var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
         lines += '<div class="tline">' +
-          '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) + badge + '</button>' +
+          '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) +
+            '<span class="cktag"></span>' + badge + '</button>' +
           '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
           chkHtml(it, idx) +
           daysHtml_(it) +
         '</div>';
       }
       var gfixed = !!group[0].isNormal;
-      var motherClass = 'mother tap' + (group[0].endToday ? ' end' : '') + momStateCls_(group[0]);
+      var motherClass = 'mother tap' + (endToday_(group[0]) ? ' end' : '') + (isHeld_(group[0]) ? ' hold' : '') + momStateCls_(group[0]);
       var motherTitle = gfixed ? ' title="일반 신청 산모 · 눌러서 자세히"'
-        : (group[0].endToday ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"');
+        : (isHeld_(group[0]) ? ' title="종료일 미정([종료미정]/[연기]) · 종료 처리하지 않았습니다 — 눌러서 카드체크 내역"'
+        : (endToday_(group[0]) ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"'));
       return '<div class="row twin">' +
         '<div class="mcell">' +
           '<span class="mline"><span class="' + motherClass + '" data-mom="' + startIdx + '"' + motherTitle + '>' + esc(group[0].mother) + '</span>' +
@@ -1765,63 +1938,89 @@
       var end = endDate || as.end || last || '';
       return { start: start, end: end };
     }
-    /* 근무기간 안에서 카드가 찍힌 관리사별 일수 — [{name, days, first, last}] (일수 많은 순)
+    /* 근무기간 안에서 카드가 찍힌 관리사별 일수 — [{name, days, work, card, retro, first, last}] (실근무 많은 순)
        기간 경계는 '날짜'가 아니라 '달'로 봅니다 — 근무표 카드는 실제 출근 기록이라
        관리현황의 시작·종료일이 하루이틀 늦게 고쳐진 경우(예: 종료 다음 날 카드)도 놓치지 않게.
+       v68: days = 바우처(카드체크) 일수 · work = 실근무(급여) 일수.
+            '(카드)'·'(소급)' 칸은 이름에서 떼어 내 같은 관리사로 묶고, work 에서는 뺀다.
+            (예전에는 '이소원(소급)' 이 별도 관리사처럼 잡혀 그 하루가 급여명세서에 섞였습니다)
        카드 기록이 아직 없으면 null (부르는 쪽이 예전처럼 [배정정보]로 물러납니다) */
     function endCareRows_(mother, endDate) {
       var st = (DATA.motherStats || {})[mother];
       if (!st || !st.days || !st.days.length) return null;
-      var per = carePeriod_(mother, endDate), byName = {}, out = [], i, j, day, iso, names, nm, r;
-      var fromM = per.start ? per.start.slice(0, 7) : '', toM = per.end ? per.end.slice(0, 7) : '';
-      for (i = 0; i < st.days.length; i++) {
-        day = st.days[i];
-        iso = dayIso_(day, per.start || per.end);
-        if (fromM && iso.slice(0, 7) < fromM) continue;
-        if (toM && iso.slice(0, 7) > toM) continue;
-        names = payCareNames_(day.care);
-        for (j = 0; j < names.length; j++) {
-          nm = names[j];
-          r = byName[nm];
-          if (!r) {
-            r = byName[nm] = { name: nm, days: 0, first: iso, last: iso };
-            out.push(r);
-          }
-          r.days++;
-          if (iso < r.first) r.first = iso;
-          if (iso > r.last) r.last = iso;
-        }
+      var per = carePeriod_(mother, endDate), out = [], i, r;
+      var split = daySplit_(mother, per.start, per.end);
+      for (i = 0; i < split.list.length; i++) {
+        r = split.list[i];
+        out.push({ name: r.name, days: r.voucher, work: r.work, card: r.card, retro: r.retro,
+                   first: r.first, last: r.last });
       }
       if (!out.length) return null;
-      out.sort(function (a, b) { return (b.days - a.days) || (a.first < b.first ? -1 : (a.first > b.first ? 1 : 0)); });
+      out.sort(function (a, b) {
+        return (b.work - a.work) || (b.days - a.days) || (a.first < b.first ? -1 : (a.first > b.first ? 1 : 0));
+      });
       return out;
     }
-    /* 관리사 한 명의 전체 출근일(이월 포함) — 카드 기록에서 그 이름의 일수 */
+    /* 관리사 한 명의 급여 일수(이월 포함) — 카드 기록 중 실근무(꼬리 없는 날)만 */
     function payDaysWhole_(mother, care) {
+      var b = String(care == null ? '' : care).trim(), sp;
       var rows = endCareRows_(mother, '');
       if (!rows) return 0;
-      var b = String(care == null ? '' : care).trim(), i;
+      var i;
+      for (i = 0; i < rows.length; i++) if (rows[i].name === b) return rows[i].work;
+      /* 이름 표기가 살짝 다른 경우(괄호 뗀 이름) 대비 */
+      sp = daySplit_(mother, '', '');
+      if (sp.by[b]) return sp.by[b].work;
+      return 0;
+    }
+    /* 그 산모의 바우처(카드체크) 일수 — 급여 일수와 나란히 보여 줄 때 */
+    function voucherDaysFor_(mother, care) {
+      var b = String(care == null ? '' : care).trim();
+      var rows = endCareRows_(mother, ''), i;
+      if (!rows) return 0;
       for (i = 0; i < rows.length; i++) if (rows[i].name === b) return rows[i].days;
       return 0;
     }
+    /* ── v69 (2026-12-15 @뮤즈 교차검수 반영): 카드 기록이 있는 관리사의 급여 일수 = work 그대로 ──
+       실근무 0일이고 '(카드)'·'(소급)' 칸만 있는 관리사는 work = 0 입니다. 그런데 0 을 '값 없음'으로
+       보는 || 폴백(payDaysFor_·[배정정보] days1·days2·term·totalDays)이 이어지면 급여 일수가 되살아납니다.
+       → 카드 기록에 그 이름이 있으면(voucher > 0, 곧 카드 집계에 포함) work 를 0 포함 그대로 돌려주고,
+         카드 기록이 전혀 없는 관리사만 null 을 돌려주어 예전 [배정정보] 폴백을 그대로 쓰게 합니다. */
+    function cardWork_(mother, care) {
+      var b = String(care == null ? '' : care).trim();
+      if (!b) return null;
+      var rows = endCareRows_(mother, ''), i;
+      if (rows) {
+        for (i = 0; i < rows.length; i++) {
+          if (rows[i].name !== b) continue;
+          if (Number(rows[i].days) > 0) return Number(rows[i].work) || 0;   // 카드 집계에 포함된 관리사
+          return null;
+        }
+      }
+      var sp = daySplit_(mother, '', '');
+      if (sp.by[b] && Number(sp.by[b].voucher) > 0) return Number(sp.by[b].work) || 0;
+      return null;      // 카드 기록 없음 — 부르는 쪽이 [배정정보]로 물러납니다
+    }
     /* 그 산모의 카드 기록을 달별로 — 기본사항 시트에 '11월 10일 + 12월 5일 = 15일' 안내용
-       care 를 주면 그 관리사의 날만 셀니다(관리사가 둘인 산모에서 총일수와 섞이지 않게). */
+       care 를 주면 그 관리사의 날만 셀니다(관리사가 둘인 산모에서 총일수와 섞이지 않게).
+       v68: 급여 기준이므로 '(카드)'·'(소급)' 칸은 빼고 셈합니다. */
     function careMonthBreak_(mother, start, end, care) {
       var st = (DATA.motherStats || {})[mother];
       if (!st || !st.days || !st.days.length) return null;
       var want = String(care == null ? '' : care).trim();
-      var bm = {}, months = [], i, j, iso, m, names, hit;
+      var bm = {}, months = [], i, j, iso, m, parts2, hit;
       var fromM = start ? start.slice(0, 7) : '', toM = end ? end.slice(0, 7) : '';
       for (i = 0; i < st.days.length; i++) {
         iso = dayIso_(st.days[i], start || end);
         if (fromM && iso.slice(0, 7) < fromM) continue;
         if (toM && iso.slice(0, 7) > toM) continue;
-        if (want) {
-          names = payCareNames_(st.days[i].care);
-          hit = false;
-          for (j = 0; j < names.length; j++) if (names[j] === want) hit = true;
-          if (!hit) continue;
+        parts2 = dayParts_(st.days[i].care);
+        hit = false;
+        for (j = 0; j < parts2.length; j++) {
+          if (parts2[j].tag) continue;                       // v68: 카드만·소급은 급여 일수에서 뺌
+          if (!want || parts2[j].name === want) hit = true;
         }
+        if (!hit) continue;
         m = Number(st.days[i].m);
         if (!bm[m]) { bm[m] = 0; months.push(m); }
         bm[m]++;
@@ -1840,24 +2039,39 @@
     function payDateShort_(iso) { return pDate_(iso).replace(/^\d{2}\./, ''); }
     function won_(n) { return Number(n || 0).toLocaleString('ko-KR'); }
 
-    /* 기본사항 — 입력 o 의 값이 우선, 없으면 [배정정보]·카드체크 집계에서 */
+    /* 기본사항 — 입력 o 의 값이 우선, 없으면 [배정정보]·카드체크 집계에서
+       v68: days(급여 일수)는 실근무만 — '(카드)'·'(소급)' 으로 찍은 날은 빠집니다.
+            vdays 는 같은 관리사의 바우처(카드체크) 일수라 둘을 나란히 보여 줍니다. */
     function payInfo_(o) {
       var as = payAssign_(o.mother) || {};
       var start = o.start || as.start || '';
       var end = o.end || as.end || '';
       /* v62.4: 명세서 일수는 달이 아니라 '그 산모에게 출근한 날 전체' — 카드 기록에서 그 관리사 일수 */
       var days = Number(o.days || 0) || payDaysWhole_(o.mother, o.care) || payDaysFor_(o.mother, o.care);
+      var vdays = voucherDaysFor_(o.mother, o.care);
       var term = String(o.term == null ? '' : o.term).trim();
-      if (!days && /^\d+$/.test(term)) days = Number(term);
-      if (!days) {
-        var st = (DATA.motherStats || {})[o.mother];
-        if (st && st.totalDays) days = Number(st.totalDays);
+      /* v69 (@뮤즈 교차검수): 카드 기록이 있는 관리사는 work 값을 그대로 — 0일도 0일로 둡니다.
+         (예전에는 0 을 '값 없음'으로 보고 [배정정보] days·term·totalDays 로 올라가 급여 일수가 되살아났습니다) */
+      var cwork = cardWork_(o.mother, o.care);
+      var fromCards = (cwork !== null);
+      if (fromCards) days = cwork;
+      if (!fromCards) {
+        if (!days && /^\d+$/.test(term)) days = Number(term);
+        if (!days) {
+          var st = (DATA.motherStats || {})[o.mother];
+          if (st && st.totalDays) days = Number(st.totalDays);
+        }
       }
       var month = payMonth_(end) || payMonth_(start) || payMonth_((DATA.today || {}).date) || payMonth_(VIEW.date) || '';
-      var note = String(o.mother || '') + '산모님' + (days ? (' ' + days + '일근무 ' + PAY_RATE + '*' + days) : '');
+      /* v69: 카드·소급 기록만 있어 실근무 0일이면 비고에 그 사실을 적어 둘니다(급여 0원의 이유). */
+      var zeroNote = (fromCards && !days) ? (vdays ? ('— 바우처 ' + vdays + '일은 (카드)·(소급) 기록이라 급여에서 제외') : '— 급여 대상 아님') : '';
+      var note = String(o.mother || '') + '산모님' + (days ? (' ' + days + '일근무 ' + PAY_RATE + '*' + days) : '') +
+        (vdays && vdays !== days ? (' (바우처 ' + vdays + '일 중 실근무 ' + days + '일)') : '') +
+        (zeroNote ? (' ' + zeroNote) : '');
       return {
         name: String(o.care || '').trim(), mother: String(o.mother || '').trim(),
-        start: start, end: end, days: days, term: term, month: month,
+        start: start, end: end, days: days, vdays: vdays, term: term, month: month,
+        fromCards: fromCards,
         base: days ? days * PAY_RATE : 0,
         full: days >= PAY_FULL_MIN ? PAY_FULL : 0,
         /* v62.4: 이월 산모는 달별 출근일을 같이 보여 줍니다 — 명세서 기준이 '월'이 아님을 확인 */
@@ -1923,14 +2137,25 @@
       if (p.start) term.push(pDate_(p.start) + ' 시작');
       if (p.end) term.push(pDate_(p.end) + ' 종료');
       if (p.days) term.push(p.days + '일');
+      else if (p.fromCards) term.push('실근무 0일');     // v69: 카드 기록은 있지만 급여에 셈할 날이 없음
       else if (p.term) term.push(pTerm_(p.term));
       var rows = '<div class="payrow"><span class="k">산모</span><span class="v">' + esc(p.mother || '—') + '</span></div>' +
         '<div class="payrow"><span class="k">근무</span><span class="v">' + esc(term.join(' · ') || '시트에서 확인') + '</span></div>' +
+        /* v68: 바우처 일수와 급여 일수가 다르면 그 차이를 명세서 기본사항에도 적어 둡니다. */
+        (p.vdays && p.vdays !== p.days
+          ? '<div class="payrow"><span class="k">바우처(카드체크)</span><span class="v">' + esc(p.vdays) + '일 ' +
+            '<small>' + (p.days ? '급여에서 ' + esc(p.vdays - p.days) + '일 제외'
+                                : '전부 (카드)·(소급) 기록 — 급여일수 0일') + '</small></span></div>'
+          : '') +
         (p.brk ? '<div class="payrow"><span class="k">월별 출근</span><span class="v">' + esc(p.brk.text) +
           ' <small>이월 합산</small></span></div>' : '');
       if (p.days) {
         rows += '<div class="payrow"><span class="k">기본급</span><span class="v">' + won_(p.base) + '원 ' +
           '<small>(' + won_(PAY_RATE) + '×' + p.days + '일)</small></span></div>';
+      } else if (p.fromCards) {
+        /* v69 (@뮤즈 교차검수): work = 0 — 기본급을 아예 빼면 오류처럼 보여서 0원과 이유를 적어 둡니다. */
+        rows += '<div class="payrow"><span class="k">기본급</span><span class="v">0원 ' +
+          '<small>실근무 0일 — 급여 대상 아님</small></span></div>';
       }
       if (p.full) rows += '<div class="payrow"><span class="k">만근수당</span><span class="v">' + won_(p.full) + '원</span></div>';
       var prev = payslipPrev_();
@@ -1960,7 +2185,11 @@
       lines.push('산모: ' + (p.mother || ''));
       if (p.start || p.end) lines.push('근무기간: ' + (p.start || '?') + ' ~ ' + (p.end || '진행 중'));
       if (p.days) lines.push('근무일수: ' + p.days + '일');
+      else if (p.fromCards) lines.push('근무일수: 실근무 0일 — 급여 대상 아님');   // v69
+      if (p.vdays && p.vdays !== p.days) lines.push('바우처(카드체크): ' + p.vdays + '일 ' +
+        (p.days ? '(급여에서 ' + (p.vdays - p.days) + '일 제외)' : '(전부 (카드)·(소급) 기록 — 급여일수 0일)'));
       if (p.base) lines.push('기본급: ' + won_(p.base) + '원 (' + won_(PAY_RATE) + '×' + p.days + '일)');
+      else if (p.fromCards) lines.push('기본급: 0원 (실근무 0일)');   // v69
       if (p.full) lines.push('만근수당: ' + won_(p.full) + '원');
       lines.push('비고: ' + (p.note || ''));
       return lines.join('\n');
@@ -2919,8 +3148,15 @@
         '<span class="ttl green">🗂 종료 서류 발송</span><span class="tsub">' + sub + '</span>' +
         '</div>';
       var genN = 0;   // v66: 일반산모(보건소 메일·종료안내문 제외) 건수
+      var holdN = 0;  // v68: 종료일 미정([종료미정]·[연기]) 건수 — [종료] 탭에서 뺀 수
       for (var i = 0; i < cd.length; i++) {
         var c = cd[i];
+        /* ── v68 (2026-12-15 이예찬 님 지시): 마지막 근무일이 확정되지 않은 산모는 [종료] 탭에 올리지 않습니다.
+           "이은주 산모의 경우 마지막 근무일이 확정되지 않았어. 이러한 예외상황에서 이은주가
+            종료탭에 뜨지 않고 빨갛게 표시되지 않을 방법을 찾아봐"
+           → 캘린더·[배정정보] 비고 등 어느 칸이든 [종료미정] 또는 [연기] 표기가 있으면
+             종료 목록에서 빼고, 아래에 몇 건을 뺐는지 적습니다. (표기를 지우면 다시 정상 종료로 올라 옵니다) */
+        if (objHold_(c) || motherHold_(c.mother)) { holdN++; continue; }
         var isTodayEnd = !!(td && c.end === td);
         /* v66 (2026-12-11 예찬님 지시): 일반산모는 보건소 메일·종료안내문을 보내지 않습니다.
            배지(미발송·서명대기) 대신 '일반산모 제외' 하나만 회색으로 두고, 아래에 몇 건인지 적습니다.
@@ -2943,10 +3179,12 @@
            (서버가 카드 기록을 같이 주면 바로 진짜 이름·일수로 누를 수 있게 그립니다.)
            이름이 같은 관리사(김용미66/73)·대타 건에서 잠깐 잘못된 이름으로 명세서를 여는 일을 막기 위해서입니다. */
         var pendingCare = !careRows && VIEW.isPast && cd.length && !(STATS_DONE['ended'] && STATS_DONE['ended'].at) && !STATS_FAILED['ended'];
-        var cItems = [], j2, cnm, cNames = [], cdays;
+        var cItems = [], j2, cnm, cNames = [], cdays, cVdays;
         if (careRows) {
-          /* v63.3: 근무표 카드 기록에서 온 이름 — 실제로 근무한 관리사 (fromCards) */
-          for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].days, fromCards: true });
+          /* v63.3: 근무표 카드 기록에서 온 이름 — 실제로 근무한 관리사 (fromCards)
+             v68: days = 바우처 일수 · work = 실근무(급여) 일수 */
+          for (j2 = 0; j2 < careRows.length; j2++) cItems.push({ name: careRows[j2].name, days: careRows[j2].work,
+            voucher: careRows[j2].days, card: careRows[j2].card, retro: careRows[j2].retro, fromCards: true });
         } else {
           cNames = payCareNames_(c.caregiver || c.care || '');
           if (!cNames.length) {
@@ -2964,16 +3202,33 @@
           } else if (pendingCare) {
             unit = '<span class="cdcare pending" title="근무표 카드를 확인하는 중 — 잠시 후 실제 카드가 찍힌 관리사로 바뀝니다">' + esc(cnm) + '</span>';
           } else {
-            cdays = Number(cItems[j2].days) || payDaysFor_(c.mother, cnm) || 0;
-            unit = '<button type="button" class="cdcare"' +
+            /* v69 (@뮤즈 교차검수): 카드 기록이 있는 관리사는 work 를 그대로 — 0일도 0일로 둡니다.
+               (예전에는 Number(0) || payDaysFor_ 로 [배정정보] 일수가 되살아났습니다) */
+            cdays = cItems[j2].fromCards
+              ? (Number(cItems[j2].days) || 0)
+              : (Number(cItems[j2].days) || payDaysFor_(c.mother, cnm) || 0);
+            cVdays = Number(cItems[j2].voucher) || 0;
+            /* v69: 실근무 0일(카드·소급 기록만)은 흐린 칩으로 두고 까닭을 title 에 적습니다 — 누르면 기본급 0원으로 열립니다. */
+            var zeroWork = !!(cItems[j2].fromCards && !cdays);
+            unit = '<button type="button" class="cdcare' + (zeroWork ? ' zero' : '') + '"' +
               ' data-pay="1" data-pm="' + esc(c.mother) + '" data-pc="' + esc(cnm) + '"' +
               ' data-ps="' + esc(per.start || '') + '" data-pe="' + esc(c.end || per.end || '') + '"' +
               ' data-pd="' + esc(cdays || '') + '"' +
-              ' title="' + esc(cnm + ' 급여명세서 — 기본사항이 채워진 채로 열립니다') + '">' +
+              ' title="' + esc(cnm + ' 급여명세서 — 기본사항이 채워진 채로 열립니다' +
+                (cVdays && cVdays !== cdays ? ' · 바우처 ' + cVdays + '일 중 실근무 ' + cdays + '일' : '') +
+                (zeroWork ? ' (실근무 0일 — 기본급 0원)' : '')) + '">' +
               esc(cnm) + '<span class="payico">🧾</span></button>';
           }
-          cChips += '<span class="cdunit">' + unit +
-            (j2 < cItems.length - 1 ? '<span class="psep">·</span>' : '') + '</span>';
+          cChips += '<span class="cdunit">' + unit + '</span>';
+        }
+        /* v68: 바우처 일수와 급여 일수가 다른 관리사만 한 줄로 — 왜 급여가 적은지 바로 보이게.
+           (선지혜 산모: 이소원 바우처 20일 · 급여 19일 (소급 1일 제외) / 이명숙 바우처 20일 · 급여 20일) */
+        var gapBits = [], gt2;
+        for (j2 = 0; j2 < cItems.length; j2++) {
+          if (!cItems[j2].fromCards) continue;
+          gt2 = dayGapText_({ voucher: Number(cItems[j2].voucher) || 0, work: Number(cItems[j2].days) || 0,
+                              card: Number(cItems[j2].card) || 0, retro: Number(cItems[j2].retro) || 0 });
+          if (gt2) gapBits.push(cItems[j2].name + ' ' + gt2);
         }
         if (!cChips) {
           /* 관리사를 알 수 없으면(서버가 안 실어 주고 [배정정보]도 아직 없을 때) 예전처럼 산모·종료일 한 줄로 그립니다. */
@@ -2997,10 +3252,14 @@
             '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
             '<span class="cdbs">' + docBadges + '</span>' +
           '</div>' +
+          (gapBits.length ? '<div class="cdvx">💳 ' + esc(gapBits.join(' / ')) + ' · 급여는 실근무 기준</div>' : '') +
           (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
-      return h + (genN ? '<div class="cdnx">일반산모 ' + genN + '건은 보건소 메일·종료안내문 대상이 아니라 빼 두었습니다.</div>' : '') + '</section>';
+      return h +
+        (holdN ? '<div class="cdnx">⏸ 종료일 미정([종료미정]·[연기]) ' + holdN + '건은 [종료] 목록에서 뺐습니다 — 확정되면 표기를 지우면 다시 올라옵니다.</div>' : '') +
+        (genN ? '<div class="cdnx">일반산모 ' + genN + '건은 보건소 메일·종료안내문 대상이 아니라 빼 두었습니다.</div>' : '') +
+        '</section>';
     }
 
     /* ── v19: 산모별 카드체크 일수·날짜별 내역은 화면이 뜬 뒤 따로 ──────
@@ -3291,6 +3550,7 @@
         mergeServerStats(r, mother);   // v15: 서버가 계산한 최신 일수로 교체
         updateCount();
         refreshModal();
+        paintDays_();   // v68: 일수·오늘 카드 표기((카드)/(소급))도 같이 새로 그립니다
         /* v67: 카드·소급은 한 건만 찍고 바로 실근무로 돌아갑니다 — 다음 체크가 잘못 기록되지 않게. */
         if (cb.checked && tag) {
           CARD_TAG = '';
@@ -4043,15 +4303,36 @@
       }
       var isNormal = !!it.isNormal;
       if (!days.length) rows = '<div class="mnone">' + (isNormal ? '일반 산모라 근무표 카드체크 기록이 없어요' : '아직 근무표에 체크된 날이 없어요') + '</div>';
+      /* v68: 관리사별 바우처 · 급여 일수 — '(카드)'·'(소급)' 으로만 찍힌 날은 급여에서 빠집니다. */
+      var splitRows = '', splitAny = false, splitCard = 0, splitRetro = 0, spi, spr;
+      if (!isNormal) {
+        var spl = daySplit_(it.mother, as ? as.start : '', as ? as.end : '');
+        for (spi = 0; spi < spl.list.length; spi++) {
+          spr = spl.list[spi];
+          splitAny = true;
+          splitCard += spr.card;
+          splitRetro += spr.retro;
+          splitRows += '<div class="spline"><span class="sn">' + nameHtml_(it.mother, spr.name) + '</span>' +
+            '<span class="sv">바우처 <b>' + spr.voucher + '</b>일 · 급여 <b' + (spr.work === spr.voucher ? '' : ' class="less"') + '>' + spr.work + '</b>일</span></div>';
+        }
+      }
       document.getElementById('sheetbox').innerHTML =
         '<h2>' + esc(it.mother) + (it.twin && it.groupSize > 1 ? ' <span class="twinmark">쌍둥이</span>' : '') +
-          (isNormal ? ' <span class="nbadge">일반</span>' : '') + '</h2>' +
+          (isNormal ? ' <span class="nbadge">일반</span>' : '') +
+          (isHeld_(it) ? ' <span class="holdtag">종료일 미정</span>' : '') + '</h2>' +
         vHtml +
+        (isHeld_(it) ? '<div class="mnote">⏸ 종료일 미정([종료미정]/[연기]) — [종료] 탭과 빨간 경고에서 뺐습니다. 종료일이 확정되면 표기를 지워 주세요.</div>' : '') +
         (isNormal
           ? '<div class="mcount">바우처 카드체크 대상 아님 · 앱에서 완료(☑)로 표시</div>' +
             '<div class="nnote">일반 신청 산모는 바우처 카드체크 대상이 아니에요.</div>'
           : '<div class="mcount">' + (total ? head + '<b>' + total + '</b>일 체크' : '근무표 체크 0일') + '</div>') +
         (brk.length ? '<div class="mbreak">' + esc(brk.join(' · ')) + '</div>' : '') +
+        (splitAny ? '<div class="mdsplit"><div class="mdt">관리사별 바우처 · 급여 일수</div>' + splitRows + '</div>' : '') +
+        (splitCard || splitRetro
+          ? '<div class="mnote">💳 ' + (splitCard ? '카드만 ' + splitCard + '일' : '') +
+            (splitCard && splitRetro ? ' · ' : '') + (splitRetro ? '소급 ' + splitRetro + '일' : '') +
+            '은 바우처에만 올라가고 <b>급여에서는 빠집니다</b>.</div>'
+          : '') +
         (note ? '<div class="mnote">' + (noteHtml || esc(note)) + '</div>' : '') +
         (as && as.end
           ? '<div class="mnote">종료 ' + esc(as.end) +
