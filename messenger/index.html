@@ -769,6 +769,13 @@ function renderHeader() {
 /* ---------- 프로젝트 상태 판정 (방 선택창) ----------
    백엔드가 status_kind/status_label 을 주면 그걸 쓰고(승인 대기 정확 판정),
    없으면 마지막 글로 판정한다. kind: working|approval|done|waiting|idle */
+function stripStatusTag(s) {
+  return String(s || "")
+    .replace(/(?:^|\n)[ \t]*\[상태\s*:\s*[^\]]+\][ \t]*(?=\n|$)/g, "")
+    .replace(/[ \t]*\[상태\s*:\s*[^\]]+\][ \t]*/g, " ")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
 function parseStatusTag(text) {
   var m = String(text || "").match(/\[상태:\s*(개발\s*중|검수\s*중|검수\s*대기|작업\s*중|배포\s*중|수정\s*중|승인\s*대기|완료|대기)(?:\s+@?(뮤즈|황PM|최선임|탄야깐|문대리|홍대리))?\s*\]/);
   if (!m) return null;
@@ -878,8 +885,9 @@ function renderProfileTasks(name, scan, scanning) {
   const personal = rows.filter(function (x) { return x.role === "개인 방"; });
   const roomRow = function (x) {
     const r = x.room, st = roomStatusOf(r);
-    const last = r.last_message_text
-      ? ((r.last_message_author ? r.last_message_author + ": " : "") + String(r.last_message_text).replace(/\s+/g, " ").slice(0, 90))
+    const lastText = stripStatusTag(r.last_message_text);
+    const last = lastText
+      ? ((r.last_message_author ? r.last_message_author + ": " : "") + lastText.replace(/\s+/g, " ").slice(0, 90))
       : "아직 대화가 없습니다";
     return '<button type="button" class="ptRow" data-room-id="' + esc(r.id) + '" onclick="closeProfileTasks();pickRoom(this.dataset.roomId)">' +
       '<span class="tx"><span class="tt"><b>' + esc(r.name) + '</b>' +
@@ -891,7 +899,7 @@ function renderProfileTasks(name, scan, scanning) {
     return '<button type="button" class="ptRow" data-room-id="' + esc(it.roomId) + '" onclick="closeProfileTasks();pickRoom(this.dataset.roomId)">' +
       '<span class="tx"><span class="tt"><b>' + esc(profileRoomName(it.roomId)) + '</b>' +
       '<span class="ptRole">' + esc(label) + '</span></span>' +
-      '<small>' + esc((it.author ? it.author + ": " : "") + String(it.text || "").replace(/\s+/g, " ").slice(0, 90)) +
+      '<small>' + esc((it.author ? it.author + ": " : "") + stripStatusTag(it.text || "").replace(/\s+/g, " ").slice(0, 90)) +
       (it.ts ? ' · ' + esc(fmtRoomTime(it.ts)) : '') + '</small></span></button>';
   };
   let h = '<div class="ptHead">' + avatarHtml(name) + '<span><b>' + esc(name) + '</b>' +
@@ -965,8 +973,9 @@ function renderRooms() {
     wrap.innerHTML = state.rooms.map(r => {
       const on = r.id === state.room;
       const unread = roomUnreadCount(r);
-      const prev = r.last_message_text
-        ? ((r.last_message_author ? r.last_message_author + ": " : "") + r.last_message_text.replace(/\s+/g, " "))
+      const prevText = stripStatusTag(r.last_message_text);
+      const prev = prevText
+        ? ((r.last_message_author ? r.last_message_author + ": " : "") + prevText.replace(/\s+/g, " "))
         : (roomAutoAis(r).length ? roomAutoLabel(r) : "아직 대화가 없습니다");
       const rtime = fmtRoomTime(r.last_message_ts);
       const aiBadge = roomAutoAis(r).length ? '<span class="rai">' + esc(roomAutoAis(r).join("·")) + '</span>' : '';
@@ -1136,7 +1145,7 @@ function renderReplyBar() {
   if (!bar) return;
   if (!state.replyTo) { bar.hidden = true; return; }
   $("replyAuthor").textContent = state.replyTo.author + " 님에게 답장";
-  $("replyText").textContent = state.replyTo.text || "(내용 없음)";
+  $("replyText").textContent = stripStatusTag(state.replyTo.text) || "(내용 없음)";
   bar.hidden = false;
 }
 
@@ -1158,10 +1167,10 @@ function msgHtml(m, o) {
   const q = searchQ();
   const mine = m.author === ME;
   const urls = imagesOf(m);
-  const bodyText = m.text || (urls.length ? "" : (m.summary || ""));
+  const bodyText = stripStatusTag(m.text || (urls.length ? "" : (m.summary || "")));
   const body = bodyText ? '<div class="body" data-mid="' + esc(m.id) + '">' + highlight(bodyText, q) + '</div>' : "";
   const quote = m.reply_to_id
-    ? '<div class="quote" onclick="jumpToMsg(\'' + esc(m.reply_to_id) + '\')"><div class="qauthor">↩ ' + esc(m.reply_to_author || "원글") + '</div><div class="qtext">' + esc(m.reply_to_text || "(내용 없음)") + '</div></div>'
+    ? '<div class="quote" onclick="jumpToMsg(\'' + esc(m.reply_to_id) + '\')"><div class="qauthor">↩ ' + esc(m.reply_to_author || "원글") + '</div><div class="qtext">' + esc(stripStatusTag(m.reply_to_text) || "(내용 없음)") + '</div></div>'
     : "";
   const album = urls.length ? albumHtml(urls) : "";
   let warn = "";
