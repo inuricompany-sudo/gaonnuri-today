@@ -1200,7 +1200,7 @@ function copyMsg(mid) {
   if (!m) return;
   const txt = (m.detail && m.detail.trim()) ? m.detail : (m.summary || m.text || "");
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(txt).then(() => showToast("복사됐어요"), () => fallbackCopy(txt));
+    navigator.clipboard.writeText(txt).then(() => toast("복사됐어요"), () => fallbackCopy(txt));
   } else {
     fallbackCopy(txt);
   }
@@ -1213,8 +1213,8 @@ function fallbackCopy(txt) {
   ta.style.opacity = "0";
   document.body.appendChild(ta);
   ta.select();
-  try { document.execCommand("copy"); showToast("복사됐어요"); }
-  catch (e) { showToast("복사에 실패했습니다", "err"); }
+  try { document.execCommand("copy"); toast("복사됐어요"); }
+  catch (e) { toast("복사에 실패했습니다", true); }
   ta.remove();
 }
 
@@ -1319,7 +1319,7 @@ async function endRoomDrag() {
       if (!d.ok) throw new Error(d.error || "순서 변경 실패");
       if (Array.isArray(d.rooms)) state.rooms = d.rooms;
       renderRooms();
-      showToast("방 순서를 저장했습니다");
+      toast("방 순서를 저장했습니다");
     } catch (e) {
       state.rooms = prevRooms;
       renderRooms();
@@ -2113,7 +2113,7 @@ async function doRenameRoom() {
     closeRenameRoom();
     renderRooms();
     renderHeader();
-    showToast("방 이름을 바꿨습니다");
+    toast("방 이름을 바꿨습니다");
   } catch (e) {
     setBanner("err", e.message || String(e));
   } finally {
@@ -2137,7 +2137,7 @@ async function moveRoom(dir) {
     if (!d.ok) throw new Error(d.error || "순서 변경 실패");
     if (Array.isArray(d.rooms)) state.rooms = d.rooms;
     renderRooms();
-    showToast(dir < 0 ? "방을 앞으로 옮겼습니다" : "방을 뒤로 옮겼습니다");
+    toast(dir < 0 ? "방을 앞으로 옮겼습니다" : "방을 뒤로 옮겼습니다");
   } catch (e) {
     state.rooms = prevRooms;
     renderRooms();
