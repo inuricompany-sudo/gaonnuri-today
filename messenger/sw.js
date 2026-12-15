@@ -4,7 +4,7 @@
  * - 대화(스크립트 API)는 바깥 주소라 손대지 않는다(= 항상 네트워크).
  * - PWA 설치 조건(https + manifest + 서비스 워커)을 채우는 역할도 겸한다.
  */
-const CACHE = "ai-messenger-v25";
+const CACHE = "ai-messenger-v26";
 const HTML_KEY = "./index.html";
 const SHELL = [
   "./",
@@ -46,20 +46,22 @@ self.addEventListener("fetch", (e) => {
 
   const isHTML = req.mode === "navigate" || req.destination === "document" ||
     /\.html?$/i.test(url.pathname) || url.pathname.endsWith("/");
+  const isCode = /\.(js|css)$/i.test(url.pathname);
 
-  // 화면: 네트워크 우선, 실패하면 마지막으로 받은 화면
-  if (isHTML) {
+  // 화면·JS·CSS: 네트워크 우선(no-cache), 실패하면 마지막으로 받은 캐시
+  if (isHTML || isCode) {
     e.respondWith(
       // no-cache: 브라우저 HTTP 캐시(깃허브 Pages 10분)를 그대로 쓰지 않고 매번 재검증한다
       fetch(req, { cache: "no-cache" })
         .then((res) => {
           if (res && res.ok) {
             const copy = res.clone();
-            caches.open(CACHE).then((c) => c.put(abs(HTML_KEY), copy)).catch(() => {});
+            const key = isHTML ? abs(HTML_KEY) : req;
+            caches.open(CACHE).then((c) => c.put(key, copy)).catch(() => {});
           }
           return res;
         })
-        .catch(() => caches.match(abs(HTML_KEY)))
+        .catch(() => caches.match(isHTML ? abs(HTML_KEY) : req))
     );
     return;
   }
