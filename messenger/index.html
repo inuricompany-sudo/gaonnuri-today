@@ -775,14 +775,18 @@ function renderHeader() {
    백엔드가 status_kind/status_label 을 주면 그걸 쓰고(승인 대기 정확 판정),
    없으면 마지막 글로 판정한다. kind: working|approval|done|waiting|idle */
 function stripStatusTag(s) {
+  /* 사람 화면 전용: [상태: 완료]뿐 아니라 콜론 없는 [상태 완료],
+     전각 콜론 [상태：승인대기], 괄호형 (상태 검수대기 @뮤즈) 등 변형까지 숨긴다.
+     원본 메시지와 parseStatusTag/roomStatusOf 판정은 그대로 둔다. */
+  var tag = "[\\[(][ \t]*상태[ \t]*[:：\-]?[ \t]*[^\\])\n]+[\\])]";
   return String(s || "")
-    .replace(/(?:^|\n)[ \t]*\[상태\s*:\s*[^\]]+\][ \t]*(?=\n|$)/g, "")
-    .replace(/[ \t]*\[상태\s*:\s*[^\]]+\][ \t]*/g, " ")
+    .replace(new RegExp("(?:^|\n)[ \t]*" + tag + "[ \t]*(?=\n|$)", "g"), "")
+    .replace(new RegExp("[ \t]*" + tag + "[ \t]*", "g"), " ")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 }
 function parseStatusTag(text) {
-  var m = String(text || "").match(/\[상태:\s*(개발\s*중|검수\s*중|검수\s*대기|작업\s*중|배포\s*중|수정\s*중|승인\s*대기|완료|대기)(?:\s+@?(뮤즈|황PM|최선임|탄야깐|문대리|홍대리))?\s*\]/);
+  var m = String(text || "").match(/[\[(]\s*상태\s*[:：\-]?\s*(개발\s*중|검수\s*중|검수\s*대기|작업\s*중|배포\s*중|수정\s*중|승인\s*대기|완료|대기)(?:\s+@?(뮤즈|황PM|최선임|탄야깐|문대리|홍대리))?\s*[\])]/);
   if (!m) return null;
   var phase = m[1].replace(/\s+/g, "");
   var who = m[2] ? String(m[2]).trim() : "";
@@ -1051,7 +1055,7 @@ function applyRoomInfo(ri) {
 
 /* ---------- 검색 ---------- */
 function searchQ() { return state.search.on ? state.search.q.trim() : ""; }
-function textOf(m) { return [m.author, m.text, m.summary].join("\n").toLowerCase(); }
+function textOf(m) { return [m.author, stripStatusTag(m.text), stripStatusTag(m.summary)].join("\n").toLowerCase(); }
 function visibleMessages(msgs) {
   const q = searchQ().toLowerCase();
   if (!q) return msgs;
@@ -1153,7 +1157,7 @@ function applyFolds() {
 function startReply(mid) {
   const m = allMessages().find(x => x.id === mid);
   if (!m || m._temp) return;
-  const raw = (m.text || m.summary || (imagesOf(m).length ? "[사진]" : "")).replace(/\s+/g, " ").trim();
+  const raw = stripStatusTag(m.text || m.summary || (imagesOf(m).length ? "[사진]" : "")).replace(/\s+/g, " ").trim();
   state.replyTo = { id: m.id, author: m.author || "알 수 없음", text: raw.slice(0, 200) };
   renderReplyBar();
   $("t").focus();
@@ -1261,7 +1265,7 @@ function openMsgMenuByEl(el) {
   const m = allMessages().find(x => x.id === mid);
   if (!m || m._temp) return;
   const unread = unreadNames(m);
-  const prev = (m.summary || m.text || "").replace(/\s+/g, " ");
+  const prev = stripStatusTag(m.summary || m.text || "").replace(/\s+/g, " ");
   const sheet = $("msgmenuSheet");
   sheet.innerHTML =
     '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
@@ -1280,7 +1284,7 @@ function copyMsg(mid) {
   const m = allMessages().find(x => x.id === mid);
   closeMsgMenu();
   if (!m) return;
-  const txt = (m.detail && m.detail.trim()) ? m.detail : (m.summary || m.text || "");
+  const txt = stripStatusTag((m.detail && m.detail.trim()) ? m.detail : (m.summary || m.text || ""));
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(txt).then(() => toast("복사됐어요"), () => fallbackCopy(txt));
   } else {
@@ -2091,7 +2095,7 @@ try { noticeOpenMap = JSON.parse(localStorage.getItem(NOTICE_KEY) || "{}") || {}
 function renderNotice() {
   const r = currentRoom();
   const box = $("notice");
-  const n = r && r.notice ? String(r.notice) : "";
+  const n = r && r.notice ? stripStatusTag(r.notice) : "";
   if (!n) { box.hidden = true; return; }
   box.hidden = false;
   const open = noticeOpenMap[state.room] === true;   // 기본은 접어서 한 줄만
