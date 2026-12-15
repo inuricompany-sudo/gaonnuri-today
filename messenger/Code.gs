@@ -94,7 +94,7 @@ var HDR = {
 };
 
 var CACHE_PREFIX = 'v6:';
-var CODE_VERSION = 20;
+var CODE_VERSION = 21;
 var DEFAULT_ROOMS = ['general', 'ai-messenger'];   // 삭제 금지
 var ADD_ROOM_DEDUPE_MS = 30000;                    // 같은 이름·주담당 방 재사용 창
 var IMAGE_FOLDER = 'AI_메신저_이미지';
@@ -352,6 +352,34 @@ function readRooms_() {
   return mapped;
 }
 
+function roomStatus_(info) {
+  if (!info || !info.recent || !info.recent.length) return { kind: 'idle', label: '대기' };
+  if (info.approval > 0) {
+    return { kind: 'approval', label: '내 승인 대기' + (info.approval > 1 ? ' ' + info.approval + '건' : '') };
+  }
+  var recent = info.recent.slice().sort(function (a, b) { return b.ts - a.ts; });
+  var last = recent[0];
+  var author = String(last.author || '').trim();
+  var head = String(last.text || '').slice(0, 400);
+  var phase = head.match(/(검수|배포|개발|작업|수정|확인|재검증|빌드|반영|점검)\s*중/);
+  if (phase) return { kind: 'working', label: (author ? author + ' ' : '') + phase[1] + ' 중' };
+  if (/(착수|시작)(합니다|하겠습니다|했|했습니다)/.test(head) || /진행\s*중/.test(head)) {
+    return { kind: 'working', label: (author ? author + ' ' : '') + '작업 중' };
+  }
+  if (/(검수|확인|재검증)\s*(부탁|요청)/.test(head)) {
+    var who = head.match(/@(황PM|최선임|뮤즈|탄야깐|문대리|홍대리)/) ||
+              head.match(/(황PM|최선임|뮤즈|탄야깐|문대리|홍대리)\s*(님)?[^\n]{0,20}(검수|확인|재검증)\s*(부탁|요청)/);
+    return { kind: 'working', label: (who ? who[1] + ' ' : '') + '검수 대기' };
+  }
+  if (/(전 항목|모두|배포|반영|수정|작업|검수|확인|처리|완료)[^\n]{0,20}(완료|PASS|통과|끝났|마쳤)/i.test(head) ||
+      /^(완료|확인했습니다|확인했어요)/.test(head.trim())) {
+    return { kind: 'done', label: '완료' };
+  }
+  var ais = ['뮤즈', '황PM', '최선임', '탄야깐', '문대리', '홍대리'];
+  if (author && ais.indexOf(author) < 0) return { kind: 'waiting', label: '답변 대기' };
+  return { kind: 'idle', label: '대기' };
+}
+
 function enrichRooms_(rooms, reader) {
   var rdr = String(reader || '').trim();
   var gen = cacheGen_();
@@ -362,11 +390,16 @@ function enrichRooms_(rooms, reader) {
   var srcMsgs = readObjectsTail_('messages', MSG_TAIL_ROWS);
   var lastByRoom = {};
   var msgsByRoom = {};
+  var statusByRoom = {};
   for (var mi = 0; mi < srcMsgs.length; mi++) {
     var row = srcMsgs[mi];
     var rid = str_(row.room_id);
     if (!rid) continue;
     var ts = num_(row.ts);
+    if (!statusByRoom[rid]) statusByRoom[rid] = { approval: 0, recent: [] };
+    if (bool_(row.needs_approval) && !bool_(row.approved)) statusByRoom[rid].approval++;
+    statusByRoom[rid].recent.push({ ts: ts, author: str_(row.author || ''),
+      text: str_(row.summary || row.text || '') });
     if (!lastByRoom[rid] || ts >= lastByRoom[rid].ts) {
       lastByRoom[rid] = {
         ts: ts,
@@ -411,6 +444,9 @@ function enrichRooms_(rooms, reader) {
     }
     copy.last_read_ts = lastReadTs;
     copy.unread_count = unread;
+    var st = roomStatus_(statusByRoom[r.id]);
+    copy.status_kind = st.kind;
+    copy.status_label = st.label;
     return copy;
   });
 

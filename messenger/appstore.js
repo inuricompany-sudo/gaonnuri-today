@@ -32,7 +32,7 @@
   var ICON = {
     today: "📊", widget: "🧩", esign: "✍️", bgsync: "🔄", callhub: "📞",
     payslip: "🧾", gyeryong: "🚨", autoclicker: "🖱️", remote: "🎛️",
-    counsel: "💬", store: "🛍️", dococr: "📄", whisper: "🎙️",
+    counsel: "💬", store: "🛍️", dococr: "📄", whisper: "🎙️", aimessenger: "💬",
     callaction: "📋", store_web: "🌐"
   };
 
@@ -52,7 +52,8 @@
     dococr: "linear-gradient(145deg,#20c997,#0b5c45)",
     whisper: "linear-gradient(145deg,#9775fa,#4a2f8c)",
     callaction: "linear-gradient(145deg,#38d9a9,#0b6b52)",
-    store_web: "linear-gradient(145deg,#4dabf7,#1d4e7a)"
+    store_web: "linear-gradient(145deg,#4dabf7,#1d4e7a)",
+    aimessenger: "linear-gradient(145deg,#fae100,#8a7a00)"
   };
   var TYPE_COLOR = {
     web: "linear-gradient(145deg,#2b3b6b,#1b2440)",
@@ -61,8 +62,29 @@
     server: "linear-gradient(145deg,#5c4a1e,#342a10)"
   };
 
+  /* AI 메신저 자체도 스토어에 포함한다(2026-12-15 김순희 지시).
+     카탈로그에 정식 등록(fileId 포함)되면 그 항목이 우선하고, 없으면 이 항목을 끼워 넣는다.
+     네이티브 앱 패키지명은 com.gaonnuri.aimessenger — 설치/최신 판정은 브리지가 한다. */
+  var MESSENGER_APP = {
+    appId: "aimessenger", name: "AI 메신저", type: "android",
+    package: "com.gaonnuri.aimessenger",
+    url: "https://inuricompany-sudo.github.io/gaonnuri-today/messenger/",
+    version: "1.0",
+    releaseNote: "가온누리 AI 메신저. 방 선택창에서 프로젝트 상태(개발 중·승인 대기·완료)를 보고, 하단 바에서 채팅과 앱스토어를 오갑니다."
+  };
+  function withMessenger(apps) {
+    var list = (apps || []).slice();
+    var found = list.some(function (a) {
+      return a && (a.appId === "aimessenger" || a.appId === "ai-messenger" ||
+                   a.package === "com.gaonnuri.aimessenger");
+    });
+    if (!found) list.unshift(Object.assign({}, MESSENGER_APP));
+    return list;
+  }
+
   /* 서버·캐시가 모두 안 될 때 보여 줄 최소 목록 (2026-12-14 라이브 확인분) */
   var FALLBACK = [
+    MESSENGER_APP,
     { appId: "today", name: "가온누리 오늘현황", type: "web", url: "https://inuricompany-sudo.github.io/gaonnuri-today/", version: "62.4.1", releaseNote: "오늘 근무 현황판(웹앱). 홈 화면에 추가해 씁니다." },
     { appId: "widget", name: "가온누리 오늘현황 위젯", type: "android", package: "com.gaonnuri.todaywidget", url: "https://inuricompany-sudo.github.io/gaonnuri-today/", version: "2.19", releaseNote: "홈 화면 위젯에서 오늘 근무 현황을 바로 봅니다." },
     { appId: "esign", name: "가온누리 전자서명", type: "web", url: "https://inuricompany-sudo.github.io/gaonnuri-today/esign/", version: "v34", releaseNote: "계약서 전자서명(관리자 ?admin=1, 수신자 ?t=토큰)." },
@@ -381,7 +403,7 @@
     return fetchCatalog(force).then(function (d) {
       var apps = (d.apps || []).filter(function (a) { return a && a.appId; });
       if (!apps.length) throw new Error("앱 목록이 비어 있습니다");
-      state.apps = apps;
+      state.apps = withMessenger(apps);
       state.at = Date.now();
       state.source = "live";
       state.authed = !!d.authenticated;
@@ -395,7 +417,7 @@
       state.err = (err && err.message) || String(err);
       var c = readCache();
       if (c) {
-        state.apps = c.apps; state.at = c.at; state.source = "cache";
+        state.apps = withMessenger(c.apps); state.at = c.at; state.source = "cache";
       } else {
         state.apps = FALLBACK.slice(); state.at = 0; state.source = "fallback";
       }
@@ -665,20 +687,16 @@
     if (!state.apps.length) loadCatalog(false);
     else if (Date.now() - state.at > CACHE_MS) loadCatalog(false);
   }
-  /* 예전 showTab 호환: "apps"면 방 선택 화면을 열고 앱 섹션으로 스크롤, "chat"이면 닫는다 */
+  /* 하단 고정 바 전환: "apps"면 앱스토어 페이지, "chat"이면 채팅(방 목록) 페이지.
+     페이지 표시는 index.html 의 showRoomsPage 가 맡고, 여기서는 목록만 챙긴다. */
   function setTab(tab, silent) {
     var rp = $("roomsPanel");
     state.tab = tab === "apps" ? "apps" : "chat";
     if (!rp) return;
-    if (tab === "apps") {
-      rp.hidden = false;
-      ensureCatalog();
-      var sec = $("appsPanel");
-      if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
-    } else {
-      rp.hidden = true;
-      closeSheet();
-    }
+    rp.hidden = false;
+    if (typeof window.showRoomsPage === "function") window.showRoomsPage(state.tab);
+    if (state.tab === "apps") { ensureCatalog(); refreshNative(); render(); updateDots(); }
+    else closeSheet();
   }
 
   /* 채팅 탭에도 새 대화 점을 붙인다(헤더의 전체 안읽음 배지를 그대로 따라간다) */
@@ -795,7 +813,7 @@
     if (!$("appsPanel")) return;   /* 앱 섹션이 없으면 아무 것도 하지 않는다 */
 
     var c = readCache();
-    if (c) { state.apps = c.apps; state.at = c.at; state.source = "cache"; }
+    if (c) { state.apps = withMessenger(c.apps); state.at = c.at; state.source = "cache"; }
     wire();
     if (state.apps.length) { refreshNative(); render(); updateDots(); }
 
@@ -815,6 +833,7 @@
 
   /* 바깥에서 확인할 수 있게 최소한만 노출(디버깅·검수용) */
   window.AIStore = {
+    ensure: function () { ensureCatalog(); refreshNative(); render(); updateDots(); },
     reload: function () { return loadCatalog(true); },
     state: state,
     showTab: setTab,
@@ -824,6 +843,7 @@
     render: render,
     updateDots: updateDots,
     _test: { verCmp: verCmp, apkUrlOf: apkUrlOf, tileVersionText: tileVersionText,
-             queueItemOf: queueItemOf, queueReady: queueReady, readStoreDevice: readStoreDevice }
+             queueItemOf: queueItemOf, queueReady: queueReady, readStoreDevice: readStoreDevice,
+             withMessenger: withMessenger }
   };
 })();
