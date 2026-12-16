@@ -278,6 +278,24 @@ header.top .t2{font-size:12px; color:var(--sub); white-space:nowrap; overflow:hi
 .ftabs .ftab b{font-weight:800; color:var(--brand); margin-left:1px}
 .ftabs .ftab.on{background:var(--brand); border-color:var(--brand); color:#fff}
 .ftabs .ftab.on b{color:#fff}
+/* ---------- v75: 종류·검색 필터 바 (탭 아래 한 줄) ---------- */
+.listfilters{display:flex; align-items:center; gap:8px; margin:0 0 10px; padding:0 2px}
+.listfilters select{flex:0 1 46%; min-width:0; max-width:240px; height:38px; padding:0 28px 0 11px;
+  border:1px solid var(--line); border-radius:10px; background-color:#fff; color:#3a4046;
+  font-family:inherit; font-size:13px; font-weight:600; letter-spacing:-.2px;
+  -webkit-appearance:none; appearance:none; text-overflow:ellipsis;
+  background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%236b7280' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right 10px center; background-size:10px 7px}
+.listfilters .qbox{position:relative; flex:1 1 0; min-width:0}
+.listfilters .qbox input{width:100%; height:38px; padding:0 10px 0 30px; border:1px solid var(--line);
+  border-radius:10px; background:#fff; color:var(--ink); font-family:inherit; font-size:13px; letter-spacing:-.2px}
+.listfilters .qbox input::placeholder{color:#9aa3ab}
+.listfilters select:focus,.listfilters .qbox input:focus{outline:none; border-color:var(--brand);
+  box-shadow:0 0 0 3px rgba(29,111,90,.12)}
+.listfilters .qbox::before{content:""; position:absolute; left:11px; top:50%; width:12px; height:12px; margin-top:-8px;
+  border:1.8px solid #98a1a9; border-radius:50%; pointer-events:none}
+.listfilters .qbox::after{content:""; position:absolute; left:21px; top:50%; width:6px; height:1.8px; margin-top:4px;
+  background:#98a1a9; transform:rotate(45deg); border-radius:1px; pointer-events:none}
 .chip.sent{background:#e8f0fb; color:#1b4f8f}
 .li-acts{flex-wrap:wrap}
 .li-acts .btn{flex:1 1 0; min-width:0; padding:8px 3px; font-size:12px; white-space:nowrap}
