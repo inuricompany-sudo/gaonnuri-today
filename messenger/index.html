@@ -181,8 +181,9 @@ form button.attach:active{background:#2b2b2e}
 .roomItem.dragging{background:#2d2d30;outline:2px solid #fae100;transform:scale(1.01);touch-action:none}
 .roomItem .ico{width:46px;height:46px;border-radius:16px;background:#2b2b2e;display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0}
 .roomItem .tx{flex:1;min-width:0}
-.roomItem .rtop{display:flex;align-items:center;gap:5px;min-width:0}
-.roomItem b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.roomItem .rtop{display:flex;align-items:center;gap:3px 5px;min-width:0;flex-wrap:wrap}
+.roomItem b{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:120px;max-width:100%;color:#f2f2f4}
+.roomItem.overdue b{color:#fff}
 .roomItem .rai{font-size:10.5px;color:#8e8e93;flex-shrink:0}
 .roomItem small{display:block;font-size:12.5px;color:#8e8e93;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .roomItem .rmeta{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:5px;flex-shrink:0;min-width:46px}
@@ -818,19 +819,18 @@ function parseStatusTag(text) {
 }
 const OVERDUE_MS = 10 * 60 * 1000;
 function roomOverdueInfo(r) {
-  if (!r) return { overdue: false, ais: [], since: 0, rementions: 0 };
-  const rementions = Number(r.remention_count) || 0;
+  if (!r) return { overdue: false, ais: [], since: 0 };
   if (r.overdue_since !== undefined && r.overdue_since !== null) {
     /* 서버 판정(필드가 있으면 서버가 권위 — 0이면 무응답 아님): overdue_since = 무응답 시작 시각(호출 시각과 마지막 응답 중 늦은 쪽).
        10분이 지나야 빨간 바탕이 켜진다. */
     const since = Number(r.overdue_since) || 0;
-    if (!since || (Date.now() - since) < OVERDUE_MS) return { overdue: false, ais: [], since: 0, rementions };
+    if (!since || (Date.now() - since) < OVERDUE_MS) return { overdue: false, ais: [], since: 0 };
     let ais = Array.isArray(r.overdue_ais) ? r.overdue_ais.slice() : [];
     const c = state.cache[r.id];
     if (c && Array.isArray(c.messages) && ais.length) {
       ais = ais.filter(ai => !c.messages.some(m => m && m.author === ai && Number(m.ts) > since));
     }
-    return { overdue: ais.length > 0, ais, since, rementions };
+    return { overdue: ais.length > 0, ais, since };
   }
   /* 폴백: 서버가 overdue 필드를 아직 안 내려주는 동안에도 빨간 바탕이 켜지게 한다.
      AI가 작업 중 상태로 마지막 글을 남긴 뒤 10분 넘게 조용하면 무응답으로 본다.
@@ -843,10 +843,10 @@ function roomOverdueInfo(r) {
     if (st.kind === "working") {
       const head = String(st.label || "").split(" ")[0];
       const who = aisAll.indexOf(head) >= 0 ? head : author;
-      return { overdue: true, ais: [who], since: lastTs, rementions, fallback: true };
+      return { overdue: true, ais: [who], since: lastTs, fallback: true };
     }
   }
-  return { overdue: false, ais: [], since: 0, rementions };
+  return { overdue: false, ais: [], since: 0 };
 }
 function renderOverdueState() {
   const curOv = roomOverdueInfo(currentRoom());
@@ -1054,7 +1054,7 @@ function renderRooms() {
       const st = roomStatusOf(r);
       const ov = roomOverdueInfo(r);
       const stBadge = '<span class="rstatus ' + esc(st.kind) + '">' + esc(st.label) + '</span>' +
-        (ov.overdue ? '<span class="rstatus overdue">10분+ 무응답 (' + esc(ov.ais.join("·")) + (ov.rementions ? ' · 자동 재호출 ' + ov.rementions + '회' : '') + ')</span>' : '') +
+        (ov.overdue ? '<span class="rstatus overdue">10분+ 무응답 (' + esc(ov.ais.join("·")) + ')</span>' : '') +
         (st.waiting_reply ? '<span class="rstatus waiting">답변 대기</span>' : '');
       return '<button type="button" class="roomItem' + (on ? " on" : "") + (ov.overdue ? " overdue" : "") + '" data-room-id="' + esc(r.id) + '" onclick="pickRoom(this.dataset.roomId)" onpointerdown="startRoomLongPress(event, this)" oncontextmenu="return false">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
