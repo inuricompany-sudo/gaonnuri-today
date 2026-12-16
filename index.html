@@ -764,7 +764,7 @@
        · SYNC_GAP  — 화면 복귀 시 이 시간(ms)이 지났으면 다시 읽습니다. */
     var SYNCING = false, PENDING = 0, LAST_LOAD = 0, MODAL = null, SYNC_GAP = 4000;
     /* v17: 모달의 '지난 날짜 소급 추가' 입력값 (다시 그려도 유지) */
-    var RETRO = { mother: '', date: '', helper: '', tag: '' };   // v67: tag = '' | '(카드)' | '(소급)'
+    var RETRO = { mother: '', date: '', helper: '', tag: '(소급)' };   // v67: tag = '' | '(카드)' | '(소급)' — 기본값은 '(소급)' (2026-12-16 이예찬 지시)
     /* v17: '삭제?' 확인 대기 상태 — 다시 그려도 유지되도록 화면이 아니라 여기에 둡니다.
        key = '날짜|관리사', until = 이 시각(ms)까지 한 번 더 누르면 지웁니다. */
     var DEL_ARM = { key: '', until: 0 };
@@ -4426,7 +4426,7 @@
     function retroHtml(it, st) {
       if (it.isNormal) return '';
       if (!isAdmin_()) return '';   // v20: 보기 전용은 '지난 날짜 소급 추가' 영역 자체를 숨깁니다.
-      if (RETRO.mother !== it.mother) { RETRO = { mother: it.mother, date: '', helper: '', tag: '' }; }
+      if (RETRO.mother !== it.mother) { RETRO = { mother: it.mother, date: '', helper: '', tag: '(소급)' }; }   // 산모가 바뀌어도 기본값 '(소급)'
       var helpers = helperListFor(it), opts = '', i;
       for (i = 0; i < helpers.length; i++) {
         opts += '<option value="' + esc(helpers[i]) + '"' + (cardOnly_(it.mother, helpers[i]) ? ' style="color:#9aa0a6"' : '') + (RETRO.helper === helpers[i] ? ' selected' : '') + '>' + esc(helpers[i]) + '</option>';
@@ -4480,7 +4480,7 @@
           if (checked) {
             toast(r.already ? (r.message || '이미 그 날짜에 기록돼 있어요')
               : (tag ? (TAG_INS[tag] + ' 기록했어요') : '소급 기록을 추가했어요'));
-            RETRO.tag = '';          // v67: 한 건 넣은 뒤에는 다시 기본(실근무)으로
+            RETRO.tag = '(소급)';    // 한 건 넣은 뒤 리셋돼도 기본값 '(소급)' 유지 (2026-12-16 이예찬 지시)
           } else toast('기록을 지웠어요');
           refreshModal();
         }, function (e) {
