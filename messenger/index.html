@@ -818,15 +818,35 @@ function parseStatusTag(text) {
 }
 const OVERDUE_MS = 10 * 60 * 1000;
 function roomOverdueInfo(r) {
-  if (!r || !r.overdue_since) return { overdue: false, ais: [], since: 0 };
-  const since = Number(r.overdue_since) || 0;
-  if (!since || (Date.now() - since) < OVERDUE_MS) return { overdue: false, ais: [], since: 0 };
-  let ais = Array.isArray(r.overdue_ais) ? r.overdue_ais.slice() : [];
-  const c = state.cache[r.id];
-  if (c && Array.isArray(c.msgs) && ais.length) {
-    ais = ais.filter(ai => !c.msgs.some(m => m && m.author === ai && Number(m.ts) > since));
+  if (!r) return { overdue: false, ais: [], since: 0, rementions: 0 };
+  const rementions = Number(r.remention_count) || 0;
+  if (r.overdue_since !== undefined && r.overdue_since !== null) {
+    /* 서버 판정(필드가 있으면 서버가 권위 — 0이면 무응답 아님): overdue_since = 무응답 시작 시각(호출 시각과 마지막 응답 중 늦은 쪽).
+       10분이 지나야 빨간 바탕이 켜진다. */
+    const since = Number(r.overdue_since) || 0;
+    if (!since || (Date.now() - since) < OVERDUE_MS) return { overdue: false, ais: [], since: 0, rementions };
+    let ais = Array.isArray(r.overdue_ais) ? r.overdue_ais.slice() : [];
+    const c = state.cache[r.id];
+    if (c && Array.isArray(c.messages) && ais.length) {
+      ais = ais.filter(ai => !c.messages.some(m => m && m.author === ai && Number(m.ts) > since));
+    }
+    return { overdue: ais.length > 0, ais, since, rementions };
   }
-  return { overdue: ais.length > 0, ais, since };
+  /* 폴백: 서버가 overdue 필드를 아직 안 내려주는 동안에도 빨간 바탕이 켜지게 한다.
+     AI가 작업 중 상태로 마지막 글을 남긴 뒤 10분 넘게 조용하면 무응답으로 본다.
+     (서버 패치 배포 후에는 위 서버 판정이 우선한다.) */
+  const lastTs = Number(r.last_message_ts) || 0;
+  const author = String(r.last_message_author || "").trim();
+  const aisAll = ["뮤즈", "황PM", "최선임", "탄야깐", "문대리", "홍대리"];
+  if (lastTs && (Date.now() - lastTs) >= OVERDUE_MS && aisAll.indexOf(author) >= 0) {
+    const st = roomStatusOf(r);
+    if (st.kind === "working") {
+      const head = String(st.label || "").split(" ")[0];
+      const who = aisAll.indexOf(head) >= 0 ? head : author;
+      return { overdue: true, ais: [who], since: lastTs, rementions, fallback: true };
+    }
+  }
+  return { overdue: false, ais: [], since: 0, rementions };
 }
 function renderOverdueState() {
   const curOv = roomOverdueInfo(currentRoom());
@@ -1002,6 +1022,12 @@ function closeProfileTasks() {
 }
 /* 하단 고정 바: 채팅 페이지 ↔ 앱스토어 페이지 전환 (대화창에는 바를 두지 않는다) */
 function showRoomsPage(page) {
+  /* 하단 탭으로 직접 전환할 때만 히스토리에 남긴다(navApply 내부 호출 제외).
+     앱스토어에서 뒤로가기 → 방선택(채팅 탭)으로 돌아오기 위함이다. */
+  if (!navApplying && !$("roomsPanel").hidden) {
+    if (page === "apps" && navView !== "apps") { navPush("apps"); return; }
+    if (page === "chat" && navView === "apps") { history.back(); return; }
+  }
   var apps = page === "apps";
   var rp = $("roomsPage"), ap = $("appsPanel");
   if (rp) rp.hidden = apps;
@@ -1028,7 +1054,7 @@ function renderRooms() {
       const st = roomStatusOf(r);
       const ov = roomOverdueInfo(r);
       const stBadge = '<span class="rstatus ' + esc(st.kind) + '">' + esc(st.label) + '</span>' +
-        (ov.overdue ? '<span class="rstatus overdue">10분+ 무응답 (' + esc(ov.ais.join("·")) + ')</span>' : '') +
+        (ov.overdue ? '<span class="rstatus overdue">10분+ 무응답 (' + esc(ov.ais.join("·")) + (ov.rementions ? ' · 자동 재호출 ' + ov.rementions + '회' : '') + ')</span>' : '') +
         (st.waiting_reply ? '<span class="rstatus waiting">답변 대기</span>' : '');
       return '<button type="button" class="roomItem' + (on ? " on" : "") + (ov.overdue ? " overdue" : "") + '" data-room-id="' + esc(r.id) + '" onclick="pickRoom(this.dataset.roomId)" onpointerdown="startRoomLongPress(event, this)" oncontextmenu="return false">' +
         '<span class="ico">' + (r.notice ? "📢" : "💬") + '</span>' +
@@ -1045,16 +1071,88 @@ function renderRooms() {
   renderHeader();
 }
 
+/* ---------- 뒤로가기: 방선택창이 상위창 ----------
+   화면 위계: 방선택(rooms) > 채팅(chat) / 앱스토어(apps).
+   히스토리에 rooms를 깔고 chat/apps를 push해 두면 브라우저·PWA·네이티브
+   뒤로가기(popstate)가 모두 방선택창으로 돌아온다. 방선택에서 한 번 더
+   뒤로가면 그때 앱/페이지를 떠난다. */
+let navView = "chat";        // rooms | chat | apps
+let navApplying = false;
+function navApply(view) {
+  navView = view;
+  navApplying = true;
+  try {
+    if (view === "chat") {
+      $("roomsPanel").hidden = true;
+    } else {
+      renderRooms();
+      showRoomsPage(view === "apps" ? "apps" : "chat");
+      $("roomsPanel").hidden = false;
+    }
+  } finally { navApplying = false; }
+}
+function navPush(view) {
+  if (navView === view) { navApply(view); return; }
+  try { history.pushState({ gaonnuriView: view }, ""); } catch (e) {}
+  navApply(view);
+}
+/* UI 뒤로가기(←·방 이름): 히스토리를 거슬러 방선택으로. 스택이 어긋나 있으면 직접 이동. */
 function openRoomsPanel() {
-  renderRooms();
-  showRoomsPage("chat");
-  $("roomsPanel").hidden = false;
+  if ((navView === "chat" || navView === "apps") &&
+      history.state && history.state.gaonnuriView === navView) {
+    history.back();   // popstate가 rooms를 적용한다
+    return;
+  }
+  try { history.replaceState({ gaonnuriView: "rooms" }, ""); } catch (e) {}
+  navApply("rooms");
 }
-function closeRoomsPanel() { $("roomsPanel").hidden = true; }
+function closeRoomsPanel() {
+  /* ✕는 채팅으로 복귀. rooms 위에 chat를 다시 쌓아 뒤로가기가 rooms로 가게 한다. */
+  if (navView === "chat") { $("roomsPanel").hidden = true; return; }
+  navPush("chat");
+}
 function pickRoom(id) {
-  closeRoomsPanel();
   switchRoom(id);
+  if (navView === "chat") $("roomsPanel").hidden = true;
+  else navPush("chat");
 }
+/* 열려 있는 오버레이를 하나 닫으면 true (뒤로가기가 화면 이동보다 먼저 처리) */
+function closeTopOverlay() {
+  const sheet = $("apsSheetBack");
+  if (sheet && !sheet.hidden) { sheet.hidden = true; return true; }
+  if (!$("light").hidden) { closeLight(); return true; }
+  if (!$("drawerBack").hidden) { closeDrawer(); return true; }
+  const backs = ["noticeViewBack", "noticeBack", "addBack", "delBack", "del2Back",
+                 "renameBack", "installBack", "profileBack"];
+  for (const id of backs) {
+    const el = $(id);
+    if (el && el.classList.contains("on")) { el.classList.remove("on"); return true; }
+  }
+  const mm = $("msgmenu");
+  if (mm && mm.classList.contains("on")) { closeMsgMenu(); return true; }
+  if (!$("attachMenu").hidden) { closeAttachMenu(); return true; }
+  return false;
+}
+window.addEventListener("popstate", (e) => {
+  if (closeTopOverlay()) {
+    /* 오버레이만 닫고 현재 화면 유지: 방금 소비한 히스토리 항목을 다시 쌓는다 */
+    try { history.pushState({ gaonnuriView: navView }, ""); } catch (err) {}
+    return;
+  }
+  const view = e.state && e.state.gaonnuriView;
+  navApply(view === "chat" || view === "apps" ? view : "rooms");
+});
+/* 네이티브 앱 뒤로가기 브리지: 처리했으면 true, 방선택이면 false(앱 종료 허용) */
+window.__gaonnuriHandleBack = function () {
+  if (closeTopOverlay()) return true;
+  if (navView === "chat" || navView === "apps") { openRoomsPanel(); return true; }
+  return false;
+};
+/* 시작 스택: [rooms, chat] — 첫 화면 채팅에서 뒤로가면 방선택으로 간다 */
+try {
+  history.replaceState({ gaonnuriView: "rooms" }, "");
+  history.pushState({ gaonnuriView: "chat" }, "");
+} catch (e) {}
 
 function currentRoom() { return state.rooms.find(r => r.id === state.room) || null; }
 function isProtectedRoom(r) { return !!r && (r.id === "general" || r.id === "ai-messenger"); }
@@ -1291,6 +1389,7 @@ function openMsgMenuByEl(el) {
     '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
     '<button type="button" onclick="closeMsgMenu(); startReply(\'' + esc(m.id) + '\')">↩ 답장</button>' +
     '<button type="button" onclick="copyMsg(\'' + esc(m.id) + '\')">📋 복사</button>' +
+    (m.author === ME ? '<button type="button" style="color:#ff6b6b" onclick="confirmDeleteMsg(\'' + esc(m.id) + '\')">🗑 삭제</button>' : '') +
     '<div class="unreadbox">안읽은 사람 ' + unread.length + '명<small>' +
     (unread.length ? esc(unread.join(", ")) : "모두 읽었어요") + "</small></div>";
   $("msgmenu").classList.add("on");
@@ -1298,6 +1397,52 @@ function openMsgMenuByEl(el) {
 
 function closeMsgMenu() {
   $("msgmenu").classList.remove("on");
+}
+
+/* 잘못 보낸 내 메시지 삭제: 메뉴에서 삭제 → 확인 단계 → 서버 delete_message.
+   백엔드 패치 배포 전에는 서버가 unknown_action을 돌려주므로, 그때는
+   지우지 않고 배포 대기 안내만 띄운다(화면에서만 지우는 척하지 않는다). */
+function confirmDeleteMsg(mid) {
+  const m = allMessages().find(x => x.id === mid);
+  if (!m || m.author !== ME) { closeMsgMenu(); return; }
+  const prev = stripStatusTag(m.summary || m.text || "").replace(/\s+/g, " ");
+  $("msgmenuSheet").innerHTML =
+    '<div class="preview">이 메시지를 삭제할까요? 삭제하면 되돌릴 수 없어요.</div>' +
+    '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
+    '<button type="button" style="color:#ff6b6b" onclick="doDeleteMsg(\'' + esc(m.id) + '\')">🗑 삭제하기</button>' +
+    '<button type="button" onclick="closeMsgMenu()">취소</button>';
+  $("msgmenu").classList.add("on");
+}
+
+let deletingMsg = false;
+async function doDeleteMsg(mid) {
+  if (deletingMsg) return;
+  const m = allMessages().find(x => x.id === mid);
+  if (!m || m.author !== ME) { closeMsgMenu(); return; }
+  deletingMsg = true;
+  try {
+    const data = await apiPost({ action: "delete_message", message_id: mid, room_id: state.room, author: ME, confirm: true });
+    if (data && data.ok) {
+      const c = state.cache[state.room];
+      if (c && Array.isArray(c.messages)) c.messages = c.messages.filter(x => x.id !== mid);
+      if (state.temps[state.room]) state.temps[state.room] = state.temps[state.room].filter(x => x.id !== mid);
+      if (state.replyTo && state.replyTo.id === mid) { state.replyTo = null; renderReplyBar(); }
+      closeMsgMenu();
+      renderChat();
+      saveLocalCache();
+      toast("삭제됐어요");
+      loadRooms().catch(() => {});
+    } else if (data && /unknown_action/.test(String(data.error || ""))) {
+      closeMsgMenu();
+      toast("삭제 기능은 서버 반영 후 쓸 수 있어요. (백엔드 배포 대기 중)", true);
+    } else {
+      toast("삭제에 실패했습니다" + (data && data.error ? " (" + data.error + ")" : ""), true);
+    }
+  } catch (e) {
+    toast("삭제에 실패했습니다 (" + e.message + ")", true);
+  } finally {
+    deletingMsg = false;
+  }
 }
 
 function copyMsg(mid) {
@@ -1876,7 +2021,7 @@ function makeImageName(i) {
 
 function shrinkImage(file, idx) {
   return new Promise((resolve, reject) => {
-    if (!file || !/^image\//.test(file.type || "")) return reject(new Error("이미지 파일이 아닙니다"));
+    if (!file || (file.type && !/^image\//.test(file.type))) return reject(new Error("이미지 파일이 아닙니다"));
     const url = URL.createObjectURL(file);
     const im = new Image();
     im.onload = () => {
