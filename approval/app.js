@@ -1,6 +1,11 @@
 /* 가온누리 최종 결재함 — 계룡알림 v1.1.0 (2026-12-08)
  * 화면은 여기(GitHub Pages)에 있고, 데이터·발송은 Apps Script 결재 API 가 합니다.
  * 비밀번호는 저장하지 않고, 서버가 준 30일 토큰만 localStorage 에 둡니다.
+ * v10(2026-12-16, 예찬님 지시): 카드에서 바로 여는 발송문서 미리보기(첨부 PDF·전자서명 문서·본문),
+ *   전자서명 대기 건 오전 일괄 발송(중복 제외·확인 목록·실패 시 중단, 보건소메일 제외).
+ * v11(2026-12-16, 예찬님·탄야깐 기준): 당분간 수동 발송 — 완성 문서는 대기열에만 두고 직접 확인 후
+ *   개별 승인합니다. 일괄 발송은 해당 자동결제 토글(계약서·종료안내문)이 ON인 건만 허용하고,
+ *   OFF(기본=수동)인 건은 대기열에 남겨 미리보기·개별 승인으로만 처리합니다.
  */
 var API = 'https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec';
 var KEY_AUTH = 'gaon_approval_auth_v1';
@@ -145,6 +150,7 @@ function applyData(r, quiet) {
   $('topTime').textContent = (quiet ? '' : '기준 ') + (r.time || '');
   renderSettings();
   renderList();
+  renderBulkBar();
   var br = bridge();
   if (br && br.onPendingCount) {
     try { br.onPendingCount(String(state.counts['대기'] || 0)); } catch (e) { }
@@ -203,6 +209,7 @@ function toggleSetting(code, btn) {
     if (!r.ok) { toast('바꾸지 못했습니다: ' + (r.message || r.error || '')); return; }
     state.settings = r.settings || state.settings;
     renderSettings();
+    renderBulkBar();
     toast(label + ' 자동결제 ' + next);
   }).catch(function (e) {
     btn.disabled = false;
@@ -271,14 +278,22 @@ function renderList() {
     if (it.status === '대기' || it.status === '예정') {
       var acts = document.createElement('div');
       acts.className = 'card-acts';
-      acts.innerHTML = (it.status === '예정'
+      acts.innerHTML = '<button class="soft" data-act="preview">발송문서 미리보기</button>' + (it.status === '예정'
           ? '<button class="danger" data-act="reject">예정 취소</button><button class="soft" data-act="manual">수동 완료</button>' + (canApprove ? '<button class="primary" data-act="approve">승인·발송</button>' : '')
           : '<button class="danger" data-act="reject">반려</button><button class="soft" data-act="manual">수동 완료</button><button class="primary" data-act="approve">승인·발송</button>');
       card.appendChild(acts);
+      acts.querySelector('[data-act="preview"]').addEventListener('click', function (e) { e.stopPropagation(); openPreview(it); });
       var apBtn = acts.querySelector('[data-act="approve"]');
       if (apBtn) apBtn.addEventListener('click', function (e) { e.stopPropagation(); doApprove(it); });
       acts.querySelector('[data-act="manual"]').addEventListener('click', function (e) { e.stopPropagation(); doManual(it); });
       acts.querySelector('[data-act="reject"]').addEventListener('click', function (e) { e.stopPropagation(); doReject(it); });
+    }
+    if (!(it.status === '대기' || it.status === '예정')) {
+      var pvActs = document.createElement('div');
+      pvActs.className = 'card-acts';
+      pvActs.innerHTML = '<button class="soft" data-act="preview">발송문서 미리보기</button>';
+      pvActs.querySelector('[data-act="preview"]').addEventListener('click', function (e) { e.stopPropagation(); openPreview(it); });
+      card.appendChild(pvActs);
     }
     card.addEventListener('click', function () { openModal(it); });
     box.appendChild(card);
@@ -383,8 +398,11 @@ function renderFiles(it) {
   }
   if (it.link) {
     var docLabel = (it.type === 'closing_notice' || it.type === 'contract') ? '✍️ 전자서명 문서 미리보기' : '🔗 원문 열기';
-    files.insertAdjacentHTML('beforeend', '<a class="doclink" href="' + esc(it.link) + '" target="_blank" rel="noopener">' +
-      docLabel + '<span class="url">열기</span></a>');
+    files.insertAdjacentHTML('beforeend', '<div class="att"><div class="att-name">' + docLabel + '</div>' +
+      '<div class="att-btns"><button class="ghost" data-doc-preview="1">미리보기</button>' +
+      '<a class="ghost link" href="' + esc(it.link) + '" target="_blank" rel="noopener">새 창에서 열기</a></div></div>');
+    var dpBtn = files.querySelector('[data-doc-preview]');
+    if (dpBtn) dpBtn.addEventListener('click', function () { previewDoc(it); });
   }
   if (!files.children.length) files.innerHTML = '<div class="card-sum">첨부·문서 링크가 없습니다.</div>';
 }
@@ -446,6 +464,115 @@ function closeModal() {
   $('modal').classList.add('hidden');
   hidePreview();
   state.detail = null;
+}
+
+
+/* ---------------- v10: 발송문서 미리보기 · 오전 일괄 발송 (예찬님 지시) ----------------
+   · 미리보기: 카드에서 바로 열어 첨부 PDF / 전자서명 문서 / 발송 본문을 결재함 안에서 확인.
+   · 일괄 발송: 전자서명(계약서·종료안내문) 대기 건만. 보건소메일은 실제 메일이 나가므로 제외.
+     이미 완료된 같은 대상과 선택 내 중복은 빼고, 발송 전 확인 목록을 거쳐 한 건씩 승인하며
+     실패하면 그 자리에서 멈춥니다(중복·부분 발송 방지). */
+function docKeyOf(it) {
+  return [it.type || '', String(it.target || '').trim(), String(it.title || '').trim()].join('|');
+}
+function autoOn(code) {
+  var s = state.settings[code] || {};
+  return String(s.value || 'OFF').toUpperCase() === 'ON';
+}
+function bulkEsignTargets(items) {
+  var doneKeys = {}, seen = {}, out = [], excluded = [];
+  (items || []).forEach(function (it) {
+    if (it.status === '완료' || it.status === '승인' || it.status === '발송중') doneKeys[docKeyOf(it)] = 1;
+  });
+  (items || []).forEach(function (it) {
+    if (it.status !== '대기') return;
+    if (it.type !== 'closing_notice' && it.type !== 'contract') return;
+    var k = docKeyOf(it);
+    if (doneKeys[k]) { excluded.push({ it: it, why: '이미 발송·완료된 같은 대상' }); return; }
+    if (seen[k]) { excluded.push({ it: it, why: '중복 대기 건' }); return; }
+    if (!autoOn(it.type)) { excluded.push({ it: it, why: '수동 모드(자동결제 OFF) — 직접 확인 후 개별 승인' }); return; }
+    seen[k] = 1;
+    out.push(it);
+  });
+  return { targets: out, excluded: excluded };
+}
+function previewDoc(it) {
+  var box = $('mPreviewBox');
+  $('mPreview').classList.remove('hidden');
+  $('mPreviewName').textContent = '발송문서 미리보기 · ' + (it.target || it.title || '');
+  var list = it.attachList || [];
+  var first = list.filter(function (a) { return a.id; })[0];
+  if (first) { previewAttach(first.id, first.name); return; }
+  if (it.link) {
+    box.innerHTML = '<iframe class="doc-frame" src="' + esc(it.link) + '" title="발송문서 미리보기"></iframe>' +
+      '<div class="preview-msg">화면이 비어 보이면 <a href="' + esc(it.link) + '" target="_blank" rel="noopener">새 창에서 열기</a>로 확인해 주세요.</div>';
+  } else {
+    box.innerHTML = '<pre class="mail-body">' + esc(
+      (it.title ? '제목: ' + it.title + '\n' : '') +
+      (it.to ? '받는 곳: ' + it.to + '\n' : '') + '\n' +
+      (it.body || it.summary || '(본문이 비어 있습니다)')) + '</pre>' +
+      (list.length ? '<div class="preview-msg">첨부: ' + esc(list.map(function (a) { return a.name; }).join(', ')) + '</div>' : '');
+  }
+  try { $('mPreview').scrollIntoView({ block: 'nearest' }); } catch (e) { }
+}
+function openPreview(it) {
+  openModal(it);
+  previewDoc(it);
+}
+function bulkApproveEsign() {
+  if (state.bulkBusy || state.busy) return;
+  var r = bulkEsignTargets(state.items);
+  if (!r.targets.length) {
+    toast('자동결제 ON인 전자서명 대기 건이 없습니다. 수동 모드 건은 미리보기로 확인한 뒤 개별 승인해 주세요.');
+    return;
+  }
+  var msg = '전자서명 대기 ' + r.targets.length + '건을 일괄 승인·발송 표시합니다.\n\n' +
+    r.targets.map(function (it) { return '· ' + (it.target || '') + ' (' + (it.typeName || it.type) + ')'; }).join('\n') +
+    (r.excluded.length ? '\n\n제외 ' + r.excluded.length + '건: ' +
+      r.excluded.map(function (x) { return (x.it.target || '') + '(' + x.why + ')'; }).join(', ') : '') +
+    '\n\n보건소메일은 포함되지 않습니다. 안내문자는 전자서명 앱 일괄 발송으로 보내 주세요.\n진행할까요?';
+  if (!confirm(msg)) return;
+  state.bulkBusy = true;
+  renderBulkBar();
+  var i = 0, ok = 0;
+  function next() {
+    if (i >= r.targets.length) {
+      state.bulkBusy = false;
+      toast('일괄 발송 완료 · ' + ok + '건 발송 표시');
+      load(false);
+      return;
+    }
+    var it = r.targets[i];
+    api({ action: 'approve', session: state.auth.session, id: it.id }).then(function (res) {
+      if (!res.ok) {
+        state.bulkBusy = false;
+        toast('일괄 발송 중단 · ' + ok + '건 완료 후 실패: ' + (it.target || '') + ' ' + (res.memo || res.error || ''));
+        load(false);
+        return;
+      }
+      ok++; i++; next();
+    }).catch(function (e) {
+      state.bulkBusy = false;
+      toast('일괄 발송 중단 · ' + ok + '건 완료 후 오류: ' + String(e.message || e));
+      load(false);
+    });
+  }
+  next();
+}
+function renderBulkBar() {
+  var bar = $('bulkBar');
+  if (!bar) return;
+  var r = bulkEsignTargets(state.items);
+  var show = state.tab === 'wait' && (r.targets.length || r.excluded.length);
+  bar.classList.toggle('hidden', !show);
+  if (!show) return;
+  var manual = r.excluded.filter(function (x) { return x.why.indexOf('수동 모드') === 0; }).length;
+  $('bulkInfo').textContent = '전자서명 대기열 · 자동결제 ON ' + r.targets.length + '건' +
+    (manual ? ' · 수동 확인 ' + manual + '건(개별 승인)' : '') +
+    (r.excluded.length - manual ? ' · 중복 제외 ' + (r.excluded.length - manual) + '건' : '');
+  var btn = $('btnBulk');
+  btn.disabled = !!state.bulkBusy || !r.targets.length;
+  btn.textContent = state.bulkBusy ? '일괄 발송 중…' : (r.targets.length ? '자동결제 ON 건 일괄 발송' : '수동 모드 · 대기열 확인');
 }
 
 /* ---------------- 승인 / 반려 ---------------- */
@@ -558,6 +685,7 @@ document.addEventListener('DOMContentLoaded', function () {
   $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') login(); });
   $('btnReload').addEventListener('click', function () { load(true); });
   $('btnSync').addEventListener('click', syncEsign);
+  $('btnBulk').addEventListener('click', bulkApproveEsign);
   $('btnLogout').addEventListener('click', logout);
   $('btnClose').addEventListener('click', closeModal);
   $('btnPreviewClose').addEventListener('click', hidePreview);
@@ -570,6 +698,7 @@ document.addEventListener('DOMContentLoaded', function () {
       b.classList.add('active');
       state.tab = b.getAttribute('data-tab');
       renderList();
+      renderBulkBar();
     });
   });
 
