@@ -26,6 +26,9 @@
        서버가 caregivers 배열([{name,days}] 또는 '이름(일수)' 문자열)이나 careAll 원문
        ('이명숙(20),이나연(1),이소원(19),카드만(2)')을 내려주면 전부 읽고, 없으면 기존 care1·care2 로 물러납니다.
        세 번째 이후 관리사(이소원)가 모달·종료 폴백·소급 추가·겹침 판정에서 빠지던 문제를 막습니다. -->
+  <!-- v72 (2026-12-17 이예찬 님 정정 "각각 40일이 맞아"): v71 의 쌍둥이 총일수 1/2 분할을 되돌립니다.
+       쌍둥이 두 줄 모두 note 의 총일수 그대로 04/40 으로 표시합니다(04/20 표기 제거).
+       v70·소급(v68~v69) 등 기존 수정은 그대로입니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
