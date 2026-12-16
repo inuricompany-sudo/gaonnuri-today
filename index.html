@@ -22,6 +22,10 @@
        — 실근무 0일이고 '(카드)'·'(소급)'만 있는 관리사가 || 폴백([배정정보] days·term·totalDays)으로
          급여 일수가 되살아나는 것을 막습니다. 카드 기록이 전혀 없는 산모/관리사의 폴백은 그대로입니다.
        — 그런 관리사의 [종료] 칩은 흐린 색(.zero)으로 두고, 명세서 기본사항은 '기본급 0원 — 급여 대상 아님'으로 적습니다. -->
+  <!-- v70 (2026-12-16 이예찬 님 지시 · 선지혜 건): [배정정보] 관리사는 care1·care2 두 명으로 자르지 않습니다.
+       서버가 caregivers 배열([{name,days}] 또는 '이름(일수)' 문자열)이나 careAll 원문
+       ('이명숙(20),이나연(1),이소원(19),카드만(2)')을 내려주면 전부 읽고, 없으면 기존 care1·care2 로 물러납니다.
+       세 번째 이후 관리사(이소원)가 모달·종료 폴백·소급 추가·겹침 판정에서 빠지던 문제를 막습니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1372,11 +1376,38 @@
       s = s.replace(/\(\s*카드\s*만\s*\)/g, ' ').replace(/카드\s*만/g, ' ');
       return s.replace(/[\s,·\/]+$/g, '').replace(/\s+/g, ' ').trim();
     }
+    /* v70: [배정정보] 관리사 전체 목록 [{name, days}] — care1·care2 두 명 제한 없음.
+       서버 caregivers 배열 > careAll/care 원문 > care1·care2 순으로 읽습니다(구버전 서버 호환). */
+    function assignCares_(as) {
+      var out = [], i, v, m, push = function (name, days) {
+        name = String(name == null ? '' : name).trim();
+        if (!name) return;
+        for (var j = 0; j < out.length; j++) if (out[j].name === name) return;
+        out.push({ name: name, days: Number(days) || 0 });
+      }, parse = function (txt) {
+        var parts = String(txt == null ? '' : txt).split(','), j, mm;
+        for (j = 0; j < parts.length; j++) {
+          mm = parts[j].trim().match(/^(.+?)\((\d+)\)$/);
+          if (mm) push(mm[1], mm[2]); else push(parts[j], 0);
+        }
+      };
+      if (!as) return out;
+      if (as.caregivers && as.caregivers.length) {
+        for (i = 0; i < as.caregivers.length; i++) {
+          v = as.caregivers[i];
+          if (v && typeof v === 'object') push(v.name || v.care || '', v.days);
+          else parse(v);
+        }
+      }
+      if (!out.length && (as.careAll || as.care)) parse(as.careAll || as.care);
+      if (!out.length) { push(as.care1, as.days1); push(as.care2, as.days2); }
+      return out;
+    }
     /* 이 산모의 [배정정보] 가 '(카드만)' 으로 적어 둔 관리사 이름들 (괄호 뗀 이름) */
     function cardOnlyNames_(mother) {
       var out = [], as = (DATA.motherAssign || {})[mother], arr, i, v;
       if (!as) return out;
-      arr = [as.care1, as.care2];
+      arr = assignCares_(as).map(function (c) { return c.name; });
       for (i = 0; i < arr.length; i++) {
         v = String(arr[i] == null ? '' : arr[i]).trim();
         if (!v || !isCardName_(v)) continue;
@@ -1899,10 +1930,10 @@
     }
     /* [배정정보] 관리사별 근무일수 (관리사1 → days1, 관리사2 → days2) */
     function payDaysFor_(mother, care) {
-      var as = payAssign_(mother), b = bareName_(care);
+      var as = payAssign_(mother), b = bareName_(care), cs, i;
       if (!as) return 0;
-      if (as.care1 && bareName_(as.care1) === b && Number(as.days1)) return Number(as.days1);
-      if (as.care2 && bareName_(as.care2) === b && Number(as.days2)) return Number(as.days2);
+      cs = assignCares_(as);   // v70: 세 번째 이후 관리사 일수도 찾습니다
+      for (i = 0; i < cs.length; i++) if (bareName_(cs[i].name) === b && cs[i].days) return cs[i].days;
       return 0;
     }
     /* ══ v62.4 (2026-12-09 예찬님 슬랙 지시): [종료] 관리사 = 근무표에 카드가 찍힌 사람 전부,
@@ -2291,7 +2322,8 @@
       for (k in as) {
         if (!as.hasOwnProperty(k)) continue;
         a = as[k] || {};
-        ns = careNames_(a.care1).concat(careNames_(a.care2));
+        ns = [];
+        assignCares_(a).forEach(function (c) { ns = ns.concat(careNames_(c.name)); });   // v70: 전원
         for (i = 0; i < ns.length; i++) put(ns[i], String(a.start || ''), String(a.end || ''), k);
       }
       var pu = DATA.polarisUpcoming || [], p, days, end;
@@ -3187,10 +3219,7 @@
             voucher: careRows[j2].days, card: careRows[j2].card, retro: careRows[j2].retro, fromCards: true });
         } else {
           cNames = payCareNames_(c.caregiver || c.care || '');
-          if (!cNames.length) {
-            if (as1.care1) cNames.push(as1.care1);
-            if (as1.care2) cNames.push(as1.care2);
-          }
+          if (!cNames.length) cNames = assignCares_(as1).map(function (c) { return c.name; });   // v70: 전원
           for (j2 = 0; j2 < cNames.length; j2++) cItems.push({ name: cNames[j2], days: payDaysFor_(c.mother, cNames[j2]), fromCards: false });
         }
         var cChips = '';
@@ -4262,16 +4291,12 @@
       }
       var note = '', noteHtml = '';
       if (recs > total) note = '쌍둥이는 두 관리사가 같은 날 함께 체크하므로 하루로 셉니다.';
-      else if (as && (as.care1 || as.care2)) {
+      else if (as && assignCares_(as).length) {
         var cs = [], ch = [];
-        if (as.care1) {
-          cs.push(as.care1 + (as.days1 ? ' ' + as.days1 + '일' : ''));
-          ch.push(nameHtml_(it.mother, as.care1) + (as.days1 ? ' ' + esc(as.days1) + '일' : ''));
-        }
-        if (as.care2) {
-          cs.push(as.care2 + (as.days2 ? ' ' + as.days2 + '일' : ''));
-          ch.push(nameHtml_(it.mother, as.care2) + (as.days2 ? ' ' + esc(as.days2) + '일' : ''));
-        }
+        assignCares_(as).forEach(function (c) {   // v70: 세 번째 이후도 표시
+          cs.push(c.name + (c.days ? ' ' + c.days + '일' : ''));
+          ch.push(nameHtml_(it.mother, c.name) + (c.days ? ' ' + esc(c.days) + '일' : ''));
+        });
         note = '배정 관리사 ' + cs.join(' · ');
         noteHtml = '배정 관리사 ' + ch.join(' · ');   // v35: (카드만) 이름은 연한 색으로
       }
@@ -4392,10 +4417,9 @@
         if (rows[i].mother === it.mother && rows[i].caregiver && out.indexOf(rows[i].caregiver) < 0) out.push(rows[i].caregiver);
       }
       var as = (DATA.motherAssign || {})[it.mother];
-      if (as) {
-        if (as.care1 && out.indexOf(as.care1) < 0) out.push(as.care1);
-        if (as.care2 && out.indexOf(as.care2) < 0) out.push(as.care2);
-      }
+      if (as) assignCares_(as).forEach(function (c) {   // v70: 전원
+        if (out.indexOf(c.name) < 0) out.push(c.name);
+      });
       if (!out.length && it.caregiver) out.push(it.caregiver);
       return out;
     }
