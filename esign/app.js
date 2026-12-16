@@ -33,7 +33,7 @@
           이용자 이름 외 13칸(➀ 합계·정부지원·본인부담 × 합계/표준/부가, 부가서비스 내용,
           ➁ 표준서비스 총가격·본인부담금 × 기준/자율)을 총액·정부지원금·추가금에서 자동 계산,
           부가서비스가 없으면 '해당없음'. 관리자 작성화면에 추가(부가)서비스 금액·내용 칸 추가.
-          4·7쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
+          4쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
    · v56(2026-12-08): 종료안내문 등 [카톡] 배너 보낼 때 안내문+링크가 실제로 복사되게 고침 —
           클릭 안에서 동기 execCommand('copy')로 먼저 복사 → 발송 표시 → 0.3초 뒤 카톡 배너.
           (예전에는 비동기 clipboard를 걸고 곧바로 카톡을 열어, 포커스를 잃는 순간 복사가 취소됐음)
@@ -67,7 +67,7 @@
           세종(봄다움) 산모계약서 4쪽 제공기관 소재지·연락처를 바로잡았습니다.
           ① 5쪽 제6조 `산모님의 1일 환급 금액은 (    ) 입니다` — 표준 본인부담금 ÷ 서비스 일수
              (원 미만 버림, 예: 893,000÷15=59,533원)를 자동 기입 (calc:refund).
-             부가서비스가 있어도 4·5·7쪽과 같이 표준 본인부담 기준으로 계산합니다(작성규칙).
+             부가서비스가 있어도 4·5쪽과 같이 표준 본인부담 기준으로 계산합니다(작성규칙).
           ② 7쪽 본인부담 영수증 `거래번호` — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면
              -1부터 차례대로 (예: 20261211-1). 작성 화면에서 자동으로 채우고 고칠 수 있습니다.
           ③ sanmo_sejong.pdf 4쪽 `소재지·연락처` — 논산 주소(042-980-2779)로 남아 있던 것을
@@ -84,6 +84,16 @@
           예전에는 날짜 칸이 늘 '오늘'로 고정이었습니다. 이제 작성 화면에서 날짜를 고르면
           prefill.wdate 에 담겨 수신자 화면·완료 PDF 에도 그 날짜가 찍힙니다.
           '이 칸만 다르게' 적은 이름은 prefill['ov_필드id'] 로 담겨 그 칸에서만 다르게 보입니다.
+   · v71(2026-12-16, 예찬님 지시): 산모계약서에서 영수증 PDF(7쪽 본인부담 영수증) 제외 —
+          SANMO_PAGES 1~6쪽, 영수증 서명(sig3)·거래번호 입력/자동생성 제거, 발송 문구 정리.
+          기존 완료 문서 PDF는 그대로 두고, 새 문서·미리보기·최종 PDF부터 6쪽으로 만듭니다.
+   · v72(2026-12-16, 예찬님 지시): 오전 일괄 발송 모드 — 대기 문서 대상 필터(문서 종류·연락처),
+          이미 발송·완료된 같은 대상과 선택 내 중복 자동 제외, 발송 전 확인 목록(체크 해제 가능),
+          한 건씩 카톡 안내문·배너/문자로 이어지는 큐, 발송 표시는 보낸 뒤에만.
+   · v73(2026-12-16, 예찬님·탄야깐 기준): 당분간 수동 발송 — 완성 문서는 대기열(대기)에만 두고
+          여기서도 한 건씩 직접 확인해 보내는 수동 큐로만 진행합니다. 자동/수동 전환은 계룡알림 앱
+          최종결재함 자동결제 토글(기본 OFF=수동)이 기준이며, 발송 시점(산모계약서 시작 전날·
+          금요일은 월요일 시작 건까지 / 종료안내문 당일 종료) 필터·표시를 넣었습니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -484,7 +494,7 @@ var FIELD_NAMES = {
   sanmo: {
     sc1: '개인정보 처리 동의 체크', sc2: '고유식별정보 처리 동의 체크',
     sc3: '민감정보 처리 동의 체크', sc4: '제3자 제공 동의 체크',
-    sig1: '신청인 서명', sig2: '이용계약 서명', sig3: '영수증 서명'
+    sig1: '신청인 서명', sig2: '이용계약 서명'
   },
   close: {
     sig1: '산모 확인 서명',
@@ -548,7 +558,7 @@ function showRecipientBlanks(miss) {
   }
 }
 /* v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역) 자동 계산 — 이폼사인 `(서식4)`와 같은 값
-   · total·self 는 4·7쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
+   · total·self 는 4쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
    · 6쪽 ➀ 합계와 본인부담은 '표준 + 부가', 정부지원은 표준에만 붙는다 (이폼사인 완료본 대조)
    · 본인부담(self)이 비어 있으면 총액 - 정부지원으로 채우고, 부가서비스가 없으면 '해당없음' */
 function pfNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
@@ -593,28 +603,6 @@ function calcVal(key, pf) {
     }
   }
   return '';
-}
-/* v62: 영수증(7쪽) 거래번호 — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면 -1부터 차례대로
-   (계약서_작성규칙: 20261130-1 ~ 20261130-4). 목록(계약목록)의 같은 시작일 산모계약서 수로 셉니다. */
-var TXN_SEQ = null;
-function txnSeqBase() {
-  if (TXN_SEQ) return TXN_SEQ;
-  var m = {};
-  (_lastList || []).forEach(function (c) {
-    var s = String((c && c.start) || '');
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return;
-    if (!isSanmoType(c)) return;
-    m[s] = (m[s] || 0) + 1;
-  });
-  TXN_SEQ = m;
-  return m;
-}
-function txnAuto(start) {
-  var s = String(start || '').replace(/[^0-9]/g, '');
-  if (s.length !== 8) return '';
-  s = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
-  var m = txnSeqBase();
-  return s.replace(/-/g, '') + '-' + ((m[s] || 0) + 1);
 }
 function valOf(f, c) {
   var t = todayParts();
@@ -1409,6 +1397,14 @@ function hideLoading() { var l = $('#load'); if (l) l.remove(); }
    세종(봄다움) 계약서는 서명이 3곳뿐이라, 같은 서명을 남는 자리(sig4·sig5)에 함께 보내
    서버 검사를 통과시킵니다 — 문서에 그려지는 서명은 3곳 그대로입니다. */
 function serverSignsOf(st) {
+  if (isSanmo()) {
+    /* v71: 영수증(7쪽) 제외로 화면 서명은 2곳(sig1·sig2). 서버가 기존 3곳을 검사해도
+       막히지 않도록 sig3에는 같은 서명을 실어 보내되, PDF에는 그리지 않습니다. */
+    var sg0 = {};
+    Object.keys(st.signs || {}).forEach(function (k) { sg0[k] = st.signs[k]; });
+    if (!sg0.sig3) sg0.sig3 = sg0.sig1 || sg0.sig2 || '';
+    return sg0;
+  }
   if (!isSejong()) return st.signs;
   var sg = {};
   Object.keys(st.signs || {}).forEach(function (k) { sg[k] = st.signs[k]; });
@@ -1862,7 +1858,7 @@ function smsBodyOf(c) {
   }
   if (isSanmoType(c)) {
     return tag + '\n' + who + ', 안녕하세요.\n' +
-      '산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
+      '산모계약서를 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '') + '\n\n' +
       '아래 링크에서 내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + link + '\n\n' +
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
@@ -1940,7 +1936,7 @@ function guideTextFor(c) {
     head = who + ', 안녕하세요.\n서비스 종료안내문을 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '');
   } else if (isSanmoType(c)) {
-    head = who + ', 안녕하세요.\n산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
+    head = who + ', 안녕하세요.\n산모계약서를 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '');
   } else {
     head = who + ', 안녕하세요.\n' + docTypeLabel(c) + '를 보내 드립니다.' +
@@ -2184,6 +2180,176 @@ function markSent(c, onDone, msg, noRender) {
     if (!PREVIEW && !noRender) renderDash(_lastList);
   });
 }
+/* ---------------- v72: 오전 일괄 발송 (예찬님 지시) ----------------
+   대기 문서를 한 번에 골라 순서대로 보내는 모드입니다.
+   · 대상 필터: 문서 종류(전체/계약서/산모계약서/종료안내문/커스텀) + 연락처 있는 건만
+   · 중복 발송 방지: 이미 발송·완료된 건과 같은 대상(이름+연락처+문서종류+기간)은 제외하고,
+     선택 안에서도 같은 대상은 첫 건만 남깁니다. 큐 진행 중 다시 시작할 수 없습니다.
+   · 실제 발송 전 확인: 시작 전에 대상 목록을 보여 주고 체크를 해제한 건은 보내지 않습니다.
+   · 카톡·문자는 플랫폼상 수신자 선택이 필요해 자동 전송은 하지 않습니다. 한 건씩
+     안내문 복사·카톡 배너/문자까지 이어 주고, 발송 표시는 보낸 뒤 [발송했어요·다음]을
+     눌렀을 때만 합니다(카톡 안내문 복사 성공 시 기존 규칙대로 발송 표시). */
+var _bulkBusy = false;
+function bulkKeyOf(c) {
+  return [String((c && c.name) || '').trim(), smsNumber(c), docTypeLabel(c),
+    String((c && c.start) || ''), String((c && c.end) || '')].join('|');
+}
+function bulkKindOf(c) {
+  if (c && c.templateId) return 'custom';
+  if (isCloseType(c)) return 'close';
+  if (isSanmoType(c)) return 'sanmo';
+  return 'contract';
+}
+function bulkDueOf(c, today) {
+  /* 발송 시점 기준(탄야깐 정리): 산모계약서는 서비스 시작 전날 대기열에 올려 보내고
+     금요일에는 월요일 시작 건까지 포함, 종료안내문은 당일 종료 예정자 기준입니다.
+     기준일이 지난 대기 건도 놓치지 않게 '오늘 보낼 건'에 포함합니다. */
+  var base = today ? new Date(today + 'T00:00:00') : new Date();
+  base.setHours(0, 0, 0, 0);
+  function iso(d) {
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  var kind = bulkKindOf(c);
+  if (kind === 'sanmo') {
+    var horizon = new Date(base);
+    horizon.setDate(horizon.getDate() + (base.getDay() === 5 ? 3 : 1));  // 금요일 → 월요일 시작 건까지
+    return !!c.start && c.start <= iso(horizon);
+  }
+  if (kind === 'close') return !!c.end && c.end <= iso(base);
+  return true;  // 관리사 계약서·커스텀은 별도 기준이 없어 직접 확인 대상으로 둡니다
+}
+function bulkTargets(list, kind, phoneOnly, dueOnly, today) {
+  var sentKeys = {}, seen = {}, out = [], excluded = [];
+  (list || []).forEach(function (c) { if (stOf(c) !== '대기') sentKeys[bulkKeyOf(c)] = 1; });
+  (list || []).forEach(function (c) {
+    if (stOf(c) !== '대기') return;
+    if (kind && kind !== 'all' && bulkKindOf(c) !== kind) return;
+    if (dueOnly && !bulkDueOf(c, today)) { excluded.push({ c: c, why: '발송 기준일 전' }); return; }
+    if (phoneOnly && !smsNumber(c)) { excluded.push({ c: c, why: '연락처 없음' }); return; }
+    var k = bulkKeyOf(c);
+    if (sentKeys[k]) { excluded.push({ c: c, why: '이미 발송·완료된 같은 대상' }); return; }
+    if (seen[k]) { excluded.push({ c: c, why: '선택 안 중복' }); return; }
+    seen[k] = 1;
+    out.push(c);
+  });
+  return { targets: out, excluded: excluded };
+}
+function openBulkSend() {
+  if (_bulkBusy) { toast('일괄 발송이 이미 진행 중입니다'); return; }
+  var host = el('<div class="sheet" style="z-index:75"><div class="panel" style="max-height:92vh;overflow:auto">' +
+    '<h3>대기열 확인 · 수동 일괄 발송</h3>' +
+    '<div class="muted small" style="line-height:1.55;margin-bottom:10px">당분간 수동 발송입니다. 완성된 문서는 대기열(대기)에만 올려 두고, ' +
+    '여기서 한 건씩 직접 확인해 보냅니다. 자동/수동 전환은 계룡알림 앱 최종결재함의 자동결제 토글(기본 OFF=수동)이 기준입니다.<br>' +
+    '발송 시점: 산모계약서는 서비스 시작 전날(금요일은 월요일 시작 건까지, 일반연장은 계약서 없음), ' +
+    '종료안내문은 당일 종료 예정자(일반·일반연장 제외, 카드만은 카드 반환일) 기준입니다. ' +
+    '이미 발송·완료된 같은 대상은 자동으로 제외되고, 보내기 전 아래 목록에서 뺄 건을 체크 해제할 수 있습니다.</div>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">' +
+    '<select id="b_kind" style="flex:1;min-width:150px;padding:10px;border:1px solid var(--line);border-radius:10px">' +
+    '<option value="all">전체 문서</option><option value="contract">관리사 계약서</option>' +
+    '<option value="sanmo">산모계약서</option><option value="close">종료안내문</option>' +
+    '<option value="custom">커스텀 양식</option></select>' +
+    '<select id="b_due" style="flex:1;min-width:150px;padding:10px;border:1px solid var(--line);border-radius:10px">' +
+    '<option value="all">대기열 전체</option><option value="due">오늘 보낼 건(발송 기준일)</option></select>' +
+    '<label style="display:flex;align-items:center;gap:6px;font-size:13px">' +
+    '<input type="checkbox" id="b_phone"> 연락처 있는 건만</label></div>' +
+    '<div id="b_list"></div>' +
+    '<div class="copybtns wrapbtns" style="margin-top:12px">' +
+    '<button class="btn" id="b_start">확인 후 일괄 발송 시작</button>' +
+    '<button class="btn gray" id="b_close">닫기</button></div></div></div>');
+  document.body.appendChild(host);
+  var current = [];
+  function paint() {
+    var r = bulkTargets(_lastList, host.querySelector('#b_kind').value, host.querySelector('#b_phone').checked,
+      host.querySelector('#b_due').value === 'due');
+    current = r.targets;
+    var box = host.querySelector('#b_list');
+    var html = '<div class="muted small" style="margin-bottom:6px">발송 대상 <b>' + current.length + '건</b>' +
+      (r.excluded.length ? ' · 제외 ' + r.excluded.length + '건(' +
+        r.excluded.map(function (x) { return esc(x.c.name || '') + ': ' + esc(x.why); }).join(', ') + ')' : '') + '</div>';
+    if (!current.length) html += '<div class="muted">보낼 대기 문서가 없습니다.</div>';
+    current.forEach(function (c, i) {
+      html += '<label style="display:flex;gap:8px;align-items:flex-start;padding:9px 10px;border:1px solid var(--line);' +
+        'border-radius:10px;margin-bottom:6px;background:#fff">' +
+        '<input type="checkbox" data-bulk-i="' + i + '" checked style="margin-top:3px">' +
+        '<span style="flex:1;min-width:0"><b>' + esc(c.name || '(이름 없음)') + '</b> · ' + esc(docTypeLabel(c)) +
+        '<br><span class="muted small">' + esc(c.start || '') + ' ~ ' + esc(c.end || '') +
+        (bulkDueOf(c) ? ' · 오늘 발송 기준' : ' · 발송 기준일 전') +
+        (smsNumber(c) ? '' : ' · 연락처 없음(카톡으로만)') + '</span></span>' +
+        '<button type="button" class="btn gray sm" data-bulk-prev="' + esc(c.token) + '">미리보기</button></label>';
+    });
+    box.innerHTML = html;
+    box.querySelectorAll('[data-bulk-prev]').forEach(function (b) {
+      b.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); openReadonly(b.getAttribute('data-bulk-prev'), 'preview'); });
+    });
+    host.querySelector('#b_start').disabled = !current.length;
+  }
+  host.querySelector('#b_kind').addEventListener('change', paint);
+  host.querySelector('#b_due').addEventListener('change', paint);
+  host.querySelector('#b_phone').addEventListener('change', paint);
+  host.querySelector('#b_close').addEventListener('click', function () { host.remove(); });
+  host.querySelector('#b_start').addEventListener('click', function () {
+    var picked = [];
+    host.querySelectorAll('[data-bulk-i]').forEach(function (n) {
+      if (n.checked) picked.push(current[Number(n.getAttribute('data-bulk-i'))]);
+    });
+    if (!picked.length) { toast('발송할 건을 하나 이상 골라 주세요'); return; }
+    if (!confirm('아래 ' + picked.length + '건을 순서대로 발송합니다.\n\n' +
+      picked.map(function (c) { return '· ' + (c.name || '') + ' (' + docTypeLabel(c) + ')'; }).join('\n') +
+      '\n\n한 건씩 카톡·문자로 보내고, 보낸 뒤 [발송했어요·다음]을 눌러 주세요. 시작할까요?')) return;
+    host.remove();
+    runBulkQueue(picked);
+  });
+  paint();
+}
+function runBulkQueue(queue) {
+  if (_bulkBusy || !queue.length) return;
+  _bulkBusy = true;
+  var idx = 0, sent = 0, skipped = 0;
+  var host = el('<div class="sheet" style="z-index:75"><div class="panel" style="max-height:92vh;overflow:auto">' +
+    '<div id="bq_body"></div></div></div>');
+  document.body.appendChild(host);
+  function finish(msg) {
+    _bulkBusy = false;
+    host.remove();
+    toast(msg || ('일괄 발송 종료 · 발송 ' + sent + '건 · 건너뜀 ' + skipped + '건'));
+    renderDash(_lastList);
+  }
+  function step() {
+    while (idx < queue.length && stOf(queue[idx]) !== '대기') { skipped++; idx++; }  // 이미 보낸 건은 다시 보내지 않음
+    if (idx >= queue.length) { finish(); return; }
+    var c = queue[idx];
+    var body = host.querySelector('#bq_body');
+    body.innerHTML = '<h3>일괄 발송 ' + (idx + 1) + ' / ' + queue.length + '</h3>' +
+      '<div style="font-size:16px;font-weight:700;margin:6px 0 2px">' + esc(c.name || '(이름 없음)') +
+      ' · ' + esc(docTypeLabel(c)) + '</div>' +
+      '<div class="muted small" style="margin-bottom:12px">' + esc(c.start || '') + ' ~ ' + esc(c.end || '') +
+      (smsNumber(c) ? '' : ' · 연락처 없음') + '</div>' +
+      '<div class="copybtns wrapbtns">' +
+      '<button class="btn gray" id="bq_prev">문서 미리보기</button>' +
+      '<button class="btn kakao" id="bq_kakao">카톡으로 보내기</button>' +
+      '<a class="btn sms" id="bq_sms" href="' + esc(smsHrefOf(c)) + '">문자로 보내기</a></div>' +
+      '<div class="copybtns wrapbtns" style="margin-top:10px">' +
+      '<button class="btn" id="bq_done">발송했어요 · 다음</button>' +
+      '<button class="btn gray" id="bq_skip">건너뛰기</button>' +
+      '<button class="btn gray" id="bq_stop">중단</button></div>' +
+      '<div class="muted small" style="margin-top:10px;line-height:1.55">카톡 안내문을 복사하면 기존 규칙대로 발송으로 표시됩니다. ' +
+      '문자·카톡 배너까지 보낸 뒤 [발송했어요·다음]을 눌러 주세요. 보내지 않았으면 [건너뛰기]를 누르면 대기 상태로 남습니다.</div>';
+    body.querySelector('#bq_prev').addEventListener('click', function () { openReadonly(c.token, 'preview'); });
+    body.querySelector('#bq_kakao').addEventListener('click', function () {
+      sendKakaoWithGuide(c, function () { markSent(c, null, '안내문 복사 · 발송으로 표시했습니다', true); });
+    });
+    body.querySelector('#bq_done').addEventListener('click', function (e) {
+      e.currentTarget.disabled = true;                       // 연타로 같은 건을 두 번 처리하지 않음
+      if (stOf(c) === '발송') { sent++; idx++; step(); return; }
+      markSent(c, function () { sent++; idx++; step(); }, '발송으로 표시했습니다', true);
+    });
+    body.querySelector('#bq_skip').addEventListener('click', function () { skipped++; idx++; step(); });
+    body.querySelector('#bq_stop').addEventListener('click', function () {
+      finish('일괄 발송 중단 · 발송 ' + sent + '건 · 건너뜀 ' + skipped + '건 · 남은 ' + (queue.length - idx) + '건은 대기 상태입니다');
+    });
+  }
+  step();
+}
 function deleteContract(c, onDone) {
   if (!c) return;
   var tokens = tokensOf(c);
@@ -2301,7 +2467,8 @@ function renderDash(list) {
     '<div class="ftabs">' + tabs.map(function (t) {
       return '<button class="ftab' + (t[0] === FILTER ? ' on' : '') + '" data-f="' + t[0] + '">' +
         t[0] + ' <b>' + t[1] + '</b></button>';
-    }).join('') + '</div>';
+    }).join('') + '</div>' +
+    (nWait ? '<button class="btn" id="bulkBtn" style="width:100%;margin:0 0 10px">대기열 확인 · 수동 일괄 발송 · 대기 ' + nWait + '건</button>' : '');
   if (!list.length) html += '<div class="card"><div class="muted">아직 만든 계약이 없습니다. [+ 새 계약]으로 링크를 만들어 주세요.</div></div>';
   else if (!shown.length) html += '<div class="card"><div class="muted">' + FILTER + ' 상태의 문서가 없습니다.</div></div>';
   var byToken = {};
@@ -2332,6 +2499,8 @@ function renderDash(list) {
   }
   html += '</div>';
   wrap.innerHTML = html;
+  var bb = wrap.querySelector('#bulkBtn');
+  if (bb) bb.addEventListener('click', openBulkSend);
   wrap.querySelectorAll('.ftab').forEach(function (b) {
     b.addEventListener('click', function () { FILTER = b.getAttribute('data-f'); renderDash(list); });
   });
@@ -2403,7 +2572,7 @@ function renderCreate() {
       '<option value="관리사님 계약서식">관리사님 계약서식 (계룡·논산)</option>' +
       '<option value="관리사님 계약서식 (세종봄다움)">관리사님 계약서식 (세종봄다움)</option>' +
       '<option value="서비스 종료안내문">서비스 종료안내문 (모니터링)</option>' +
-      '<option value="산모계약서">산모계약서 (이용계약서·영수증)</option>' +
+      '<option value="산모계약서">산모계약서</option>' +
       '<optgroup label="내가 만든 양식" id="c_type_custom"></optgroup>' +
     '</select></div>' +
     '<div id="form_custom" class="hidden">' +
@@ -2441,7 +2610,7 @@ function renderCreate() {
       '<div class="formrow"><label>메모(선택)</label><input id="x_memo" placeholder=""></div></div>' +
     '</div>' +
     '<div id="form_sanmo" class="hidden">' +
-      '<div class="muted small" style="margin:-4px 0 10px 2px">산모계약서는 7쪽 원본 그대로 — 3쪽 동의 4항목과 서명 3곳(신청인·이용자·영수증)을 산모님이 직접 쓰고, 나머지는 아래 내용으로 채워집니다.</div>' +
+      '<div class="muted small" style="margin:-4px 0 10px 2px">산모계약서는 영수증을 뺀 6쪽 — 3쪽 동의 4항목과 서명 2곳(신청인·이용자)을 산모님이 직접 쓰고, 나머지는 아래 내용으로 채워집니다.</div>' +
       '<div class="formrow"><label>업체</label><select id="s_branch"><option value="공통">가온누리산후도우미 (계룡·논산)</option><option value="세종">봄다움산후도우미 (세종)</option></select></div>' +
       '<div class="g2"><div class="formrow"><label>이용자(산모) 성명</label><input id="s_name" placeholder="예: 윤슬기"></div>' +
       '<div class="formrow"><label>생년월일</label><input id="s_birth" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div></div>' +
@@ -2461,8 +2630,6 @@ function renderCreate() {
       '<div class="g2"><div class="formrow"><label>제공인력(2) 성명 (선택)</label><input id="s_worker2" placeholder="쌍둥이(C형) 등 2인 배정 시"></div>' +
       '<div class="formrow"><label>제공인력(2) 연락처 (선택)</label><input id="s_workerPhone2" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
       '<div class="muted small" style="margin:-4px 0 10px 2px">두 분을 적으면 4쪽 계약서에 제공인력(1)·(2)로 나란히 찍힙니다. 한 분이면 (2)는 비워 두세요(인쇄란 그대로 빈칸).</div>' +
-      '<div class="formrow"><label>영수증 거래번호 (7쪽)</label><input id="s_txn" autocomplete="off" placeholder="비우면 시작일 기준 자동 (예: 20261211-1)">' +
-      '<div class="muted small" style="margin:4px 0 0 2px;line-height:1.5">서비스시작일(YYYYMMDD)-순번입니다. 같은 날 여러 건이면 -1부터 차례로 붙습니다(계약서_작성규칙).</div></div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
     '</div>' +
     '<div class="formrow" style="margin-top:14px"><label>회신받을 이메일 (선택)</label>' +
@@ -2508,24 +2675,9 @@ function renderCreate() {
     if (n > 0) el2.value = String(n);
   }
   function cv0(id) { var e = b.querySelector('#' + id); return e ? String(e.value || '').trim() : ''; }
-  /* v62: 거래번호 — 시작일이 들어오면 비어 있는 칸에 YYYYMMDD-순번을 자동으로 채웁니다 */
-  function syncTxn() {
-    var te = b.querySelector('#s_txn');
-    if (!te || te.dataset.touched) return;
-    var v = txnAuto(cv0('s_start').replace(/\./g, '-'));
-    if (v) te.value = v;
-  }
   ['s_start', 's_end'].forEach(function (id) {
     var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncDays);
   });
-  ['s_start'].forEach(function (id) {
-    var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncTxn);
-  });
-  var txnEl0 = b.querySelector('#s_txn');
-  if (txnEl0) {
-    txnEl0.addEventListener('input', function () { txnEl0.dataset.touched = '1'; });
-    syncTxn();
-  }
   var sdEl = b.querySelector('#s_days');
   if (sdEl) sdEl.addEventListener('input', function () { sdEl.dataset.touched = '1'; });
 
@@ -2673,8 +2825,7 @@ function renderCreate() {
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
           add: cv('s_add'), addMemo: cv('s_addMemo'),
           worker: cv('s_worker'), workerPhone: cv('s_workerPhone'),
-          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2'),
-          txn: cv('s_txn') || txnAuto(cv('s_start'))   // v62: 영수증 거래번호(비우면 시작일-순번 자동)
+          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2')
         }
       };
       if (!p.name) { toast('이용자(산모) 성명을 입력해 주세요'); return; }
@@ -2739,9 +2890,6 @@ function renderCreate() {
         if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
         item.token = r.token;
         item.branch = '계룡+논산';
-        if (sanmo && p.prefill && p.prefill.txn) {
-          var sq2 = txnSeqBase(); sq2[p.start] = (sq2[p.start] || 0) + 1;
-        }
         showCreated(item, '');
       }).catch(function () { doneBtn(); toast('네트워크 오류'); });
       return;
@@ -2750,9 +2898,6 @@ function renderCreate() {
       doneBtn();
       if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
       item.token = r.token;
-      if (sanmo && p.prefill && p.prefill.txn) {          // v62: 다음 건이 같은 날 -2로 이어지게 순번을 올립니다
-        var sq = txnSeqBase(); sq[p.start] = (sq[p.start] || 0) + 1;
-      }
       showCreated(item, '');
     }).catch(function () { doneBtn(); toast('네트워크 오류'); });
   });
@@ -2767,7 +2912,7 @@ function showCreated(it, warn) {
     (warn ? '<b style="color:var(--danger)">' + esc(warn) + '</b><br>' : '') +
     (it.templateId ? esc(docTypeLabel(it)) + ' 링크가 만들어졌습니다. 받는 분께 링크를 보내 주세요.'
       : cl ? '종료안내문 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
-      : (isSanmoType(it) ? ('산모계약서(7쪽 원본·' + brandOf(it) + ') 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.')
+      : (isSanmoType(it) ? ('산모계약서(6쪽·' + brandOf(it) + ') 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.')
       : (it._t2 ? '계룡·논산 계약서 2건이 만들어졌습니다. <b>링크 1개</b>로 두 문서를 함께 서명받습니다.'
         : (isBothBranch(it.branch) ? '계룡·논산 계약서 한 통(7쪽: 동의·보안각서·계룡계약서·논산계약서)이 만들어졌습니다. <b>링크 1개</b>로 한 번에 서명받습니다.'
         : ((it.branch === '세종' ? '세종(봄다움) 관리사 계약서 4쪽 링크가 만들어졌습니다. ' : '계약 링크가 만들어졌습니다. ') + '관리사님께 링크를 보내 주세요.'))))) +
