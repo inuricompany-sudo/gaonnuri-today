@@ -33,7 +33,7 @@
           이용자 이름 외 13칸(➀ 합계·정부지원·본인부담 × 합계/표준/부가, 부가서비스 내용,
           ➁ 표준서비스 총가격·본인부담금 × 기준/자율)을 총액·정부지원금·추가금에서 자동 계산,
           부가서비스가 없으면 '해당없음'. 관리자 작성화면에 추가(부가)서비스 금액·내용 칸 추가.
-          4쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
+          4·7쪽 총액·본인부담은 표준서비스 금액, 6쪽 ➀합계만 표준+부가로 적다(이폼사인 완료본 대조).
    · v56(2026-12-08): 종료안내문 등 [카톡] 배너 보낼 때 안내문+링크가 실제로 복사되게 고침 —
           클릭 안에서 동기 execCommand('copy')로 먼저 복사 → 발송 표시 → 0.3초 뒤 카톡 배너.
           (예전에는 비동기 clipboard를 걸고 곧바로 카톡을 열어, 포커스를 잃는 순간 복사가 취소됐음)
@@ -67,7 +67,7 @@
           세종(봄다움) 산모계약서 4쪽 제공기관 소재지·연락처를 바로잡았습니다.
           ① 5쪽 제6조 `산모님의 1일 환급 금액은 (    ) 입니다` — 표준 본인부담금 ÷ 서비스 일수
              (원 미만 버림, 예: 893,000÷15=59,533원)를 자동 기입 (calc:refund).
-             부가서비스가 있어도 4·5쪽과 같이 표준 본인부담 기준으로 계산합니다(작성규칙).
+             부가서비스가 있어도 4·5·7쪽과 같이 표준 본인부담 기준으로 계산합니다(작성규칙).
           ② 7쪽 본인부담 영수증 `거래번호` — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면
              -1부터 차례대로 (예: 20261211-1). 작성 화면에서 자동으로 채우고 고칠 수 있습니다.
           ③ sanmo_sejong.pdf 4쪽 `소재지·연락처` — 논산 주소(042-980-2779)로 남아 있던 것을
@@ -94,6 +94,9 @@
           여기서도 한 건씩 직접 확인해 보내는 수동 큐로만 진행합니다. 자동/수동 전환은 계룡알림 앱
           최종결재함 자동결제 토글(기본 OFF=수동)이 기준이며, 발송 시점(산모계약서 시작 전날·
           금요일은 월요일 시작 건까지 / 종료안내문 당일 종료) 필터·표시를 넣었습니다.
+   · v74(2026-12-16, 예찬님 지시 "그 내용이 아니였잖아.. 다시 살려"): v71에서 뺀 산모계약서
+          영수증(7쪽 본인부담 영수증)을 다시 살립니다 — SANMO_PAGES 1~7쪽, 7쪽 필드·영수증 서명(sig3),
+          거래번호 자동생성·입력칸, 발송 문구 원복. v72·v73 일괄 발송/수동 발송 기능은 그대로 둡니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -494,7 +497,7 @@ var FIELD_NAMES = {
   sanmo: {
     sc1: '개인정보 처리 동의 체크', sc2: '고유식별정보 처리 동의 체크',
     sc3: '민감정보 처리 동의 체크', sc4: '제3자 제공 동의 체크',
-    sig1: '신청인 서명', sig2: '이용계약 서명'
+    sig1: '신청인 서명', sig2: '이용계약 서명', sig3: '영수증 서명'
   },
   close: {
     sig1: '산모 확인 서명',
@@ -558,7 +561,7 @@ function showRecipientBlanks(miss) {
   }
 }
 /* v55(2026-12-08): 산모계약서 6쪽(계약금액 산출내역) 자동 계산 — 이폼사인 `(서식4)`와 같은 값
-   · total·self 는 4쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
+   · total·self 는 4·7쪽에 적는 **표준서비스** 금액, add 는 추가(부가)서비스 금액
    · 6쪽 ➀ 합계와 본인부담은 '표준 + 부가', 정부지원은 표준에만 붙는다 (이폼사인 완료본 대조)
    · 본인부담(self)이 비어 있으면 총액 - 정부지원으로 채우고, 부가서비스가 없으면 '해당없음' */
 function pfNum(v) { return String(v == null ? '' : v).replace(/[^0-9]/g, ''); }
@@ -603,6 +606,28 @@ function calcVal(key, pf) {
     }
   }
   return '';
+}
+/* v62: 영수증(7쪽) 거래번호 — 서비스시작일(YYYYMMDD)-순번, 같은 날 여러 건이면 -1부터 차례대로
+   (계약서_작성규칙: 20261130-1 ~ 20261130-4). 목록(계약목록)의 같은 시작일 산모계약서 수로 셉니다. */
+var TXN_SEQ = null;
+function txnSeqBase() {
+  if (TXN_SEQ) return TXN_SEQ;
+  var m = {};
+  (_lastList || []).forEach(function (c) {
+    var s = String((c && c.start) || '');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return;
+    if (!isSanmoType(c)) return;
+    m[s] = (m[s] || 0) + 1;
+  });
+  TXN_SEQ = m;
+  return m;
+}
+function txnAuto(start) {
+  var s = String(start || '').replace(/[^0-9]/g, '');
+  if (s.length !== 8) return '';
+  s = s.slice(0, 4) + '-' + s.slice(4, 6) + '-' + s.slice(6, 8);
+  var m = txnSeqBase();
+  return s.replace(/-/g, '') + '-' + ((m[s] || 0) + 1);
 }
 function valOf(f, c) {
   var t = todayParts();
@@ -1397,14 +1422,6 @@ function hideLoading() { var l = $('#load'); if (l) l.remove(); }
    세종(봄다움) 계약서는 서명이 3곳뿐이라, 같은 서명을 남는 자리(sig4·sig5)에 함께 보내
    서버 검사를 통과시킵니다 — 문서에 그려지는 서명은 3곳 그대로입니다. */
 function serverSignsOf(st) {
-  if (isSanmo()) {
-    /* v71: 영수증(7쪽) 제외로 화면 서명은 2곳(sig1·sig2). 서버가 기존 3곳을 검사해도
-       막히지 않도록 sig3에는 같은 서명을 실어 보내되, PDF에는 그리지 않습니다. */
-    var sg0 = {};
-    Object.keys(st.signs || {}).forEach(function (k) { sg0[k] = st.signs[k]; });
-    if (!sg0.sig3) sg0.sig3 = sg0.sig1 || sg0.sig2 || '';
-    return sg0;
-  }
   if (!isSejong()) return st.signs;
   var sg = {};
   Object.keys(st.signs || {}).forEach(function (k) { sg[k] = st.signs[k]; });
@@ -1858,7 +1875,7 @@ function smsBodyOf(c) {
   }
   if (isSanmoType(c)) {
     return tag + '\n' + who + ', 안녕하세요.\n' +
-      '산모계약서를 보내 드립니다.' +
+      '산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '') + '\n\n' +
       '아래 링크에서 내용을 확인하시고 전자서명해 주시면 감사하겠습니다.\n' + link + '\n\n' +
       '링크는 본인만 사용하실 수 있도록 다른 분께 공유하지 말아 주세요.';
@@ -1936,7 +1953,7 @@ function guideTextFor(c) {
     head = who + ', 안녕하세요.\n서비스 종료안내문을 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '');
   } else if (isSanmoType(c)) {
-    head = who + ', 안녕하세요.\n산모계약서를 보내 드립니다.' +
+    head = who + ', 안녕하세요.\n산모계약서(이용계약서·본인부담 영수증 포함)를 보내 드립니다.' +
       (period ? '\n이용기간: ' + period : '');
   } else {
     head = who + ', 안녕하세요.\n' + docTypeLabel(c) + '를 보내 드립니다.' +
@@ -2572,7 +2589,7 @@ function renderCreate() {
       '<option value="관리사님 계약서식">관리사님 계약서식 (계룡·논산)</option>' +
       '<option value="관리사님 계약서식 (세종봄다움)">관리사님 계약서식 (세종봄다움)</option>' +
       '<option value="서비스 종료안내문">서비스 종료안내문 (모니터링)</option>' +
-      '<option value="산모계약서">산모계약서</option>' +
+      '<option value="산모계약서">산모계약서 (이용계약서·영수증)</option>' +
       '<optgroup label="내가 만든 양식" id="c_type_custom"></optgroup>' +
     '</select></div>' +
     '<div id="form_custom" class="hidden">' +
@@ -2610,7 +2627,7 @@ function renderCreate() {
       '<div class="formrow"><label>메모(선택)</label><input id="x_memo" placeholder=""></div></div>' +
     '</div>' +
     '<div id="form_sanmo" class="hidden">' +
-      '<div class="muted small" style="margin:-4px 0 10px 2px">산모계약서는 영수증을 뺀 6쪽 — 3쪽 동의 4항목과 서명 2곳(신청인·이용자)을 산모님이 직접 쓰고, 나머지는 아래 내용으로 채워집니다.</div>' +
+      '<div class="muted small" style="margin:-4px 0 10px 2px">산모계약서는 7쪽 원본 그대로 — 3쪽 동의 4항목과 서명 3곳(신청인·이용자·영수증)을 산모님이 직접 쓰고, 나머지는 아래 내용으로 채워집니다.</div>' +
       '<div class="formrow"><label>업체</label><select id="s_branch"><option value="공통">가온누리산후도우미 (계룡·논산)</option><option value="세종">봄다움산후도우미 (세종)</option></select></div>' +
       '<div class="g2"><div class="formrow"><label>이용자(산모) 성명</label><input id="s_name" placeholder="예: 윤슬기"></div>' +
       '<div class="formrow"><label>생년월일</label><input id="s_birth" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div></div>' +
@@ -2630,6 +2647,8 @@ function renderCreate() {
       '<div class="g2"><div class="formrow"><label>제공인력(2) 성명 (선택)</label><input id="s_worker2" placeholder="쌍둥이(C형) 등 2인 배정 시"></div>' +
       '<div class="formrow"><label>제공인력(2) 연락처 (선택)</label><input id="s_workerPhone2" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div></div>' +
       '<div class="muted small" style="margin:-4px 0 10px 2px">두 분을 적으면 4쪽 계약서에 제공인력(1)·(2)로 나란히 찍힙니다. 한 분이면 (2)는 비워 두세요(인쇄란 그대로 빈칸).</div>' +
+      '<div class="formrow"><label>영수증 거래번호 (7쪽)</label><input id="s_txn" autocomplete="off" placeholder="비우면 시작일 기준 자동 (예: 20261211-1)">' +
+      '<div class="muted small" style="margin:4px 0 0 2px;line-height:1.5">서비스시작일(YYYYMMDD)-순번입니다. 같은 날 여러 건이면 -1부터 차례로 붙습니다(계약서_작성규칙).</div></div>' +
       '<div class="formrow"><label>메모(선택)</label><input id="s_memo" placeholder=""></div>' +
     '</div>' +
     '<div class="formrow" style="margin-top:14px"><label>회신받을 이메일 (선택)</label>' +
@@ -2675,9 +2694,24 @@ function renderCreate() {
     if (n > 0) el2.value = String(n);
   }
   function cv0(id) { var e = b.querySelector('#' + id); return e ? String(e.value || '').trim() : ''; }
+  /* v62: 거래번호 — 시작일이 들어오면 비어 있는 칸에 YYYYMMDD-순번을 자동으로 채웁니다 */
+  function syncTxn() {
+    var te = b.querySelector('#s_txn');
+    if (!te || te.dataset.touched) return;
+    var v = txnAuto(cv0('s_start').replace(/\./g, '-'));
+    if (v) te.value = v;
+  }
   ['s_start', 's_end'].forEach(function (id) {
     var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncDays);
   });
+  ['s_start'].forEach(function (id) {
+    var e = b.querySelector('#' + id); if (e) e.addEventListener('input', syncTxn);
+  });
+  var txnEl0 = b.querySelector('#s_txn');
+  if (txnEl0) {
+    txnEl0.addEventListener('input', function () { txnEl0.dataset.touched = '1'; });
+    syncTxn();
+  }
   var sdEl = b.querySelector('#s_days');
   if (sdEl) sdEl.addEventListener('input', function () { sdEl.dataset.touched = '1'; });
 
@@ -2825,7 +2859,8 @@ function renderCreate() {
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
           add: cv('s_add'), addMemo: cv('s_addMemo'),
           worker: cv('s_worker'), workerPhone: cv('s_workerPhone'),
-          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2')
+          worker2: cv('s_worker2'), workerPhone2: cv('s_workerPhone2'),
+          txn: cv('s_txn') || txnAuto(cv('s_start'))   // v62: 영수증 거래번호(비우면 시작일-순번 자동)
         }
       };
       if (!p.name) { toast('이용자(산모) 성명을 입력해 주세요'); return; }
@@ -2890,6 +2925,9 @@ function renderCreate() {
         if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
         item.token = r.token;
         item.branch = '계룡+논산';
+        if (sanmo && p.prefill && p.prefill.txn) {
+          var sq2 = txnSeqBase(); sq2[p.start] = (sq2[p.start] || 0) + 1;
+        }
         showCreated(item, '');
       }).catch(function () { doneBtn(); toast('네트워크 오류'); });
       return;
@@ -2898,6 +2936,9 @@ function renderCreate() {
       doneBtn();
       if (!r.ok) { toast('실패: ' + (r.error || '오류')); return; }
       item.token = r.token;
+      if (sanmo && p.prefill && p.prefill.txn) {          // v62: 다음 건이 같은 날 -2로 이어지게 순번을 올립니다
+        var sq = txnSeqBase(); sq[p.start] = (sq[p.start] || 0) + 1;
+      }
       showCreated(item, '');
     }).catch(function () { doneBtn(); toast('네트워크 오류'); });
   });
@@ -2912,7 +2953,7 @@ function showCreated(it, warn) {
     (warn ? '<b style="color:var(--danger)">' + esc(warn) + '</b><br>' : '') +
     (it.templateId ? esc(docTypeLabel(it)) + ' 링크가 만들어졌습니다. 받는 분께 링크를 보내 주세요.'
       : cl ? '종료안내문 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.'
-      : (isSanmoType(it) ? ('산모계약서(6쪽·' + brandOf(it) + ') 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.')
+      : (isSanmoType(it) ? ('산모계약서(7쪽 원본·' + brandOf(it) + ') 링크가 만들어졌습니다. 산모님께 링크를 보내 주세요.')
       : (it._t2 ? '계룡·논산 계약서 2건이 만들어졌습니다. <b>링크 1개</b>로 두 문서를 함께 서명받습니다.'
         : (isBothBranch(it.branch) ? '계룡·논산 계약서 한 통(7쪽: 동의·보안각서·계룡계약서·논산계약서)이 만들어졌습니다. <b>링크 1개</b>로 한 번에 서명받습니다.'
         : ((it.branch === '세종' ? '세종(봄다움) 관리사 계약서 4쪽 링크가 만들어졌습니다. ' : '계약 링크가 만들어졌습니다. ') + '관리사님께 링크를 보내 주세요.'))))) +
