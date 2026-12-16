@@ -26,6 +26,9 @@
        서버가 caregivers 배열([{name,days}] 또는 '이름(일수)' 문자열)이나 careAll 원문
        ('이명숙(20),이나연(1),이소원(19),카드만(2)')을 내려주면 전부 읽고, 없으면 기존 care1·care2 로 물러납니다.
        세 번째 이후 관리사(이소원)가 모달·종료 폴백·소급 추가·겹침 판정에서 빠지던 문제를 막습니다. -->
+  <!-- v71 (2026-12-16 이예찬 님 지시 · 선지혜 쌍둥이 건): 쌍둥이는 총 일수를 나눠 갖습니다.
+       note 의 총일수 [40] 을 동시 출근 인원(groupSize=2)으로 나눠 각 줄 04/20 으로 표시합니다.
+       (이나연 대타 예외는 이번 범위에서 다루지 않습니다) -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1001,12 +1004,15 @@
       }
       return n;
     }
-    function daysText_(mom, note, isNormal) {
+    function daysText_(mom, note, isNormal, groupSize) {
       if (!mom) return '';
       var a = (DATA.motherAssign || {})[mom] || {};
       var nt = String(note == null ? '' : note).trim();
       if (!nt) nt = String(a.note || '');                 // 위젯처럼 note 가 비면 [배정정보] note
       var total = noteTotal_(nt), worked = 0, known = false;
+      // v71: 쌍둥이(동시 출근 2명 이상)는 총 일수를 인원수로 나눠 각 줄 몫으로 표시합니다.
+      var gs = Number(groupSize || 0);
+      if (gs > 1 && total > 0) total = Math.round(total / gs);
       if (isNormal) {
         var start = String(a.start || '');
         if (/^\d{4}-\d{2}-\d{2}$/.test(start)) {
@@ -1027,7 +1033,7 @@
       for (i = 0; i < els.length; i++) {
         el = els[i];
         el.textContent = daysText_(el.getAttribute('data-m'), el.getAttribute('data-n') || '',
-          el.getAttribute('data-x') === '1');
+          el.getAttribute('data-x') === '1', Number(el.getAttribute('data-g') || 0));
       }
       paintTodayTags_();   // v68: 오늘 카드 표기((카드)/(소급))도 같이 채웁니다
     }
@@ -1050,7 +1056,8 @@
       var m = (it && it.mother) || '';
       if (!m) return '<span class="days"></span>';
       return '<span class="days" title="바우처(카드체크) 기준 근무일수/총일수" data-m="' + esc(m) + '" data-n="' + esc(it.note || '') + '"' +
-        (it.isNormal ? ' data-x="1"' : '') + '></span>';
+        (it.isNormal ? ' data-x="1"' : '') +
+        ((it.twin && it.groupSize > 1) ? ' data-g="' + Number(it.groupSize) + '"' : '') + '></span>';
     }
 
     /* ── 잠금 화면 ── */
