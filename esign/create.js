@@ -355,7 +355,7 @@
     'p:worker2': '제공인력(2)', 'p:workerPhone2': '제공인력(2) 연락처',
     'p:voucher': '이용유형(바우처)', 'p:term': '서비스기간', 'p:days': '서비스 일수',
     'p:total': '총 금액(표준서비스)', 'p:gov': '정부지원금', 'p:self': '본인부담금',
-    'p:add': '추가(부가)서비스 금액', 'p:addMemo': '부가서비스 내용',
+    'p:add': '추가(부가)서비스 금액', 'p:addMemo': '부가서비스 내용', 'p:txn': '영수증 거래번호',
     'p:beforePeriod': '기존 제공기간', 'p:afterPeriod': '변경 제공기간',
     'p:beforeWorker': '기존 제공인력', 'p:afterWorker': '변경 제공인력',
     'p:endY': '서비스 종료일(년)', 'p:endM': '서비스 종료일(월)', 'p:endD': '서비스 종료일(일)',
@@ -418,6 +418,8 @@
     if (!p.y || !p.m || !p.d) return;
     if (k === 'start') {
       d.start = iso;
+      /* 거래번호는 시작일로 만들어지므로, 손대지 않은 자동 거래번호는 시작일에 맞춰 다시 만듭니다 */
+      if (cfForm(CF.type) === 'sanmo' && pf.txn && window.txnAuto && !CF.txnManual) pf.txn = window.txnAuto(iso);
     } else if (k === 'end') {
       d.end = iso;
     } else if (k === 'wdate') {
@@ -838,8 +840,9 @@
       /* 부가서비스(산모추가부담금) — 급여및매출현황 M열에 금액이 있으면 6쪽에 반영 */
       var addAmt = Number(digits(p.add));
       if (addAmt > 0) { d.prefill.add = money(addAmt); d.prefill.addMemo = p.addMemo || '부가서비스(산모추가부담금)'; }
+      d.prefill.txn = window.txnAuto ? window.txnAuto(d.start) : '';
       d.prefill.jisa = CF.branch === '세종' ? '세종' : '';
-      markFilled(['birth', 'p:birth', 'p:days', 'p:total', 'p:gov', 'p:self', 'p:worker', 'p:workerPhone', 'p:worker2', 'p:workerPhone2', 'name', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
+      markFilled(['birth', 'p:birth', 'p:days', 'p:total', 'p:gov', 'p:self', 'p:worker', 'p:workerPhone', 'p:worker2', 'p:workerPhone2', 'p:txn', 'name', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
     } else if (form === 'close') {
       var per = (d.start && d.end) ? (d.start + ' ~ ' + d.end) : '';
       var ep = ymdParts(d.end), ap = ymdParts(d.start);
@@ -881,6 +884,7 @@
       if (pfDays && cfForm(CF.type) === 'sanmo' && !Number(digits(p.days))) {
         d.prefill.days = String(pfDays); markFilled(['p:days']);
       }
+      if (cfForm(CF.type) === 'sanmo' && !d.prefill.txn && window.txnAuto) d.prefill.txn = window.txnAuto(d.start);
       renderDoc();
     }).catch(function () { });
   }
@@ -1314,6 +1318,7 @@
     if (s.pf && /^(total|gov|self|add)$/.test(s.pf)) v = money(v);
     CF.lastMoney = s.pf || '';
     if (s.pf === 'days') { v = String(digits(v)); CF.autoDays = false; }
+    if (s.pf === 'txn') CF.txnManual = true;          /* 거래번호를 직접 고쳤으면 시작일이 바뀌어도 그대로 둡니다 */
     if (s.pf === 'beforePeriod') CF.autoBefore = false;
     if (s.pf === 'afterPeriod') CF.autoAfter = false;
     if (s.pf && /^(end|apply)[YMD]$/.test(s.pf)) v = digits(v).slice(0, /Y$/.test(s.pf) ? 4 : 2);
@@ -1359,6 +1364,7 @@
       var dd = daysBetween(d.start, d.end);
       if (dd) pf.days = String(dd);
     }
+    if (cfForm(CF.type) === 'sanmo' && !digits(pf.txn) && window.txnAuto) pf.txn = window.txnAuto(d.start);
     if (cfForm(CF.type) === 'close') {
       var per = (d.start && d.end) ? (d.start + ' ~ ' + d.end) : '';
       if (per) {
@@ -1463,7 +1469,7 @@
       voucher: String(pf.voucher || ''), days: n(pf.days), worker: String(pf.worker || ''),
       workerPhone: String(pf.workerPhone || ''), worker2: String(pf.worker2 || ''),
       total: n(pf.total), gov: n(pf.gov), self: n(pf.self), add: n(pf.add),
-      addMemo: String(pf.addMemo || '')
+      addMemo: String(pf.addMemo || ''), txn: String(pf.txn || '')
     };
   }
 
@@ -1497,7 +1503,8 @@
           days: digits(pf.days), total: pf.total || '', gov: pf.gov || '', self: pf.self || '',
           add: pf.add || '', addMemo: pf.addMemo || '',
           worker: pf.worker || '', workerPhone: pf.workerPhone || '',
-          worker2: pf.worker2 || '', workerPhone2: pf.workerPhone2 || ''
+          worker2: pf.worker2 || '', workerPhone2: pf.workerPhone2 || '',
+          txn: pf.txn || (window.txnAuto ? window.txnAuto(d.start) : '')
         }),
       };
     }
@@ -1555,6 +1562,7 @@
         token: r.token, type: CF.type, branch: p.branch || '', name: CF.data.name, phone: CF.data.phone,
         start: CF.data.start, end: CF.data.end, mail: p.mail || '', prefill: p.prefill || {}
       };
+      if (CF.filled && CF.type === '산모계약서') { try { var sq = window.txnSeqBase(); sq[CF.data.start] = (sq[CF.data.start] || 0) + 1; } catch (e) { } }
       var res = q('#c_result');
       if (res) { res.className = 'on'; }
       window.showCreated(item, '');
