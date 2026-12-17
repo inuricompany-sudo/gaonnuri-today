@@ -29,6 +29,10 @@
   <!-- v72 (2026-12-17 이예찬 님 정정 "각각 40일이 맞아"): v71 의 쌍둥이 총일수 1/2 분할을 되돌립니다.
        쌍둥이 두 줄 모두 note 의 총일수 그대로 04/40 으로 표시합니다(04/20 표기 제거).
        v70·소급(v68~v69) 등 기존 수정은 그대로입니다. -->
+  <!-- v73 (2026-12-17 이예찬 님 지시): 쌍둥이·2인 줄도 다른 줄과 같이 한 줄씩 표기합니다.
+       산모 한 칸에 관리사를 묶어 두 번째 관리사(이소원·심계숙)가 이름만 보이던 표시를 풀어,
+       각 줄마다 '선지혜 - 이소원 ☐ 04/40' 처럼 산모명·관리사·카드일자를 모두 적습니다.
+       카드일자 총일수는 v72 그대로 note 값(40)이며, 체크·문자·모달 동작은 기존 줄과 같습니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -1531,39 +1535,13 @@
       '</div>';
     }
 
-    /* 쌍둥이: 산모 한 칸 안에 관리사 두 명을 위아래로 묶습니다. */
+    /* v73: 쌍둥이·2인 서비스도 묶지 않고 일반 줄로 한 줄씩 그립니다.
+       두 번째 관리사(이소원·심계숙) 줄에도 산모명과 카드일자(daysHtml_)가
+       다른 줄과 똑같이 붙습니다. (예: 선지혜 - 이소원 ☐ 04/40) */
     function twinHtml(group, startIdx) {
-      var lines = '';
-      for (var g = 0; g < group.length; g++) {
-        var it = group[g], idx = startIdx + g;
-        var isCardRow = isCardText_(it.caregiver);          // v50: 카드 건은 서류 경고 없음
-        var careClass = careCls_('care' + (it.bad > 0 && !isCardRow ? ' bad' : ''), it.mother, it.caregiver);
-        var badge = (it.bad > 0 && !isCardRow) ? '<span class="dot">' + it.bad + '</span>' : '';
-        var fixed = !!it.isNormal;                       // v16: 일반 산모
-        var smsClass = 'sms' + (it.checked || fixed ? ' hide' : '');
-        var smsDis = it.phone ? ' title="문자 보내기"' : ' title="전화번호가 없어 문자를 열 수 없어요"';
-        lines += '<div class="tline">' +
-          '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) +
-            '<span class="cktag"></span>' + badge + '</button>' +
-          '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
-          chkHtml(it, idx) +
-          daysHtml_(it) +
-        '</div>';
-      }
-      var gfixed = !!group[0].isNormal;
-      var motherClass = 'mother tap' + (endToday_(group[0]) ? ' end' : '') + (isHeld_(group[0]) ? ' hold' : '') + momStateCls_(group[0]);
-      var motherTitle = gfixed ? ' title="일반 신청 산모 · 눌러서 자세히"'
-        : (isHeld_(group[0]) ? ' title="종료일 미정([종료미정]/[연기]) · 종료 처리하지 않았습니다 — 눌러서 카드체크 내역"'
-        : (endToday_(group[0]) ? ' title="오늘 서비스 종료 · 눌러서 카드체크 내역"' : ' title="눌러서 카드체크 내역"'));
-      return '<div class="row twin">' +
-        '<div class="mcell">' +
-          '<span class="mline"><span class="' + motherClass + '" data-mom="' + startIdx + '"' + motherTitle + '>' + esc(group[0].mother) + '</span>' +
-          vTag_(group[0].voucher) + '</span>' +
-          '<span class="twinmark">쌍둥이</span>' +
-        '</div>' +
-        '<span class="line"></span>' +
-        '<div class="tlist">' + lines + '</div>' +
-      '</div>';
+      var html = '';
+      for (var g = 0; g < group.length; g++) html += rowHtml(group[g], startIdx + g);
+      return html;
     }
 
     /* v18: 내일 시작 산모 카드 — 오늘 목록과 섞이지 않도록
