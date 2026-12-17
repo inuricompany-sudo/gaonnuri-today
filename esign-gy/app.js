@@ -2319,7 +2319,7 @@ function openReadonly(token, mode, autoPrint) {
     _pvHost = host;
     host.querySelector('#pvclose').addEventListener('click', closePreview);
     /* v76: 이 화면(수신자가 보는 그대로)을 그대로 인쇄 */
-    host.querySelector('#pvprint').addEventListener('click', function () { printCurrent(host); });
+    host.querySelector('#pvprint').addEventListener('click', function () { waitPagesThenPrint(host); });
 
     _realApp = app;
     PREVIEW = true;
@@ -2336,7 +2336,7 @@ function openReadonly(token, mode, autoPrint) {
     setTimeout(function () {
       layoutDoc();
       var b = $('#pvbody .bottombar'); if (b) b.remove();
-      if (autoPrint) printCurrent(host);      // v76: 상세 화면 [인쇄] — 다 그린 뒤 바로 인쇄창
+      if (autoPrint) waitPagesThenPrint(host);   // v76: 상세 화면 [인쇄] — 다 그린 뒤 바로 인쇄창
     }, 90);
   }).catch(function () { _pvBusy = false; toast('네트워크 오류'); });
 }
@@ -3142,6 +3142,19 @@ function printCurrent(root) {
 }
 /* v76: 완료 문서는 드라이브에 저장된 최종 PDF 를 그대로 인쇄합니다(서식·직인·서명 그대로).
    아직 완료 PDF 가 없으면 미리보기(수신자 화면)를 열어 인쇄합니다. */
+/* v76: 문서 페이지 그림이 다 올라온 뒤에 인쇄합니다(미리 인쇄하면 빈 종이가 나갑니다) */
+function waitPagesThenPrint(host) {
+  var t0 = Date.now();
+  (function tick() {
+    var imgs = (host || document).querySelectorAll('.page img.pgimg');
+    var ready = imgs.length > 0;
+    for (var i = 0; ready && i < imgs.length; i++) {
+      if (!imgs[i].complete || !imgs[i].naturalWidth) ready = false;
+    }
+    if (ready || Date.now() - t0 > 8000) { printCurrent(host); return; }
+    setTimeout(tick, 250);
+  })();
+}
 function printFinalPdf(c, token, fallbackMode) {
   if (!c || !c.pdfUrl) { openReadonly(token, fallbackMode || 'preview', true); return; }
   api({ action: 'pdf', sid: SID, token: token }).then(function (rr) {
