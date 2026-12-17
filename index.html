@@ -33,6 +33,10 @@
        산모 한 칸에 관리사를 묶어 두 번째 관리사(이소원·심계숙)가 이름만 보이던 표시를 풀어,
        각 줄마다 '선지혜 - 이소원 ☐ 04/40' 처럼 산모명·관리사·카드일자를 모두 적습니다.
        카드일자 총일수는 v72 그대로 note 값(40)이며, 체크·문자·모달 동작은 기존 줄과 같습니다. -->
+  <!-- v74 (2026-12-17 이예찬 님 지시): 예정탭 예정산모 카드에 유형을 표시합니다.
+       polarisUpcoming 에 vtype 이 실려 오면 그 값을, 아니면 이미 받아 둔
+       오늘·예정·종료 자료와 배정정보에서 같은 산모의 유형(관리현황 J열)을 찾아
+       둘째 줄 배지 맨 앞에 '유형 …' 으로 적습니다. 값이 없으면 '유형 -' 입니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -570,6 +574,7 @@
     .pbadge.ok{background:#e8f3e6;color:#2e6b2e}
     .pbadge.wait{background:#fdf3e0;color:#8a5300}
     .pbadge.none{background:#f1f3f0;color:#8a8f8a}
+    .pbadge.vtypebadge{background:#eef1f7;color:#33507a}   /* v74: 예정 카드 유형 */
     /* v31.2: 예정 산모 정렬 방향 토글 — 헤더 오른쪽 작은 단추 */
     .psort{margin-left:auto;flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5b4a8f;background:#f4f1fb;
       border:1px solid #ded7f2;border-radius:999px;padding:2px 8px;line-height:1.6;white-space:nowrap;cursor:pointer}
@@ -1805,6 +1810,8 @@
     var GENERAL_RE = /^일반/;
     function vtypeOf_(mother) {
       if (!mother) return '';
+      var ma = (typeof DATA !== 'undefined' && DATA && DATA.motherAssign) ? DATA.motherAssign[mother] : null;
+      if (ma && ma.vtype) return String(ma.vtype).trim();   // v74: 배정정보에 실려 온 유형
       var src = [ALL.today, ALL.upcoming, ALL.ended], i, j, k, it, a;
       for (i = 0; i < src.length; i++) {
         if (!src[i]) continue;
@@ -2553,6 +2560,11 @@
       }
       /* 카드 건만 적힌 산모는 이름 칸에 [관리사 미배정]을 세우고, 카드 글자는 둘째 줄 배지로 내립니다.
          (한 줄에 같이 두면 폰 폭에서 '매칭' 글자가 잘립니다) */
+      /* v74: 예정산모 유형 — 서버가 polarisUpcoming.vtype 을 실어 주면 그 값을,
+         아니면 오늘·예정·종료 자료·배정정보에서 같은 산모의 유형을 찾습니다. */
+      var vtype = String(p.vtype == null ? '' : p.vtype).trim() || vtypeOf_(p.name);
+      var typeBadge = '<span class="pbadge vtypebadge" title="관리현황 J열 바우처유형">' +
+        esc('유형 ' + (vtype || '-')) + '</span>';
       var cardBadge = (!works.length && cards.length)
         ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
         : '';
@@ -2564,7 +2576,7 @@
         '</div>' +
         '<div class="pmeta">' +
           '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
-          '<span class="pbadges">' + cardBadge +
+          '<span class="pbadges">' + typeBadge + cardBadge +
             pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
