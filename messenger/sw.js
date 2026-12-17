@@ -4,7 +4,7 @@
  * - 대화(스크립트 API)는 바깥 주소라 손대지 않는다(= 항상 네트워크).
  * - PWA 설치 조건(https + manifest + 서비스 워커)을 채우는 역할도 겸한다.
  */
-const CACHE = "ai-messenger-v35";
+const CACHE = "ai-messenger-v36";
 const HTML_KEY = "./index.html";
 const SHELL = [
   "./",
