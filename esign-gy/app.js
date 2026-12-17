@@ -727,6 +727,14 @@ function pickState(ct, st) {          // 문서 1건 몫만 골라내기
 function resetDocCache() {           // 문서 종류가 바뀌면 원본 PDF·페이지 이미지 캐시를 버립니다
   _pdfDoc = null; _pageImg = {}; _bytes = null; _bytesJob = null; _outDoc = null; _outJob = null;
 }
+/* v76: 원본 PDF 파일 이름이 바뀌면(계룡↔논산↔세종 등) 반드시 캐시를 버립니다.
+   전역 상태가 남아 다른 지사 서식·직인이 보이는 일이 없도록, 문서를 열 때마다 이 함수를 거칩니다. */
+var _pdfNameSeen = '';
+function syncDocPdf() {
+  var n = docPdf();
+  if (n !== _pdfNameSeen) { _pdfNameSeen = n; resetDocCache(); }
+  return n;
+}
 function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에 물림
   CT = d.ct; CO = d.co || {};
   window.SANMO_BRANCH_PDF = '';        // v76: 수신자 문서는 CT의 지사를 따릅니다(작성 화면에서 넘긴 값을 지움)
@@ -735,6 +743,7 @@ function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에
   var seenKey = FORM + '|' + jb;   // v47: 같은 양식이라도 업체(지사)가 바뀌면 원본 PDF 캐시를 버립니다 (v76: 산모계약서는 계룡/논산/세종)
   if (FORM_SEEN !== seenKey) resetDocCache();
   FORM_SEEN = seenKey;
+  syncDocPdf();                        // v76: 파일 이름까지 비교해 다른 지사 서식이 남지 않게
   if (isCustom()) {
     FIELDS = CustomDoc.fields(CT.template);
     PAGES = (CT.template.pages || []).map(function (x, i) { return i + 1; });
@@ -2288,7 +2297,7 @@ function deleteContract(c, onDone) {
    · 그래서 (1) 여는 중·열려 있으면 두 번째 요청을 무시하고, (2) 그리는 화면 조회는 현재 컨테이너
      안에서만 하도록 바꿨습니다. */
 var _pvHost = null, _pvBusy = false;
-function openReadonly(token, mode) {
+function openReadonly(token, mode, autoPrint) {
   if (_pvHost && !_pvHost.parentNode) _pvHost = null;   // 이미 닫힌 시트가 남아 있으면 풀기
   if (_pvBusy || _pvHost) return;          // 이미 미리보기를 여는 중이거나 열려 있음
   _pvBusy = true;
@@ -2303,11 +2312,14 @@ function openReadonly(token, mode) {
       '<div class="pvtitle">' + (reply ? '회신 확인 · 수신자 작성 내용' : '미리보기 · 수신자 화면') + '</div>' +
       '<div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
       esc(c.name) + ' · ' + esc(c.type || '') + (reply ? ' · 서명 완료 ' + esc(c.done || '') : ' · 서명 전 확인용') + '</div></div>' +
+      '<button class="btn gray pvclose" id="pvprint">인쇄</button>' +
       '<button class="btn gray pvclose" id="pvclose">닫기</button></div>' +
       '<div class="pvbody" id="pvbody"></div></div></div>');
     document.body.appendChild(host);
     _pvHost = host;
     host.querySelector('#pvclose').addEventListener('click', closePreview);
+    /* v76: 이 화면(수신자가 보는 그대로)을 그대로 인쇄 */
+    host.querySelector('#pvprint').addEventListener('click', function () { printCurrent(host); });
 
     _realApp = app;
     PREVIEW = true;
@@ -2324,6 +2336,7 @@ function openReadonly(token, mode) {
     setTimeout(function () {
       layoutDoc();
       var b = $('#pvbody .bottombar'); if (b) b.remove();
+      if (autoPrint) printCurrent(host);      // v76: 상세 화면 [인쇄] — 다 그린 뒤 바로 인쇄창
     }, 90);
   }).catch(function () { _pvBusy = false; toast('네트워크 오류'); });
 }
@@ -2346,6 +2359,7 @@ function closePreview() {
 }
 function renderDash(list) {
   _lastList = list || [];
+  window.SANMO_BRANCH_PDF = '';        // v76: 목록으로 돌아오면 작성 화면의 지사 서식 지정을 지웁니다
   kakaoInit();
   pairDuoRows(list);
   app.innerHTML = '';
@@ -3024,7 +3038,8 @@ function openDetail(token, row) {
       '<div id="d_sigs" style="margin-top:12px"></div>' +
       '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn" id="d_pdf" style="flex:1;min-width:130px">최종 PDF 보기</button>' +
-        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button></div>' +
+        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button>' +
+        '<button class="btn" id="d_print" style="flex:1;min-width:130px;background:#374151">인쇄</button></div>' +
       '<div id="d_view" style="margin-top:12px"></div>' +
       '<div style="margin-top:14px"><button class="btn gray" id="d_close">닫기</button></div>' +
       '</div></div>');
@@ -3086,6 +3101,11 @@ function openDetail(token, row) {
         renderPdfInto(dataUrlToBytes('data:application/pdf;base64,' + rr.pdf), view.querySelector('#dpv'));
       }).catch(function (e) { btn.disabled = false; btn.textContent = '최종 PDF 보기'; toast('PDF 오류: ' + ((e && (e.message || e)) || 'network')); });
     });
+    var dprint = sheet.querySelector('#d_print');
+    if (dprint) dprint.addEventListener('click', function () {
+      /* v76: 완료 건은 드라이브의 최종 PDF 그대로, 아직이면 미리보기(수신자 화면)를 인쇄 */
+      printFinalPdf(c, token, stOf(c) === '완료' ? 'reply' : 'preview');
+    });
     var ddl = sheet.querySelector('#d_dl');
     if (ddl) ddl.addEventListener('click', function () {
       var btn = this;
@@ -3108,11 +3128,37 @@ function openDetail(token, row) {
     });
   });
 }
-function renderPdfInto(bytes, box) {
+/* v76(2026-12-17, 예찬님 지시): 인쇄 — root 를 주면 그 상자만, 없으면 지금 화면의 문서 페이지만 인쇄합니다.
+   숨길 화면 요소는 app.css 의 @media print 규칙이 처리합니다(body.printing 동안).
+   root 는 body 의 바로 아래 자식이어야 합니다(그 외 화면은 CSS 가 감춥니다). */
+function printCurrent(root) {
+  document.body.classList.add('printing');
+  if (root && root.classList) root.classList.add('printroot');
+  try { window.print(); } catch (e) { }
+  setTimeout(function () {
+    document.body.classList.remove('printing');
+    if (root && root.classList) root.classList.remove('printroot');
+  }, 1500);
+}
+/* v76: 완료 문서는 드라이브에 저장된 최종 PDF 를 그대로 인쇄합니다(서식·직인·서명 그대로).
+   아직 완료 PDF 가 없으면 미리보기(수신자 화면)를 열어 인쇄합니다. */
+function printFinalPdf(c, token, fallbackMode) {
+  if (!c || !c.pdfUrl) { openReadonly(token, fallbackMode || 'preview', true); return; }
+  api({ action: 'pdf', sid: SID, token: token }).then(function (rr) {
+    if (!rr || !rr.ok || !rr.pdf) { toast('PDF를 불러오지 못했습니다'); return; }
+    var host = el('<div class="printsheet" style="position:absolute;left:-9999px;top:0;width:760px"></div>');
+    document.body.appendChild(host);
+    renderPdfInto(dataUrlToBytes('data:application/pdf;base64,' + rr.pdf), host, function () {
+      printCurrent(host);
+      setTimeout(function () { host.remove(); }, 4000);
+    });
+  }).catch(function () { toast('PDF를 불러오지 못했습니다'); });
+}
+function renderPdfInto(bytes, box, done) {
   pdfjsLib.getDocument({ data: bytes }).promise.then(function (pdf) {
     var i = 1;
     function next() {
-      if (i > pdf.numPages) return;
+      if (i > pdf.numPages) { if (done) done(); return; }
       pdf.getPage(i).then(function (page) {
         var w = Math.min(box.clientWidth, 640);
         var vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });

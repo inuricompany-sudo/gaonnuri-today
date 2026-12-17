@@ -342,7 +342,7 @@
     window.FORM = form;
     /* v76: 작성 화면에는 아직 CT(수신자 문서)가 없어 지사를 알 수 없습니다 → 고른 지사의 서식을 직접 넘깁니다 */
     window.SANMO_BRANCH_PDF = form === 'sanmo' ? sanmoPdfName(sanmoBranch()) : '';
-    if (window.resetDocCache) window.resetDocCache();
+    if (window.syncDocPdf) window.syncDocPdf(); else if (window.resetDocCache) window.resetDocCache();
     return pdfFileOf(form);
   }
   function pageImg(pno) {
@@ -563,7 +563,7 @@
       '<div id="c_result" style="margin:14px 12px 30px"></div>';
     appEl.appendChild(wrap);
 
-    q('#cf_back').onclick = function () { window.refreshList && window.refreshList(); };
+    q('#cf_back').onclick = function () { window.SANMO_BRANCH_PDF = ''; window.refreshList && window.refreshList(); };
     q('#cf_type').value = CF.type;
     function setFindHint() {
       var qi0 = q('#cf_q');
