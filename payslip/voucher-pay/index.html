@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>제공인력 급여관리</title>
+<style>
+  body{font-family:-apple-system,'Malgun Gothic',sans-serif;margin:0;background:#f6f7f4;color:#22301f}
+  header{background:#1f5d21;color:#fff;padding:14px 16px}
+  header h1{font-size:19px;margin:0}
+  header p{margin:4px 0 0;font-size:12.5px;opacity:.85}
+  main{max-width:860px;margin:0 auto;padding:14px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  select,input,button{font-size:15px;padding:9px 12px;border:1px solid #c9d2c4;border-radius:9px;background:#fff}
+  button{background:#1f5d21;color:#fff;border-color:#1f5d21;cursor:pointer}
+  button.sub{background:#fff;color:#1f5d21}
+  .sum{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .sum div{background:#fff;border:1px solid #dde5d8;border-radius:12px;padding:12px 16px;min-width:120px}
+  .sum b{display:block;font-size:22px}
+  .sum span{font-size:12px;color:#66755f}
+  table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+  th,td{padding:9px 10px;border-bottom:1px solid #edf1ea;text-align:left;font-size:14px}
+  th{background:#eef4ea}
+  td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+  .detail{font-size:12.5px;color:#55624e}
+  .warn{background:#fff7e6;border:1px solid #f0d9a0;border-radius:12px;padding:12px 16px;margin:12px 0}
+  .warn li{margin:4px 0;font-size:13.5px}
+  .msg{font-size:14px;margin:10px 0}
+  .hide{display:none}
+  textarea{width:100%;min-height:90px;border:1px solid #c9d2c4;border-radius:9px;padding:10px;font-size:13px}
+</style>
+</head>
+<body>
+<header>
+  <h1>제공인력 급여관리</h1>
+  <p>산모별 일당 = 2026바우처가격 × 0.75 ÷ 기간 · 2인 동시 투입은 일당 ÷ 2 · 산모별로 합산</p>
+</header>
+<main>
+  <div id="gate" class="hide">
+    <p class="msg">오늘앱과 같은 PIN으로 로그인하세요.</p>
+    <div class="bar">
+      <input id="pw" type="password" inputmode="numeric" placeholder="PIN" autocomplete="current-password">
+      <button id="btnLogin" type="button">로그인</button>
+    </div>
+    <p class="msg" id="gateMsg"></p>
+  </div>
+  <div id="app" class="hide">
+    <div class="bar">
+      <input id="month" type="month">
+      <select id="branch">
+        <option value="">지사 전체</option>
+        <option value="논산">논산</option>
+        <option value="계룡">계룡</option>
+        <option value="논산/계룡">논산/계룡</option>
+      </select>
+      <button id="btnLoad" type="button">불러오기</button>
+      <button id="btnCsv" type="button" class="sub">CSV 내려받기</button>
+      <button id="btnImport" type="button" class="sub">JSON 붙여넣기</button>
+    </div>
+    <p class="msg" id="status"></p>
+    <div id="importBox" class="hide">
+      <p class="detail">서버 응답 JSON({schedule, management, prices})을 붙여넣으면 그대로 계산합니다. 백엔드 반영 전 검증용입니다.</p>
+      <textarea id="importText" placeholder='{"schedule":[...],"management":[...],"prices":[...]}'></textarea>
+      <div class="bar"><button id="btnImportGo" type="button">계산하기</button></div>
+    </div>
+    <div class="sum" id="sum"></div>
+    <div id="warn"></div>
+    <div id="table"></div>
+  </div>
+</main>
+<script src="calc.js"></script>
+<script>
+(function () {
+  'use strict';
+  var API = 'https://script.google.com/macros/s/AKfycbwtDjHQrU92nhzA6gKY8BVvmICHavxLiFJIz1Ca50oQMtzxGxZaV-uWTv6nyea4rBq3/exec'; // 오늘현황_웹앱
+  var K_SESS = 'gn_pin_v1'; // 오늘앱과 같은 PIN 공유 (btoa 인코딩)
+  var sess = '';
+  try { var rawPin = localStorage.getItem(K_SESS) || sessionStorage.getItem(K_SESS) || '';
+        sess = rawPin ? atob(rawPin) : ''; } catch (e) { sess = ''; }
+  var DATA = null, RESULT = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function won(n) { return Number(n || 0).toLocaleString('ko-KR') + '원'; }
+  function api(action, data) {
+    var body = { action: action, pin: sess };
+    for (var k in (data || {})) body[k] = data[k];
+    return fetch(API, { method: 'POST', cache: 'no-store',
+      body: JSON.stringify(body), redirect: 'follow' }).then(function (r) { return r.json(); });
+  }
+  function showApp() { $('gate').classList.add('hide'); $('app').classList.remove('hide'); }
+  function showGate(msg) { $('app').classList.add('hide'); $('gate').classList.remove('hide'); $('gateMsg').textContent = msg || ''; }
+
+  var now = new Date();
+  $('month').value = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2);
+
+  $('btnLogin').onclick = function () {
+    var pw = $('pw').value.trim();
+    if (!pw) { $('gateMsg').textContent = 'PIN을 입력하세요.'; return; }
+    sess = pw; showApp(); load(true);
+  };
+
+  function render() {
+    if (!DATA) return;
+    var ad = VoucherPay.adaptVoucherPay(DATA);
+    RESULT = VoucherPay.compute(ad.rows, ad.prices, { branch: $('branch').value });
+    var r = RESULT;
+    $('sum').innerHTML =
+      '<div><span>관리사</span><b>' + r.caregiverCount + '명</b></div>' +
+      '<div><span>총 근무일수</span><b>' + r.totalDays + '일</b></div>' +
+      '<div><span>바우처 급여 합계</span><b>' + won(r.totalAmount) + '</b></div>';
+    $('warn').innerHTML = r.warnings.length
+      ? '<div class="warn"><b>정합성 경고 ' + r.warnings.length + '건</b><ul>' +
+        r.warnings.map(function (w) { return '<li>' + esc(w.message) + '</li>'; }).join('') + '</ul></div>'
+      : '';
+    var html = '<table><tr><th>관리사</th><th class="n">일수</th><th class="n">바우처 급여</th><th>산모별 내역</th></tr>';
+    r.caregivers.forEach(function (c) {
+      var det = c.entries.map(function (e) {
+        return esc(e.mother) + ' ' + e.days + '일 × ' + won(e.rate) + (e.twoPerson ? ' (2인)' : '') +
+               (e.deferred ? ' (이월 소급 0일)' : '');
+      }).join('<br>');
+      html += '<tr><td><b>' + esc(c.caregiver) + '</b></td><td class="n">' + c.days + '일</td>' +
+              '<td class="n"><b>' + won(c.amount) + '</b></td><td class="detail">' + det + '</td></tr>';
+    });
+    $('table').innerHTML = html + '</table>';
+    if ($('month').value === '2026-11' && !$('branch').value) {
+      var chk = VoucherPay.checkBaseline(r);
+      $('status').textContent = chk.ok
+        ? '11월 기준값(25명·306일·33,328,800원)과 일치합니다.'
+        : '11월 기준값과 다릅니다 — 기준 25명·306일·33,328,800원 / 현재 ' +
+          chk.actual.caregivers + '명·' + chk.actual.days + '일·' + won(chk.actual.amount);
+    }
+  }
+
+  function load(fromLogin) {
+    $('status').textContent = '불러오는 중…';
+    api('voucherPay', { month: $('month').value }).then(function (r) {
+      if (!r || !r.ok) {
+        var err = (r && (r.error || r.message)) || '';
+        if (/pin|auth|login|비밀번호|PIN/i.test(err)) { sess = ''; showGate('PIN을 확인해 주세요.'); return; }
+        if (err === 'unknown_action' || /unknown|알 수 없는/.test(err)) {
+          $('status').textContent = '서버에 voucherPay 액션이 아직 반영되지 않았습니다(오늘현황_웹앱 v66 배포 대기). ' +
+            '배포 후 바로 사용할 수 있으며, 그전에는 JSON 붙여넣기로 계산할 수 있습니다.';
+          return;
+        }
+        $('status').textContent = '불러오지 못했습니다: ' + (err || '서버 오류');
+        return;
+      }
+      try { localStorage.setItem(K_SESS, btoa(sess)); } catch (e) {}
+      DATA = r; if (!r.month) DATA.month = $('month').value;
+      $('status').textContent = DATA.month + ' 기준';
+      render();
+    }).catch(function () { $('status').textContent = '서버에 연결하지 못했습니다.'; });
+  }
+  $('btnLoad').onclick = load;
+  $('branch').onchange = render;
+  $('btnImport').onclick = function () { $('importBox').classList.toggle('hide'); };
+  $('btnImportGo').onclick = function () {
+    try { DATA = JSON.parse($('importText').value); if (!DATA.month) DATA.month = $('month').value; $('status').textContent = '붙여넣은 JSON으로 계산했습니다.'; render(); }
+    catch (e) { $('status').textContent = 'JSON을 읽지 못했습니다.'; }
+  };
+  $('btnCsv').onclick = function () {
+    if (!RESULT) return;
+    var lines = ['관리사,일수,바우처급여,산모,유형,지사,산모일수,일당,금액'];
+    RESULT.caregivers.forEach(function (c) {
+      c.entries.forEach(function (e) {
+        lines.push([c.caregiver, c.days, c.amount, e.mother, e.type, e.branch, e.days, e.rate, e.amount].join(','));
+      });
+    });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob(['﻿' + lines.join('\n')], { type: 'text/csv;charset=utf-8' }));
+    a.download = '제공인력급여_' + $('month').value + '.csv';
+    a.click();
+  };
+
+  if (sess) { showApp(); load(); } else showGate('');
+})();
+</script>
+</body>
+</html>
