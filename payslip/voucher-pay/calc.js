@@ -1,8 +1,10 @@
 /* 월별 관리사 바우처 급여 계산 엔진 (2026-12-17 확정 기준)
  * 1. 산모별 일당 = (2026바우처가격 해당 유형·기간 총 서비스가격 × 0.75) ÷ 기간(일)
  *    관리사 월급여 = Σ (산모별 일당 × 해당 월 근무일수)  — 산모별로 계산해 합산
- * 2. 2인 동시 투입(쌍둥이 등 B-통합-➁형): 산모 기준 일당 ÷ 2 를 각 관리사에게 적용
+ * 2. 2인 동시 투입(쌍둥이 등 B·C·D 유형): 산모 기준 일당 ÷ 2 를 각 관리사에게 적용
  *    예) B-통합-➁형 20일 5,696,000원 → 산모 일당 213,600원 → 각 106,800원/일
+ *    주의: 유형 끝 숫자(➀➁➂)는 기간 구분이라 A통합2를 2인으로 나누지 않는다.
+ *    (2026-11 실데이터 대조로 확정: A통합2까지 나누면 기준값보다 148만원 적게 나온다)
  * 3. 이월 소급 결제: 해당 월 0일, 다음 달에 잡힘 — 지금은 적용 보류, 구조만 반영
  *    (entry.deferred=true 인 건은 그 달 일수 0으로 처리하고 다음 달 후보로 표시)
  * 4. 지사: 관리현황 I열 논산 / 계룡 / 논산/계룡 필터
@@ -25,9 +27,10 @@
     return str(t).replace(/[➀①]/g, '1').replace(/[➁②]/g, '2').replace(/[➂③]/g, '3')
       .replace(/[\s\-_·]/g, '').replace(/형$/, '').toUpperCase();
   }
-  /* 2인 투입 유형인가: 유형 끝 숫자 2 (B통합2 등) 또는 명시 플래그 */
-  function isTwoPersonType(t) { return /2$/.test(normType(t)); }
-  function isOnePersonType(t) { var n = normType(t); return !!n && !/2$/.test(n); }
+  /* 2인 동시 투입 유형인가: 쌍태 이상(B·C·D)으로 시작하는 유형.
+   * 끝 숫자(1·2·3)는 단축·표준·연장 기간 구분이므로 A통합2는 1인이다. */
+  function isTwoPersonType(t) { return /^[BCD]/.test(normType(t)); }
+  function isOnePersonType(t) { return /1$/.test(normType(t)); }
 
   /* 가격표에서 유형·기간에 맞는 총 서비스가격 찾기.
    * prices: [{code, days:[단축,표준,연장], price:[...]}] (payslip API pTypes_ 모양)
@@ -110,7 +113,9 @@
         warnings.push({ kind: 'type_mismatch', caregiver: care, mother: mom,
           message: '2인 매칭인데 1인형 유형: ' + mom + ' (' + str(r.type) + ') — 유형 오기 확인 필요' });
       }
-      if (r.contractEnd && r.lastWorkDay && str(r.lastWorkDay) < str(r.contractEnd)) {
+      var monthEnd = str(r.month || opts.month) ? str(r.month || opts.month) + '-31' : '';
+      if (r.contractEnd && r.lastWorkDay && str(r.lastWorkDay) < str(r.contractEnd) &&
+          (!monthEnd || str(r.contractEnd) <= monthEnd)) {
         warnings.push({ kind: 'missing_last_day', caregiver: care, mother: mom,
           message: '근무표 마지막 날 누락 의심: ' + mom + ' 계약 종료 ' + str(r.contractEnd) +
                    ' / 근무표 마지막 ' + str(r.lastWorkDay) });
@@ -152,12 +157,20 @@
       var name = str(m.mother); if (!name) return;
       (byMother[name] = byMother[name] || []).push(m);
     });
-    function pick(name) {
-      var list = byMother[name] || [], best = null, bs = -1;
+    function pick(name, care) {
+      var list = byMother[name] || [];
+      if (!list.length) {
+        /* 근무표 짧은 이름(뚜옛)과 관리현황 전체 이름(응우옌티뚜옛) 대조 */
+        Object.keys(byMother).forEach(function (full) {
+          if (full.length > name.length && full.slice(-name.length) === name) list = list.concat(byMother[full]);
+        });
+      }
+      var best = null, bs = -1;
       list.forEach(function (m) {
         var score = 0, from = month ? month + '-01' : '', to = month ? month + '-31' : '';
         if (month && (!m.endDate || str(m.endDate) >= from) && (!m.startDate || str(m.startDate) <= to)) score += 4;
         if (str(m.type)) score += 1;
+        if (care && Array.isArray(m.caregivers) && m.caregivers.indexOf(care) >= 0) score += 2;
         if (score > bs) { bs = score; best = m; }
       });
       return best;
@@ -176,7 +189,7 @@
       Object.keys(mothers).forEach(function (mom) {
         var info = mothers[mom] || {};
         var dates = Array.isArray(info.dates) && info.dates.length ? info.dates.map(normDate).filter(Boolean) : null;
-        var mg = pick(mom) || {};
+        var mg = pick(mom, care) || {};
         var branch = /논산|계룡/.test(str(mg.voucher)) ? str(mg.voucher)
           : (/논산|계룡/.test(str(mg.region)) ? str(mg.region)
           : (/논산|계룡/.test(str(s.region)) ? str(s.region) : str(mg.voucher || mg.region || s.region)));
@@ -185,7 +198,9 @@
           periodDays: num(mg.days), branch: branch,
           days: dates ? dates.length : num(info.days), dates: dates,
           matchedCaregivers: Array.isArray(mg.caregivers) ? mg.caregivers.length : 0,
-          contractEnd: str(mg.endDate), lastWorkDay: last });
+          twoPerson: isTwoPersonType(mg.type) &&
+            (!Array.isArray(mg.caregivers) || mg.caregivers.length >= 2),
+          month: month, contractEnd: str(mg.endDate), lastWorkDay: last });
       });
     });
     return { rows: rows, prices: data.prices || [] };
