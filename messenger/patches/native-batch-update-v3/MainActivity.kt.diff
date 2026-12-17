@@ -1,0 +1,181 @@
+--- /tmp/MainActivity.kt.v2	2026-12-15 01:28:10.799595818 +0000
++++ android/app/src/main/java/com/gaonnuri/aimessenger/MainActivity.kt	2026-12-15 01:29:21.110617156 +0000
+@@ -11,6 +11,7 @@
+ import android.os.Build
+ import android.os.Bundle
+ import android.provider.Settings
++import android.util.Base64
+ import android.webkit.JavascriptInterface
+ import android.webkit.ValueCallback
+ import android.webkit.WebChromeClient
+@@ -192,7 +193,12 @@
+     }
+ 
+     /**
+-     * 일괄 설치 시작. queue: [{appId,name,package,version,versionCode,url,sha256,size}]
++     * 일괄 설치 시작.
++     * queue: [{appId,name,package,version,versionCode,url,sha256,size,
++     *          storeApi,token,device,fileId}]
++     * 비공개 Drive 파일은 인증 없는 직접 다운로드로 받을 수 없어(로그인 HTML이
++     * 내려옴) STORE_API action:"download" 청크 중계로 받는다. url은 직접 APK
++     * 주소가 있을 때만 fallback으로 쓴다.
+      * APK를 모두 내려받아 검증한 뒤 PackageInstaller에 넣는다.
+      * Android 10(API 29)+ 에서는 multi-package 세션으로 한 번에 커밋하고,
+      * 그 아래에서는 앱마다 세션을 나눠 순차 설치한다.
+@@ -205,13 +211,12 @@
+         if (queue.length() == 0)
+             return JSONObject().put("ok", false).put("message", "설치할 앱이 없습니다.").toString()
+ 
+-        // 브리지는 웹페이지가 호출하므로 패키지명·다운로드 호스트를 화이트리스트로 제한
++        // 브리지는 웹페이지가 호출하므로 패키지명·다운로드 경로를 화이트리스트로 제한
+         val items = mutableListOf<JSONObject>()
+         for (i in 0 until queue.length()) {
+             val it = queue.optJSONObject(i) ?: continue
+             val pkg = it.optString("package")
+-            val url = it.optString("url")
+-            if (!PKG_RE.matches(pkg) || !allowedHost(url)) {
++            if (!PKG_RE.matches(pkg) || !(canUseStoreRelay(it) || allowedHost(it.optString("url")))) {
+                 return JSONObject().put("ok", false)
+                     .put("message", "허용되지 않은 설치 요청입니다: $pkg").toString()
+             }
+@@ -242,11 +247,28 @@
+             host == MainActivity.MESSENGER_HOST
+     }
+ 
++    /** STORE_API 중계를 쓸 수 있는 항목인지 (호스트 고정 + 토큰·파일ID 필수) */
++    private fun canUseStoreRelay(item: JSONObject): Boolean {
++        val api = item.optString("storeApi")
++        val host = try { URL(api).host.lowercase() } catch (e: Exception) { return false }
++        return api.startsWith("https://") && host == "script.google.com" &&
++            item.optString("token").isNotEmpty() &&
++            item.optString("fileId").isNotEmpty() &&
++            item.optString("appId").isNotEmpty()
++    }
++
+     private fun downloadApk(item: JSONObject): File {
+         val pkg = item.optString("package")
+-        val url = item.optString("url")
+         val dest = File(activity.cacheDir, "apk/$pkg.apk")
+         dest.parentFile?.mkdirs()
++        // 비공개 파일은 중계가 정답이다. 직접 주소(url)는 중계 정보가 없을 때만 쓴다.
++        val serverSha = if (canUseStoreRelay(item)) downloadViaStore(item, dest)
++                        else { downloadDirect(item.optString("url"), dest); "" }
++        verifyApk(item, dest, serverSha)
++        return dest
++    }
++
++    private fun downloadDirect(url: String, dest: File) {
+         val conn = URL(url).openConnection() as HttpURLConnection
+         conn.instanceFollowRedirects = true
+         conn.connectTimeout = 30_000
+@@ -255,13 +277,100 @@
+         conn.inputStream.use { input ->
+             FileOutputStream(dest).use { input.copyTo(it, 64 * 1024) }
+         }
+-        // Drive 큰 파일 안내 페이지(HTML)를 APK로 착각하지 않게 매직 바이트 확인
++    }
++
++    /**
++     * STORE_API action:"download" 청크 중계로 APK를 조립한다.
++     * 규격(최선임 확인): POST text/plain;charset=utf-8
++     *   {"action":"download","appId":..,"file_id":..,"token":..,"device":..,"chunk":"0"}
++     * 응답 {"ok":true,"b64":"..","sha256":"..","size":..,"more":true/false}
++     * more=true면 chunk를 1,2,... 순차 요청한다. 토큰은 로그에 남기지 않는다.
++     * @return 서버가 알려 준 sha256 (없으면 "")
++     */
++    private fun downloadViaStore(item: JSONObject, dest: File): String {
++        val name = item.optString("name", item.optString("package"))
++        var serverSha = ""
++        var totalSize = 0L
++        var got = 0L
++        var chunk = 0
++        FileOutputStream(dest).use { out ->
++            while (true) {
++                require(chunk <= 200) { "$name: 조각이 너무 많습니다" }
++                val body = JSONObject()
++                    .put("action", "download")
++                    .put("appId", item.optString("appId"))
++                    .put("file_id", item.optString("fileId"))
++                    .put("token", item.optString("token"))
++                    .put("device", item.optString("device"))
++                    .put("chunk", chunk.toString())
++                val r = postStoreJson(item.optString("storeApi"), body)
++                require(r.optBoolean("ok", false)) {
++                    "$name: " + r.optString("message", r.optString("error", "내려받기 실패"))
++                }
++                val bytes = Base64.decode(r.optString("b64"), Base64.DEFAULT)
++                require(bytes.isNotEmpty()) { "$name: 받은 파일 조각이 비어 있습니다" }
++                out.write(bytes)
++                got += bytes.size
++                if (r.optString("sha256").isNotEmpty()) serverSha = r.optString("sha256")
++                if (r.optLong("size") > 0) totalSize = r.optLong("size")
++                if (!r.optBoolean("more", false)) break
++                chunk++
++            }
++        }
++        if (totalSize > 0) require(got == totalSize) {
++            "$name: 크기가 다릅니다(받은 ${got}B / 서버 ${totalSize}B)"
++        }
++        return serverSha.lowercase()
++    }
++
++    /**
++     * Apps Script 웹앱은 POST에 302로 답하고 실제 응답은 리다이렉트 대상에서
++     * GET으로 받아야 한다. HttpURLConnection 자동 리다이렉트는 POST 본문을
++     * 잃을 수 있어 직접 처리한다: 301/302/303은 GET 전환, 307/308은 재POST.
++     */
++    private fun postStoreJson(url: String, body: JSONObject): JSONObject {
++        var current = url
++        var payload: ByteArray? = body.toString().toByteArray(Charsets.UTF_8)
++        repeat(6) {
++            val conn = URL(current).openConnection() as HttpURLConnection
++            conn.instanceFollowRedirects = false
++            conn.connectTimeout = 30_000
++            conn.readTimeout = 120_000
++            conn.setRequestProperty("User-Agent", "GaonnuriMessenger/1.0")
++            if (payload != null) {
++                conn.requestMethod = "POST"
++                conn.doOutput = true
++                conn.setRequestProperty("Content-Type", "text/plain;charset=utf-8")
++                conn.outputStream.use { it.write(payload) }
++            }
++            val code = conn.responseCode
++            if (code in intArrayOf(301, 302, 303, 307, 308)) {
++                val loc = conn.getHeaderField("Location")
++                conn.disconnect()
++                require(!loc.isNullOrEmpty()) { "앱스토어 응답 리다이렉트 주소가 없습니다" }
++                if (code != 307 && code != 308) payload = null // POST -> GET 전환
++                current = URL(URL(current), loc).toString()
++                return@repeat
++            }
++            val text = (if (code in 200..299) conn.inputStream else conn.errorStream)
++                ?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
++            require(code in 200..299) { "앱스토어 응답 오류 (HTTP $code)" }
++            return try { JSONObject(text) } catch (e: Exception) {
++                throw IllegalStateException("앱스토어 응답을 해석할 수 없습니다")
++            }
++        }
++        throw IllegalStateException("앱스토어 리다이렉트가 너무 많습니다")
++    }
++
++    private fun verifyApk(item: JSONObject, dest: File, serverSha: String) {
++        val pkg = item.optString("package")
++        // 로그인 HTML 등 APK가 아닌 응답을 설치로 넘기지 않게 매직 바이트 확인
+         val head = ByteArray(2)
+         dest.inputStream().use { it.read(head) }
+         require(head[0] == 'P'.code.toByte() && head[1] == 'K'.code.toByte()) {
+             "${item.optString("name", pkg)}: APK 파일이 아닙니다(다운로드 주소 확인 필요)"
+         }
+-        val sha = item.optString("sha256").lowercase()
++        val sha = item.optString("sha256").lowercase().ifEmpty { serverSha }
+         if (sha.isNotEmpty()) {
+             val digest = MessageDigest.getInstance("SHA-256")
+             dest.inputStream().use { input ->
+@@ -274,7 +383,6 @@
+             val actual = digest.digest().joinToString("") { "%02x".format(it) }
+             require(actual == sha) { "${item.optString("name", pkg)}: 파일 검증(SHA-256) 실패" }
+         }
+-        return dest
+     }
+ 
+     private fun installAll(items: List<JSONObject>, files: List<File>) {

@@ -1,0 +1,11 @@
+--- orig/sw.js	2026-12-14 18:55:58.739391347 +0000
++++ patched/sw.js	2026-12-14 18:55:58.895644655 +0000
+@@ -4,7 +4,7 @@
+  * - 대화(스크립트 API)는 바깥 주소라 손대지 않는다(= 항상 네트워크).
+  * - PWA 설치 조건(https + manifest + 서비스 워커)을 채우는 역할도 겸한다.
+  */
+-const CACHE = "ai-messenger-v18";
++const CACHE = "ai-messenger-v19";
+ const HTML_KEY = "./index.html";
+ const SHELL = [
+   "./",

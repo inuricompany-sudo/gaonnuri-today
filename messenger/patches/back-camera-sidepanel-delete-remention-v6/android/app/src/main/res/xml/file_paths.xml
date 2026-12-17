@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- 카메라 촬영 결과(캐시)만 공유한다 -->
+    <cache-path name="camera" path="camera/" />
+</paths>

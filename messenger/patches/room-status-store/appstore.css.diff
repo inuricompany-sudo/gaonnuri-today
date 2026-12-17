@@ -1,0 +1,32 @@
+--- live/appstore.css	2026-12-15 01:34:52.360492515 +0000
++++ web/appstore.css	2026-12-15 01:37:41.680837422 +0000
+@@ -371,3 +371,29 @@
+ .appsInRooms .apsScroll { flex: none; overflow: visible; }
+ /* 상세 시트는 방 선택 화면(70) 위에, 서랍(80) 아래에 */
+ .appsInRooms .apsSheetBack { position: fixed; inset: 0; z-index: 75; }
++
++/* ---------- 채팅/앱스토어 분리 페이지 + 하단 고정 바 (2026-12-15 김순희 지시) ---------- */
++#roomsPanel { overflow: hidden; }
++#roomsPanel .panelTop { flex-shrink: 0; }
++.roomsPage { flex: 1; min-height: 0; display: flex; flex-direction: column; }
++.roomsPage[hidden] { display: none; }
++#roomsPage .roomList { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
++#roomsPage .addRoomBtn { flex-shrink: 0; }
++.appsInRooms { margin-top: 0; border-top: 0; padding-bottom: 0; }
++.appsInRooms .apsTop { padding-top: 12px; border-bottom: 1px solid #131315; }
++.appsInRooms .apsScroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; }
++.appsInRooms .apsSheetBack { position: fixed; inset: 0; z-index: 75; }
++.roomsTabbar {
++  flex-shrink: 0; display: flex; background: #0d0d0f;
++  border-top: 1px solid #1c1c1e;
++  padding-bottom: env(safe-area-inset-bottom, 0px);
++}
++.rtab {
++  flex: 1; height: 56px; border: 0; background: transparent; cursor: pointer;
++  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
++  color: #8e8e93; font-family: inherit; font-size: 11px; line-height: 1.1;
++  -webkit-tap-highlight-color: transparent;
++}
++.rtab:active { background: #151517; }
++.rtab.on { color: #fae100; font-weight: 700; }
++.rtabIco { position: relative; font-size: 20px; line-height: 1; }

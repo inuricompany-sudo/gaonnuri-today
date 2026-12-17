@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 스토어 일괄 업데이트: APK 설치 요청 (사용자가 설정에서 허용해야 함) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!--
+      Android 11+ 패키지 가시성: 여기에 적힌 패키지와 런처 앱만 설치 여부를 볼 수 있다.
+      새 안드로이드 앱이 스토어에 추가되면 그 패키지명을 여기에도 추가해야 한다.
+      (QUERY_ALL_PACKAGES는 Play 정책상 피하고, 내부 배포에서만 검토)
+    -->
+    <queries>
+        <package android:name="com.gaonnuri.todaywidget" />
+        <package android:name="com.gaonnuri.bgsync" />
+        <package android:name="com.gaonnuri.callhub" />
+        <package android:name="kr.gaonnuri.gyeryongalert" />
+        <package android:name="com.gaonnuri.aimessenger" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:label="가온누리 AI 메신저"
+        android:theme="@android:style/Theme.Material.NoActionBar"
+        android:usesCleartextTraffic="false">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".InstallStatusReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.gaonnuri.aimessenger.INSTALL_STATUS" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>
