@@ -111,10 +111,12 @@
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
 var CLOSE_PDF = 'close.pdf';
-var SANMO_PDF = 'sanmo.pdf';
+var SANMO_PDF = 'sanmo.pdf?v=2';
 var SEJONG_PDF = 'sejong.pdf';                    // v47: 관리사님 계약서식(세종봄다움) 4쪽
-var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf';        // v47: 산모계약서 세종(봄다움) — 업체명·직인만 다름
-var SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf';    // v76: 산모계약서 계룡 — 제공기관(주소·연락처)이 다른 계룡 서식
+var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=2';    // v47: 산모계약서 세종(봄다움) — 업체명·직인만 다름
+var SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1'; // v76: 산모계약서 계룡 — 제공기관(주소·연락처)이 다른 계룡 서식
+/* v78: PDF 이름 뒤 ?v= 는 브라우저·휴대폰이 예전 PDF(연도 `20` 중복본 등)를 캐시에서 다시 쓰지 않게 하는 표시입니다.
+   PDF 안의 내용을 고칠 때마다 이 번호를 올려 주세요(GitHub Pages는 query를 무시하고 같은 파일을 줍니다). */
 /* 문서 종류: 관리사님 계약서식(contract) / 서비스 종료안내문(close) / 산모계약서(sanmo) / 관리사 계약서식 세종(sejong) */
 var FORM = 'contract';
 var FORM_SEEN = 'contract';

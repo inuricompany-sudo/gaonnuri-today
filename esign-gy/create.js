@@ -277,10 +277,11 @@
     return '논산';            // 옛 `공통`·미지정 — 지금까지 쓰던 논산 서식
   }
   function sanmoPdfName(b) {
+    if (window.sanmoPdfOf) return window.sanmoPdfOf(b);     // app.js 의 상수와 같은 이름(?v= 포함)
     b = String(b || '');
-    if (b === '세종') return 'sanmo_sejong.pdf';
-    if (b === '계룡') return 'sanmo_gyeryong.pdf';
-    return 'sanmo.pdf';
+    if (b === '세종') return 'sanmo_sejong.pdf?v=2';
+    if (b === '계룡') return 'sanmo_gyeryong.pdf?v=1';
+    return 'sanmo.pdf?v=2';
   }
   /* 시트/캘린더 값으로 지사 정하기 — `관리현황` I열(바우처) 또는 D열(지역)
      · 계룡 → 계룡 / 논산·부여 등 논산 관할 → 논산 / 세종 → 세종, 못 찾으면 '' (지금 값 그대로) */
@@ -334,10 +335,10 @@
   function setDocPdf(form) {
     window.CONTRACT_PDF = 'contract.pdf';
     window.CLOSE_PDF = 'close.pdf';
-    window.SANMO_PDF = 'sanmo.pdf';
-    window.SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf';
+    window.SANMO_PDF = 'sanmo.pdf?v=2';
+    window.SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1';
     window.SEJONG_PDF = 'sejong.pdf';
-    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf';
+    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=2';
     /* app.js 의 docPdf() 는 FORM 전역을 봅니다 — 작성 화면에서는 form 을 맞춰 둡니다 */
     window.FORM = form;
     /* v76: 작성 화면에는 아직 CT(수신자 문서)가 없어 지사를 알 수 없습니다 → 고른 지사의 서식을 직접 넘깁니다 */
