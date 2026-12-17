@@ -124,11 +124,6 @@ mark{background:#fae100;color:#111;border-radius:3px;padding:0 1px}
 .album img{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:6px;background:#1c1c1e;cursor:zoom-in;display:block}
 .album.n1 img{aspect-ratio:auto;max-height:280px;min-height:110px;border-radius:12px}
 .bubble.photo .album{margin:0}
-/* 긴 글 더보기/접기 (짧은 글은 그대로) */
-.bubble .body.fold{max-height:11.6em;overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 72%,rgba(0,0,0,.1) 100%);mask-image:linear-gradient(180deg,#000 72%,rgba(0,0,0,.1) 100%)}
-.morebtn{display:block;margin:3px 0 0;padding:0;border:0;background:none;color:#b9b9c0;font-size:12px;font-weight:600;letter-spacing:.2px;cursor:pointer}
-.morebtn:active{opacity:.55}
-.row.me .morebtn{color:#71660a}
 /* 승인 */
 .warn{margin-top:7px;font-size:12px;color:#ffb4ab;background:#3a1414;padding:6px 8px;border-radius:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .warn.ok{color:#9be7b0;background:#12301c}
@@ -578,7 +573,6 @@ const state = {
   sending: false,
   preparing: false,     // 사진 리사이즈 중
   addingRoom: false,    // 방 추가 재진입 가드
-  more: {},             // 메시지 id -> 긴 글 펼침
   temps: {},            // roomId -> [전송 중/실패한 내 글] (낙관적 전송)
   replyTo: null,        // { id, author, text }
   metaAt: 0,            // 마지막 방 목록·명단 갱신 시각
@@ -930,7 +924,7 @@ function profileScanOf(name, byRoom) {
     let lastMine = 0;
     msgs.forEach(function (m) { if (m.author === name) lastMine = Math.max(lastMine, Number(m.ts || 0)); });
     msgs.forEach(function (m) {
-      const text = String(m.summary || m.text || "");
+      const text = String(m.text || m.summary || "");
       if (m.author === name && m.needs_approval && !m.approved)
         approvals.push({ roomId: rid, ts: Number(m.ts || 0), text: text });
       if (m.author !== name && Number(m.ts || 0) > lastMine &&
@@ -1175,7 +1169,7 @@ function applyRoomInfo(ri) {
 
 /* ---------- 검색 ---------- */
 function searchQ() { return state.search.on ? state.search.q.trim() : ""; }
-function textOf(m) { return [m.author, stripStatusTag(m.text), stripStatusTag(m.summary)].join("\n").toLowerCase(); }
+function textOf(m) { return [m.author, stripStatusTag(fullMsgText(m))].join("\n").toLowerCase(); }
 function visibleMessages(msgs) {
   const q = searchQ().toLowerCase();
   if (!q) return msgs;
@@ -1246,34 +1240,6 @@ function sideHtml(m, showTime, total, mine) {
   return '<div class="side">' + num + read + t + '</div>';
 }
 
-/* 긴 글 기준: 화면 폭에 맞춘 실제 높이(8줄)를 넘는 글만 접는다. */
-const FOLD_LINES = 8, LINE_H = 14.5 * 1.45;
-
-/* 더보기/접기 — 다시 그려도 펼친 상태가 유지되게 state.more에 기억한다 */
-function toggleMore(btn) {
-  const mid = btn.getAttribute("data-mid");
-  const open = !state.more[mid];
-  if (open) state.more[mid] = true; else delete state.more[mid];
-  const body = btn.previousElementSibling;
-  if (body && body.classList.contains("body")) body.classList.toggle("fold", !open);
-  btn.textContent = open ? "접기" : "더보기";
-  btn.setAttribute("aria-expanded", open ? "true" : "false");
-}
-
-/* 그린 뒤 한 번 훑어 8줄을 넘는 본문에만 접기·더보기를 붙인다(짧은 글·검색 중은 제외) */
-function applyFolds() {
-  if (searchQ()) return;
-  const limit = FOLD_LINES * LINE_H;
-  document.querySelectorAll("#chat .body[data-mid]").forEach((b) => {
-    if (b.scrollHeight <= limit + 8) return;
-    const mid = b.getAttribute("data-mid");
-    const open = !!state.more[mid];
-    if (!open) b.classList.add("fold");
-    b.insertAdjacentHTML("afterend",
-      '<button type="button" class="morebtn" data-mid="' + esc(mid) + '" aria-expanded="' + (open ? "true" : "false") + '" onclick="toggleMore(this)">' + (open ? "접기" : "더보기") + '</button>');
-  });
-}
-
 function startReply(mid) {
   const m = allMessages().find(x => x.id === mid);
   if (!m || m._temp) return;
@@ -1315,7 +1281,7 @@ function msgHtml(m, o) {
   const q = searchQ();
   const mine = m.author === ME;
   const urls = imagesOf(m);
-  const bodyText = stripStatusTag(m.text || (urls.length ? "" : (m.summary || "")));
+  const bodyText = urls.length && !m.text && !m.detail ? "" : stripStatusTag(fullMsgText(m));
   const body = bodyText ? '<div class="body" data-mid="' + esc(m.id) + '">' + highlight(bodyText, q) + '</div>' : "";
   const quote = m.reply_to_id
     ? '<div class="quote" onclick="jumpToMsg(\'' + esc(m.reply_to_id) + '\')"><div class="qauthor">↩ ' + esc(m.reply_to_author || "원글") + '</div><div class="qtext">' + esc(stripStatusTag(m.reply_to_text) || "(내용 없음)") + '</div></div>'
@@ -1385,7 +1351,7 @@ function openMsgMenuByEl(el) {
   const m = allMessages().find(x => x.id === mid);
   if (!m || m._temp) return;
   const unread = unreadNames(m);
-  const prev = stripStatusTag(m.summary || m.text || "").replace(/\s+/g, " ");
+  const prev = stripStatusTag(m.text || m.summary || "").replace(/\s+/g, " ");
   const sheet = $("msgmenuSheet");
   sheet.innerHTML =
     '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
@@ -1407,7 +1373,7 @@ function closeMsgMenu() {
 function confirmDeleteMsg(mid) {
   const m = allMessages().find(x => x.id === mid);
   if (!m || m.author !== ME) { closeMsgMenu(); return; }
-  const prev = stripStatusTag(m.summary || m.text || "").replace(/\s+/g, " ");
+  const prev = stripStatusTag(m.text || m.summary || "").replace(/\s+/g, " ");
   $("msgmenuSheet").innerHTML =
     '<div class="preview">이 메시지를 삭제할까요? 삭제하면 되돌릴 수 없어요.</div>' +
     '<div class="preview">' + esc(m.author) + ": " + esc(prev) + "</div>" +
@@ -1447,9 +1413,8 @@ async function doDeleteMsg(mid) {
   }
 }
 
-/* 전체 복사 대상: 화면 본문(text)이 정본이다. summary는 짧게 잘린
-   요약일 수 있어 본문 대신 쓰면 앞부분만 복사된다(실제 발생).
-   detail이 본문과 다른 긴 내용이면 둘 다 합쳐 어느 쪽도 빠지지 않게 한다. */
+/* 말풍선 본문 1개가 정본이다(요약 표시·접기 없음). text가 있으면 summary는
+   표시·복사에 쓰지 않는다. detail이 본문과 다르면 본문에 합쳐 빠지지 않게 한다. */
 function fullMsgText(m) {
   const text = String((m && m.text) || "").trim();
   const detail = String((m && m.detail) || "").trim();
@@ -1656,7 +1621,6 @@ function renderChat() {
   }
   const prevScrollTop = box.scrollTop;
   box.innerHTML = html + pendingHtml();
-  applyFolds();
   if (q) {
     const el = document.getElementById("m-" + (list[Math.min(state.search.idx, list.length - 1)] || list[0]).id);
     if (el) { el.scrollIntoView({ block: "center" }); renderHeader(); return; }
