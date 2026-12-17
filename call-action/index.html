@@ -38,7 +38,7 @@ h1{margin:0;font-size:17px;letter-spacing:-.02em;color:#1f3d18;white-space:nowra
 .chip.on{background:#1f3d18;border-color:#1f3d18;color:#fff}
 .chip b{font-weight:800}
 main{padding:10px 10px 0}
-.card{background:#fff;border:1px solid #e8eae6;border-radius:14px;padding:11px 12px;margin-bottom:9px}
+.card{background:#fff;border:1px solid #e8eae6;border-radius:14px;padding:12px 13px;margin-bottom:10px}
 .ctop{display:flex;align-items:center;gap:6px;font-size:11.5px;color:#5f6368;flex-wrap:wrap}
 .kind{flex:0 0 auto;font-weight:800;border-radius:6px;padding:1px 6px;font-size:10.5px;border:1px solid transparent}
 .kind.call{color:#0b4f8a;background:#e6f0f9;border-color:#d3e3f3}
@@ -47,14 +47,22 @@ main{padding:10px 10px 0}
 .st.pend{color:#8a4b00;background:#fff2e0;border:1px solid #f5dfc2}
 .st.done{color:#1f6b21;background:#e8f3e6;border:1px solid #d3e6cf}
 .st.skip{color:#6b6f6b;background:#f1f3f0;border:1px solid #e2e6e0}
+.st.aiq{color:#0b4f8a;background:#e6f0f9;border:1px solid #c9def2}
+.akind{flex:0 0 auto;font-weight:800;border-radius:6px;padding:1px 6px;font-size:10.5px;border:1px solid transparent;white-space:nowrap}
+.akind.ai{color:#0b4f8a;background:#e6f0f9;border-color:#c9def2}
+.akind.human{color:#8a5300;background:#fdf3e0;border-color:#f0dfbc}
 .who{flex:1;min-width:0;font-size:14px;font-weight:800;color:#1b1c1e;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
 .who .arrow{color:#7a807a;font-weight:600}
 .pname{border:0;background:none;padding:2px 1px;margin:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
 .pname:active{color:#1f6b21;text-decoration:underline}
-.sum{margin-top:6px;font-size:13px;line-height:1.55;color:#2b2f2b;white-space:pre-wrap;word-break:break-word}
-.act{margin-top:7px;background:#f7faf5;border-left:3px solid #2e8b3a;border-radius:8px;padding:7px 9px;
-  font-size:12.5px;line-height:1.55;color:#234021;white-space:pre-wrap;word-break:break-word}
+.sum{margin-top:8px;font-size:13px;line-height:1.7;color:#2b2f2b;white-space:pre-wrap;word-break:break-word}
+.act{margin-top:9px;background:#f7faf5;border-left:3px solid #2e8b3a;border-radius:8px;padding:8px 10px;
+  font-size:13px;line-height:1.7;color:#234021;white-space:pre-wrap;word-break:break-word}
 .act.none{display:none}
+.act.human{background:#fffaf0;border-left-color:#e0a800;color:#5c4500}
+.act .anote{display:block;margin-top:5px;font-size:11px;font-weight:700}
+.act.ai .anote{color:#0b4f8a}
+.act.human .anote{color:#8a5300}
 .btns{display:flex;gap:6px;margin-top:9px}
 .btns button{flex:1;border-radius:10px;height:34px;font-size:12.5px;font-weight:700;border:1px solid transparent;padding:0 2px;white-space:nowrap;min-width:0}
 .b-full{flex:1.2!important;background:#fff;border-color:#d8ded6;color:#3c4043}
@@ -62,9 +70,9 @@ main{padding:10px 10px 0}
 .b-del{background:#fff;border-color:#e6d3d3;color:#b3261e}
 .b-full:disabled,.b-do:disabled,.b-del:disabled,.b-cmt:disabled{opacity:.45}
 .b-cmt{background:#fff8e6;border-color:#ecd9a8;color:#7a5a00}
-.cmt{margin-top:7px;background:#fff8e6;border-left:3px solid #e0a800;border-radius:8px;padding:7px 9px;
-  font-size:12.5px;line-height:1.55;color:#5c4500;white-space:pre-wrap;word-break:break-word}
-.cmt b{font-size:11px;color:#8a6d00}
+.cmt{margin-top:9px;background:#fff8e6;border-left:3px solid #e0a800;border-radius:8px;padding:8px 10px;
+  font-size:13px;line-height:1.7;color:#5c4500;white-space:pre-wrap;word-break:break-word}
+.cmt b{display:block;font-size:11px;color:#8a6d00;margin-bottom:3px}
 .cmt-ta{width:100%;min-height:110px;border:1px solid #d7ddd5;border-radius:11px;padding:11px 12px;
   font-size:14px;line-height:1.55;font-family:inherit;resize:vertical;background:#fbfcfa;color:#1b1c1e}
 .cmt-ta:focus{outline:none;border-color:#e0a800;background:#fff}
@@ -98,7 +106,15 @@ main{padding:10px 10px 0}
 .shead{display:flex;align-items:center;gap:8px;padding:13px 14px 9px;border-bottom:1px solid #eceeea}
 .shead b{font-size:14px}
 .shead .x{margin-left:auto;border:0;background:#f1f3f0;border-radius:8px;width:28px;height:28px;font-size:15px;color:#5f6368}
-.sbody{padding:12px 14px 20px;overflow:auto;font-size:13px;line-height:1.65;white-space:pre-wrap;color:#262a26}
+.sbody{padding:13px 14px 22px;overflow:auto;font-size:13px;line-height:1.75;white-space:pre-wrap;color:#262a26}
+.sec{margin:0 0 15px}
+.sec:last-child{margin-bottom:0}
+.sec+.sec{border-top:1px solid #f1f3f0;padding-top:13px}
+.sech{font-size:11.5px;font-weight:800;color:#1f3d18;margin-bottom:6px}
+.sect{white-space:pre-wrap;line-height:1.75;word-break:break-word}
+.sec.cmt-sec .sect{color:#5c4500}
+.sec.act-sec .sech{color:#1f6b21}
+.sec.txt-sec .sect{color:#2b2f2b}
 .meta{font-size:11.5px;color:#7a807a;padding:0 14px 8px;border-bottom:1px solid #f1f3f0}
 .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:rgba(23,24,26,.92);color:#fff;
   font-size:13px;padding:9px 15px;border-radius:20px;z-index:80;max-width:86vw;text-align:center;opacity:0;
@@ -113,7 +129,7 @@ main{padding:10px 10px 0}
     <h2>통화·문자 조치</h2>
     <p>비밀번호를 입력하면 목록이 열립니다.<br>한 번 열면 30일 동안 자동으로 열립니다.</p>
     <input class="pw" id="pw1" type="password" autocomplete="current-password" placeholder="비밀번호">
-    <label class="keep"><input type="checkbox" id="pwKeep" checked><span>자동로그인 유지 (30일)</span></label>
+    <label class="keep"><input type="checkbox" id="pwKeep" checked><span>자동 로그인 유지 (30일)</span></label>
     <button class="gobtn" id="goPw">열기</button>
     <div class="msg" id="msg"></div>
   </div>
@@ -223,10 +239,76 @@ function parties(it){
   owner=cleanName(owner.replace(/^올린폰\s*/,''));
   return owner?[owner,other]:[other];
 }
+/* 후속조치 앞머리 [AI조치]/[사람조치] 태그로 조치 주체를 구분한다 (2026-12-16 이예찬 지시·문대리 요청).
+   - [AI조치]: 문대리가 직접 실행 — '조치' 클릭 시 조치완료가 아니라 조치요청(AI)(실행 대기)로 전환
+   - [사람조치]: 사람이 직접 처리 — 메모로 보여 주고 완료 확인용 버튼만 제공
+   - 둘 다 있으면 AI 부분은 실행 요청, 사람 부분은 메모로 남긴다. 태그 없는 기존 건은 종전대로 조치완료. */
+function actionKind(act){
+  var t=String(act||'').trim();
+  /* 결합 태그 [AI조치+사람조치](문대리 분류 정리 36건)도 양쪽 모두로 인식한다 */
+  var hasAi=t.indexOf('[AI조치]')>=0||t.indexOf('[AI조치+사람조치]')>=0||t.indexOf('[사람조치+AI조치]')>=0;
+  var hasHuman=t.indexOf('[사람조치]')>=0||t.indexOf('[AI조치+사람조치]')>=0||t.indexOf('[사람조치+AI조치]')>=0;
+  if(hasAi&&hasHuman) return 'both';
+  if(hasAi) return 'ai';
+  if(hasHuman) return 'human';
+  return '';
+}
+function actionText(act,kind){
+  var t=String(act||'').trim();
+  if(kind==='ai') return t.replace(/^\[AI조치\]\s*/,'');
+  if(kind==='human') return t.replace(/^\[사람조치\]\s*/,'');
+  return t; /* both/무태그는 원문 태그를 그대로 보여 어느 부분이 누구 몫인지 드러낸다 */
+}
+/* ── 표시용 줄바꿈 정리 ──
+   시트 요약·조치·코멘트가 한 줄로 길게 붙어 오면 읽기 어려우므로 문장 끝과 구분자에서 끊는다.
+   - 날짜(12.17)·소수(1.5)·번호 머리(1. )·시각(14:28)은 끊지 않는다 (마침표 앞이 숫자면 건드리지 않음).
+   - 이미 들어 있는 줄바꿈은 살리고, 빈 줄이 겹치거나 줄 끝에 공백이 남지 않게 정리한다. */
+var SENT_RE=/([^0-9\s])\s*([.!?])\s+(?=[^\s])/g;
+function formatReadable(text){
+  var t=String(text==null?'':text).replace(/\r\n?/g,'\n');
+  if(!t.trim()) return '';
+  var lines=t.split('\n'), out=[];
+  for(var i=0;i<lines.length;i++){
+    var ln=lines[i].replace(SENT_RE,'$1$2\n');
+    if(ln.length>48) ln=ln.replace(/\s+—\s+/g,' —\n').replace(/\s+\/\s+/g,' /\n');
+    out.push(ln);
+  }
+  return out.join('\n').split('\n').map(function(s){ return s.replace(/^[ \t]+|[ \t]+$/g,''); })
+    .join('\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+/* 통화 전문(STT)은 줄바꿈 없이 한 덩어리로 오는 경우가 많다.
+   문장마다 줄을 바꾸고 4문장마다 빈 줄을 넣어 단락으로 나눠 읽고 짚기 쉽게 한다. */
+function formatTranscript(text){
+  var t=String(text==null?'':text).replace(/\r\n?/g,'\n').trim();
+  if(!t) return '';
+  var blocks=t.split(/\n{2,}/), res=[];
+  for(var b=0;b<blocks.length;b++){
+    var one=blocks[b].replace(/\s*\n\s*/g,' ').replace(/[ \t]{2,}/g,' ').trim();
+    if(!one) continue;
+    var lines=one.replace(SENT_RE,'$1$2\n').split('\n'), out=[];
+    for(var i=0;i<lines.length;i++){
+      var ln=lines[i].trim();
+      if(!ln) continue;
+      out.push(ln);
+      if((i+1)%4===0 && i<lines.length-1) out.push(''); /* 4문장마다 빈 줄 */
+    }
+    res.push(out.join('\n'));
+  }
+  return res.join('\n\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function sectionHtml(title,body,cls){
+  return '<div class="sec'+(cls?' '+cls:'')+'"><div class="sech">'+esc(title)+'</div>'
+    +'<div class="sect">'+esc(body)+'</div></div>';
+}
 function prepare(it){
   var sp=splitSummary(it);
-  it._summary=sp.summary; it._action=sp.action; it._parties=parties(it);
-  it._comment=firstField(it,['comment','adminComment','admin_comment','managerComment','관리자코멘트']);
+  it._plainSummary=sp.summary;
+  it._summary=formatReadable(sp.summary);
+  it._action=formatReadable(sp.action);
+  it._parties=parties(it);
+  it._actionKind=actionKind(sp.action);
+  it._actionText=formatReadable(actionText(sp.action,it._actionKind));
+  it._comment=formatReadable(firstField(it,['comment','adminComment','admin_comment','managerComment','관리자코멘트']));
   /* 카드·요약에서 뺀 통화시각/길이는 이름 클릭 세부정보에 한 줄로 남긴다 */
   var cm=sp.callMeta||{}, pieces=[];
   var when=String(it.at||'').trim()||cm.time||'';
@@ -284,9 +366,9 @@ function submitPw(){
       $('pw1').value='';
       showApp(); load(true,true);
     }else{
-      if(r.error==='locked'){ $('msg').textContent='5회 틀렸습니다. 10분 후에 다시 시도하세요.'; }
+      if(r.error==='locked'){ $('msg').textContent='5회 틀렸습니다. 10분 후에 다시 시도해 주세요.'; }
       else if(r.left){ $('msg').textContent='비밀번호가 맞지 않습니다. ('+r.left+'회 남음)'; }
-      else { $('msg').textContent='비밀번호를 다시 확인하세요.'; }
+      else { $('msg').textContent='비밀번호를 다시 확인해 주세요.'; }
     }
   }).catch(function(e){ btn.disabled=false; btn.textContent='열기'; $('msg').textContent='연결 실패: '+e.message; });
 }
@@ -325,6 +407,7 @@ function visible(){
   });
 }
 function stClass(s){
+  if(s==='조치요청(AI)') return 'aiq';
   if(s==='조치완료') return 'done';
   if(s==='조치불필요') return 'skip';
   if(s==='해당없음'||s==='조치없음') return 'skip';
@@ -341,18 +424,25 @@ function render(){
     var it=list[i];
     var who=it._parties.map(function(n){
       return '<button class="pname" data-a="detail">'+esc(n)+'</button>';
-    }).join('<span class="arrow">-&gt;</span>');
+    }).join('<span class="arrow">→</span>');
+    var ak=it._actionKind||'';
+    var badges=(ak==='ai'||ak==='both'?'<span class="akind ai">🤖 AI조치</span>':'')
+      +(ak==='human'||ak==='both'?'<span class="akind human">👤 사람조치</span>':'');
+    var anote=ak==='ai'?'<span class="anote">🤖 AI조치 — 아래 버튼을 누르면 문대리 실행 대기(조치요청(AI))로 넘어갑니다.</span>'
+      :ak==='human'?'<span class="anote">👤 사람조치 메모 — 사람이 직접 처리한 뒤 완료 확인해 주세요.</span>'
+      :ak==='both'?'<span class="anote">🤖 AI 부분은 실행 요청, 👤 사람 부분은 메모로 남습니다.</span>':'';
+    var doLabel=(ak==='ai'||ak==='both')?'AI 조치 요청':(ak==='human'?'완료 확인':'조치');
     h+='<div class="card" data-k="'+esc(it.key)+'">'
       +'<div class="ctop"><span class="kind '+(it.type==='call'?'call':'sms')+'">'
-      +(it.type==='call'?'통화':'문자')+'</span><div class="who">'+who+'</div>'
+      +(it.type==='call'?'통화':'문자')+'</span>'+badges+'<div class="who">'+who+'</div>'
       +'<span class="st '+stClass(it.status)+'">'+esc(it.status||'미조치')+'</span></div>'
       +'<div class="sum">'+esc(it._summary||'(요약 없음)')+'</div>'
-      +(it._action?'<div class="act">'+esc(it._action)+'</div>':'')
-      +(it._comment?'<div class="cmt"><b>💬 관리자 코멘트</b>\n'+esc(it._comment)+'</div>':'')
+      +(it._action?'<div class="act'+(ak==='human'?' human':ak?' ai':'')+'">'+esc(it._actionText||it._action)+anote+'</div>':'')
+      +(it._comment?'<div class="cmt"><b>💬 관리자 코멘트</b>'+esc(it._comment)+'</div>':'')
       +'<div class="btns">'
-      +'<button class="b-full" data-a="full">전문읽기</button>'
+      +'<button class="b-full" data-a="full">전문 읽기</button>'
       +'<button class="b-cmt" data-a="comment"'+(ROLE!=='admin'?' disabled':'')+'>💬 코멘트</button>'
-      +'<button class="b-do" data-a="done"'+(ROLE!=='admin'?' disabled':'')+'>조치</button>'
+      +'<button class="b-do" data-a="done"'+(ROLE!=='admin'?' disabled':'')+'>'+doLabel+'</button>'
       +'<button class="b-del" data-a="skip"'+(ROLE!=='admin'?' disabled':'')+'>삭제</button>'
       +'</div></div>';
   }
@@ -404,18 +494,36 @@ function act(key,decision){
   if(BUSY) return;
   var it=null; for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key) it=ITEMS[i];
   if(!it) return;
-  var q = decision==='done'
-    ? '이 건을 [조치완료]로 기록할까요?\n\n'+(it._summary||'').slice(0,90)
-    : '이 건을 [조치불필요]로 기록하고 목록에서 숨길까요?\n\n'+(it._summary||'').slice(0,90);
+  var ak=it._actionKind||'';
+  /* [AI조치] 건은 조치완료로 닫지 않고 조치요청(AI)으로 넘겨 문대리가 실행한 뒤 닫게 한다.
+     백엔드(통화문자_조치_API)가 decision:'ai_request' 또는 status:'조치요청(AI)'를 기록하면
+     응답 status가 그대로 표시되고, 미조치 목록에는 실행 대기로 남는다. */
+  var aiReq = decision==='done' && (ak==='ai'||ak==='both');
+  var q = decision!=='done'
+    ? '이 건을 [조치불필요]로 기록하고 목록에서 숨길까요?\n\n'+(it._plainSummary||'').slice(0,90)
+    : aiReq
+      ? '이 건을 문대리에게 [AI조치] 실행 요청할까요?\n조치요청(AI) 상태로 넘어가 문대리가 처리한 뒤 조치완료로 닫습니다.\n\n'+(it._plainSummary||'').slice(0,90)
+      : ak==='human'
+        ? '사람조치를 마쳤나요? [조치완료]로 기록할까요?\n\n'+(it._plainSummary||'').slice(0,90)
+        : '이 건을 [조치완료]로 기록할까요?\n\n'+(it._plainSummary||'').slice(0,90);
   if(!confirm(q)) return;
   BUSY=true;
-  api({action:'act',sid:SID,key:key,decision:decision}).then(function(r){
+  var payload={action:'act',sid:SID,key:key,decision:aiReq?'ai_request':decision};
+  if(aiReq){ payload.status='조치요청(AI)'; payload.actionKind='AI조치'; }
+  else if(ak){ payload.actionKind=ak==='human'?'사람조치':'AI조치'; }
+  api(payload).then(function(r){
     BUSY=false;
-    if(!r.ok){ toast(r.error==='forbidden'?'보기 권한에서는 바꿀 수 없습니다.':'저장하지 못했습니다.'); return; }
+    if(!r.ok){ toast(r.error==='forbidden'?'보기 권한에서는 바꿀 수 없습니다.'
+      :aiReq?'AI 조치 요청을 저장하지 못했습니다. 백엔드 조치요청(AI) 연동 후 다시 시도해 주세요.'
+      :'저장하지 못했습니다.'); return; }
+    var newStatus=r.status||(aiReq?'조치요청(AI)':decision==='done'?'조치완료':'조치불필요');
     for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key){
-      ITEMS[i].status=r.status; ITEMS[i].pending=false;
+      ITEMS[i].status=newStatus;
+      /* 조치요청(AI)은 실행 대기라 미조치 목록에 남기고, 완료·불필요만 목록에서 뺀다 */
+      ITEMS[i].pending=(newStatus==='조치요청(AI)');
     }
-    toast(decision==='done'?'조치완료로 기록했습니다.':'목록에서 숨겼습니다.');
+    toast(newStatus==='조치요청(AI)'?'문대리 실행 대기(조치요청(AI))로 넘겼습니다.'
+      :decision==='done'?'조치완료로 기록했습니다.':'목록에서 숨겼습니다.');
     render();
     load(true,true); /* 시트 반영 상태를 바로 다시 받아 동기화 확인 */
   }).catch(function(e){ BUSY=false; toast('저장 실패: '+e.message); });
@@ -423,7 +531,7 @@ function act(key,decision){
 function openDetail(key){
   var it=null; for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key) it=ITEMS[i];
   if(!it) return;
-  $('mtitle').textContent=it._parties.join(' -> ');
+  $('mtitle').textContent=it._parties.join(' → ');
   $('mkind').textContent=it.type==='call'?'통화':'문자';
   $('mmeta').textContent='';
   var lines=[];
@@ -443,7 +551,7 @@ function openComment(key){
   if(ROLE!=='admin'){ toast('관리자만 코멘트를 달 수 있습니다.'); return; }
   $('mtitle').textContent='💬 관리자 코멘트';
   $('mkind').textContent=it.type==='call'?'통화':'문자';
-  $('mmeta').textContent=it._parties.join(' -> ')+(it.at?' · '+fmtAt(it.at):'');
+  $('mmeta').textContent=it._parties.join(' → ')+(it.at?' · '+fmtAt(it.at):'');
   /* 모달은 자동 새로고침(render)의 영향을 받지 않아 입력 중 내용이 지워지지 않는다 */
   $('mbody').innerHTML='<textarea class="cmt-ta" id="cmtTa" maxlength="2000" '
     +'placeholder="이 건을 어떻게 처리할지 적어 주세요.\n예: 요약은 짧게, 조치는 담당자 지정까지만"></textarea>'
@@ -493,14 +601,18 @@ function openFull(key){
   api({action:'full',sid:SID,key:key}).then(function(r){
     if(!r.ok){ $('mbody').textContent='전문을 불러오지 못했습니다.'; return; }
     var sp=splitSummary({summary:r.summary||'',action:r.action||''});
-    var out='';
+    var h='';
     var cmt=firstField(r,['comment','adminComment','admin_comment','managerComment','관리자코멘트']);
-    if(cmt) out+='[관리자 코멘트]\n'+cmt+'\n\n';
-    if(sp.summary) out+='[요약]\n'+sp.summary+'\n\n';
-    if(sp.action) out+='[조치내용]\n'+sp.action+'\n\n';
-    if(r.text) out+='['+(r.from||'전문')+']\n'+r.text;
-    else out+=(r.note||'전문이 없습니다.');
-    $('mbody').textContent=out;
+    if(cmt) h+=sectionHtml('[관리자 코멘트]',formatReadable(cmt),'cmt-sec');
+    if(sp.summary) h+=sectionHtml('[요약]',formatReadable(sp.summary));
+    if(sp.action){
+      var fk=actionKind(sp.action);
+      h+=sectionHtml('[조치내용'+(fk==='ai'?' · 🤖 AI조치':fk==='human'?' · 👤 사람조치':fk==='both'?' · 🤖 AI조치+👤 사람조치':'')+']',
+        formatReadable(sp.action),'act-sec');
+    }
+    if(r.text) h+=sectionHtml('['+(r.from||'전문')+']',formatTranscript(r.text),'txt-sec');
+    else h+='<div class="sect">'+esc(r.note||'전문이 없습니다.')+'</div>';
+    $('mbody').innerHTML=h||('<div class="sect">'+esc('전문이 없습니다.')+'</div>');
   }).catch(function(e){ $('mbody').textContent='연결 실패: '+e.message; });
 }
 function logout(){
