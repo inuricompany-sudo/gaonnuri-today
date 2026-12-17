@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "updated": "2026-12-06",
+  "note": "전자서명 서식 오버레이 편집기의 브라우저 단독 스냅 엔진 설정. 코드 수정 없이 이 파일 값만 바꾸고 admin.html/index.html 의 snap_rules.json?v= 를 올리면 반영됩니다.",
+  "analysis": {
+    "scalePxPerPt": 2.0,
+    "darkThreshold": 200,
+    "minRunPx": 2,
+    "maxPixels": 9000000
+  },
+  "lines": {
+    "minLengthPt": 18,
+    "maxThicknessPt": 3.5,
+    "mergeOverlapRatio": 0.6
+  },
+  "checkbox": {
+    "minPt": 5,
+    "maxPt": 26,
+    "aspectMin": 0.62,
+    "aspectMax": 1.6,
+    "interiorDarkRatio": 0.18,
+    "sideCoverage": 0.55,
+    "isolationPx": 3,
+    "isolationDarkRatio": 0.2,
+    "xTolerancePt": 2.5,
+    "labelGapPt": 90
+  },
+  "cell": {
+    "minWidthPt": 16,
+    "minHeightPt": 9,
+    "maxHeightPt": 360,
+    "paddingPt": 2,
+    "xTolerancePt": 4
+  },
+  "underline": {
+    "minLengthPt": 26,
+    "maxThicknessPt": 3.5
+  },
+  "snap": {
+    "checkboxCenterPt": 22,
+    "cellCenterPt": 30,
+    "cellInsideSlackPt": 14,
+    "edgePt": 5,
+    "guidePt": 7,
+    "lineBottomUpPt": 14,
+    "lineBottomDownPt": 40,
+    "minFieldPt": 6
+  },
+  "defaults": {
+    "checkSizePt": 9,
+    "textWidthPt": 120,
+    "textHeightPt": 18,
+    "signWidthPt": 130,
+    "signHeightPt": 45,
+    "fontSizePt": 10
+  }
+}
