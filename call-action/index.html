@@ -308,7 +308,8 @@ function prepare(it){
   it._parties=parties(it);
   it._actionKind=actionKind(sp.action);
   it._actionText=formatReadable(actionText(sp.action,it._actionKind));
-  it._comment=formatReadable(firstField(it,['comment','adminComment','admin_comment','managerComment','관리자코멘트']));
+  it._commentRaw=firstField(it,['comment','adminComment','admin_comment','managerComment','관리자코멘트']);
+  it._comment=formatReadable(it._commentRaw);
   /* 카드·요약에서 뺀 통화시각/길이는 이름 클릭 세부정보에 한 줄로 남긴다 */
   var cm=sp.callMeta||{}, pieces=[];
   var when=String(it.at||'').trim()||cm.time||'';
@@ -558,7 +559,7 @@ function openComment(key){
     +'<div class="cmt-btns"><button class="cmt-cancel" id="cmtCancel">취소</button>'
     +'<button class="cmt-save" id="cmtSave">저장</button></div>'
     +'<div class="cmt-hint">저장하면 시트 관리자코멘트 열에 기록되고, 문대리가 요약·조치 기준에 반영합니다. 비우고 저장하면 코멘트가 지워집니다.</div>';
-  $('cmtTa').value=it._comment||'';
+  $('cmtTa').value=it._commentRaw||'';
   $('modal').classList.add('on');
   setTimeout(function(){ try{ $('cmtTa').focus(); }catch(e){} },60);
   $('cmtCancel').onclick=function(){ $('modal').classList.remove('on'); };
@@ -578,8 +579,9 @@ function saveComment(key){
       return;
     }
     for(var i=0;i<ITEMS.length;i++) if(ITEMS[i].key===key){
-      ITEMS[i]._comment=String(r.comment!=null?r.comment:comment);
-      ITEMS[i].comment=ITEMS[i]._comment;
+      ITEMS[i]._commentRaw=String(r.comment!=null?r.comment:comment);
+      ITEMS[i]._comment=formatReadable(ITEMS[i]._commentRaw);
+      ITEMS[i].comment=ITEMS[i]._commentRaw;
     }
     $('modal').classList.remove('on');
     toast(comment?'관리자 코멘트를 저장했습니다.':'관리자 코멘트를 지웠습니다.');
