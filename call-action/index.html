@@ -608,7 +608,7 @@ function openFull(key){
     if(sp.action){
       var fk=actionKind(sp.action);
       h+=sectionHtml('[조치내용'+(fk==='ai'?' · 🤖 AI조치':fk==='human'?' · 👤 사람조치':fk==='both'?' · 🤖 AI조치+👤 사람조치':'')+']',
-        formatReadable(sp.action),'act-sec');
+        formatReadable(actionText(sp.action,fk)),'act-sec');
     }
     if(r.text) h+=sectionHtml('['+(r.from||'전문')+']',formatTranscript(r.text),'txt-sec');
     else h+='<div class="sect">'+esc(r.note||'전문이 없습니다.')+'</div>';
