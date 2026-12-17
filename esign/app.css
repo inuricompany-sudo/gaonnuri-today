@@ -337,3 +337,30 @@ header.top .t2{font-size:12px; color:var(--sub); white-space:nowrap; overflow:hi
 .blanknote .sub{display:block; color:var(--bad-ink); font-size:12px; margin-top:2px; font-weight:500}
 .blanknote .x{position:absolute; right:4px; top:4px; width:30px; height:30px; border-radius:8px;
   display:flex; align-items:center; justify-content:center; color:var(--sub); font-size:13px; cursor:pointer}
+
+/* ---------- v76(2026-12-17): 인쇄 ----------
+   · [인쇄] 버튼은 printCurrent() 가 부릅니다 — body.printing 을 켜는 동안만 아래 규칙이 적용됩니다
+   · .printroot 를 넘기면 그 상자(미리보기 시트·최종 PDF 상자)만 인쇄하고 나머지 화면은 감춥니다 */
+@media print {
+  @page { size: A4 portrait; margin: 6mm; }
+  html, body { background: #fff !important; }
+  body.printing > *:not(.printroot) { display: none !important; }
+  body.printing .printroot { position: static !important; inset: auto !important;
+    display: block !important; max-height: none !important; height: auto !important;
+    overflow: visible !important; background: #fff !important; box-shadow: none !important;
+    border: 0 !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; }
+  body.printing .printroot .panel { max-height: none !important; overflow: visible !important;
+    border-radius: 0 !important; padding: 0 !important; }
+  .top, .bottombar, .pvhead, .pglabel, .history, .blanknote, .toast, .hint, .cf-hint,
+  .cf-top, .cf-bot, .cf-find, .cf-who, .cf-doc > .cf-hint { display: none !important; }
+  .docwrap { padding: 0 !important; overflow: visible !important; min-height: 0 !important; }
+  .docwrap .pages { width: auto !important; display: block !important; }
+  .page { width: 100% !important; max-width: none !important; box-shadow: none !important;
+    border-radius: 0 !important; margin: 0 !important; overflow: visible !important;
+    break-inside: avoid; page-break-inside: avoid; break-after: page; page-break-after: always; }
+  .page:last-child { break-after: auto; page-break-after: auto; }
+  .page img.pgimg { width: 100% !important; height: auto !important; }
+  .printsheet canvas { display: block; width: 100% !important; height: auto !important;
+    break-after: page; page-break-after: always; }
+  .printsheet canvas:last-child { break-after: auto; page-break-after: auto; }
+}

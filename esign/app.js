@@ -101,13 +101,22 @@
           검색기능을 추가해줘"): 관리자 목록 위 [대기열 확인 · 수동 일괄 발송] 버튼과 일괄 발송 코드를
           걷어내고, 상태 탭 아래에 계약서 종류 셀렉터(실제 목록에 있는 종류만)와 이름·연락처 검색창을
           한 줄로 추가합니다. 탭을 옮겨도 종류·검색어가 유지되고, 결과가 없으면 안내 문구를 보여 줍니다.
+   · v76(2026-12-17, 예찬 님 지시): 산모계약서를 지사별 서식으로 나눕니다 — 계룡(sanmo_gyeryong.pdf)·
+          논산(sanmo.pdf)·세종(sanmo_sejong.pdf). 계룡 서식의 4쪽 제공기관은 `가온누리산후도우미(계룡 지사장 :이 나 연)` /
+          `충남 계룡시 서금암3길 16-3 1층 101호` / `042 - 841 - 2777` 이고, 2·4·5·7쪽 본문·칸 자리가 논산 서식과 달라
+          필드를 SANMO_FIELDS_GY 로 따로 둡니다(fields.js). `계약목록` C열 지사에는 `공통` 대신 계룡/논산/세종이
+          들어가고, 작성 화면의 지사 셀렉터로 바꿀 수 있으며 `관리현황` I열(바우처)·D열(지역)으로 자동 선택됩니다.
+          옛 문서(지사 `공통`)는 모두 논산 서식으로 서명받은 문서라 논산으로 봅니다(완료 PDF·서명 화면 그대로).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
 var CLOSE_PDF = 'close.pdf';
-var SANMO_PDF = 'sanmo.pdf';
+var SANMO_PDF = 'sanmo.pdf?v=2';
 var SEJONG_PDF = 'sejong.pdf';                    // v47: 관리사님 계약서식(세종봄다움) 4쪽
-var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf';        // v47: 산모계약서 세종(봄다움) — 업체명·직인만 다름
+var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=2';    // v47: 산모계약서 세종(봄다움) — 업체명·직인만 다름
+var SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1'; // v76: 산모계약서 계룡 — 제공기관(주소·연락처)이 다른 계룡 서식
+/* v78: PDF 이름 뒤 ?v= 는 브라우저·휴대폰이 예전 PDF(연도 `20` 중복본 등)를 캐시에서 다시 쓰지 않게 하는 표시입니다.
+   PDF 안의 내용을 고칠 때마다 이 번호를 올려 주세요(GitHub Pages는 query를 무시하고 같은 파일을 줍니다). */
 /* 문서 종류: 관리사님 계약서식(contract) / 서비스 종료안내문(close) / 산모계약서(sanmo) / 관리사 계약서식 세종(sejong) */
 var FORM = 'contract';
 var FORM_SEEN = 'contract';
@@ -122,9 +131,27 @@ function isSejongDoc(c) {
   return formOfType(c.type || '') === 'sejong' || String(c.branch || '') === '세종' || pf.jisa === '세종';
 }
 function brandOf(c) { return isSejongDoc(c) ? '봄다움산후도우미' : '가온누리산후도우미'; }
+/* v76: 산모계약서 지사 — `계룡` / `논산` / `세종`
+   · 새 문서는 branch·prefill.jisa 에 지사가 그대로 저장됩니다
+   · 2026-12-17 이전 문서는 branch 가 `공통` 이고 모두 논산 서식(sanmo.pdf)으로 서명됐으므로 논산으로 봅니다 */
+function sanmoJisa(c) {
+  c = c || CT || {};
+  var pf = c.prefill || {};
+  var s = String(pf.jisa || '') + ' ' + String(c.branch || '');
+  if (/세종/.test(s)) return '세종';
+  if (/계룡/.test(s) && !/논산/.test(s)) return '계룡';
+  return '논산';
+}
+function sanmoPdfOf(branch) {
+  var b = String(branch || '');
+  if (b === '세종') return SANMO_SEJONG_PDF;
+  if (b === '계룡') return SANMO_GYERYONG_PDF;
+  return SANMO_PDF;          // 논산(옛 `공통` 포함)
+}
 function docPdf() {
   if (isClose()) return CLOSE_PDF;
-  if (isSanmo()) return isSejongDoc() ? SANMO_SEJONG_PDF : SANMO_PDF;
+  /* v76: 작성 화면은 아직 CT가 없으므로, create.js 가 고른 지사의 서식을 SANMO_BRANCH_PDF 로 넘겨 줍니다 */
+  if (isSanmo()) return window.SANMO_BRANCH_PDF || sanmoPdfOf(sanmoJisa());
   if (isSejong()) return SEJONG_PDF;
   return CONTRACT_PDF;
 }
@@ -461,9 +488,9 @@ function branchPages(branch) {
   return [1, 2, 4, 5];
 }
 /* v47: 문서 종류별 필드·페이지 (세종 관리사 계약서식은 4쪽 한 벌) */
-function formFieldsOf(form) {
+function formFieldsOf(form, branch) {
   if (form === 'close') return CLOSE_FIELDS;
-  if (form === 'sanmo') return SANMO_FIELDS;
+  if (form === 'sanmo') return sanmoFieldsFor(branch);      // v76: 계룡 서식은 칸 자리가 따로(SANMO_FIELDS_GY)
   if (form === 'sejong') return SEJONG_FIELDS;
   return CONTRACT_FIELDS;
 }
@@ -685,7 +712,8 @@ var DUO = null, SIG_ONE = '', STEP = 1, STEPN = 1, _stepA = null;
 function fieldsOfDoc(ct) {
   if (ct && ct.template) return CustomDoc.fields(ct.template);
   var form = formOfDoc(ct);
-  var fl = formFieldsOf(form);
+  var jb = form === 'sanmo' ? sanmoJisa(ct) : ct.branch;
+  var fl = formFieldsOf(form, jb);
   var pages = formPagesOf(form, ct.branch);
   return fl.filter(function (f) { return pages.indexOf(f.p) >= 0; });
 }
@@ -701,17 +729,28 @@ function pickState(ct, st) {          // 문서 1건 몫만 골라내기
 function resetDocCache() {           // 문서 종류가 바뀌면 원본 PDF·페이지 이미지 캐시를 버립니다
   _pdfDoc = null; _pageImg = {}; _bytes = null; _bytesJob = null; _outDoc = null; _outJob = null;
 }
+/* v76: 원본 PDF 파일 이름이 바뀌면(계룡↔논산↔세종 등) 반드시 캐시를 버립니다.
+   전역 상태가 남아 다른 지사 서식·직인이 보이는 일이 없도록, 문서를 열 때마다 이 함수를 거칩니다. */
+var _pdfNameSeen = '';
+function syncDocPdf() {
+  var n = docPdf();
+  if (n !== _pdfNameSeen) { _pdfNameSeen = n; resetDocCache(); }
+  return n;
+}
 function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에 물림
   CT = d.ct; CO = d.co || {};
+  window.SANMO_BRANCH_PDF = '';        // v76: 수신자 문서는 CT의 지사를 따릅니다(작성 화면에서 넘긴 값을 지움)
   FORM = CT.template ? 'custom' : formOfDoc(CT);
-  var seenKey = FORM + '|' + String(CT.branch || '');   // v47: 같은 양식이라도 업체(지사)가 바뀌면 원본 PDF 캐시를 버립니다
+  var jb = FORM === 'sanmo' ? sanmoJisa(CT) : String(CT.branch || '');
+  var seenKey = FORM + '|' + jb;   // v47: 같은 양식이라도 업체(지사)가 바뀌면 원본 PDF 캐시를 버립니다 (v76: 산모계약서는 계룡/논산/세종)
   if (FORM_SEEN !== seenKey) resetDocCache();
   FORM_SEEN = seenKey;
+  syncDocPdf();                        // v76: 파일 이름까지 비교해 다른 지사 서식이 남지 않게
   if (isCustom()) {
     FIELDS = CustomDoc.fields(CT.template);
     PAGES = (CT.template.pages || []).map(function (x, i) { return i + 1; });
   } else {
-    FIELDS = formFieldsOf(FORM);
+    FIELDS = formFieldsOf(FORM, jb);
     PAGES = formPagesOf(FORM, CT.branch);
   }
   _outDoc = null; _outJob = null;
@@ -1886,6 +1925,7 @@ function certLink(c) {                    // 두 지사 동시 발송이면 링�
 function branchLabelOf(c) {
   if (c && c._t2) return '계룡·논산';
   if (c && isBothBranch(c.branch)) return '계룡·논산';   // v54: 한 통으로 만든 계룡+논산 계약서
+  if (c && isSanmoType(c)) return sanmoJisa(c);                 // v76: 산모계약서는 계룡/논산/세종 (옛 `공통`은 논산)
   if (c && ((c.prefill || {}).jisa === '세종')) return '세종';   // v47: 세종(봄다움) 문서
   return (c && c.branch) || '계룡';
 }
@@ -2259,7 +2299,7 @@ function deleteContract(c, onDone) {
    · 그래서 (1) 여는 중·열려 있으면 두 번째 요청을 무시하고, (2) 그리는 화면 조회는 현재 컨테이너
      안에서만 하도록 바꿨습니다. */
 var _pvHost = null, _pvBusy = false;
-function openReadonly(token, mode) {
+function openReadonly(token, mode, autoPrint) {
   if (_pvHost && !_pvHost.parentNode) _pvHost = null;   // 이미 닫힌 시트가 남아 있으면 풀기
   if (_pvBusy || _pvHost) return;          // 이미 미리보기를 여는 중이거나 열려 있음
   _pvBusy = true;
@@ -2274,11 +2314,14 @@ function openReadonly(token, mode) {
       '<div class="pvtitle">' + (reply ? '회신 확인 · 수신자 작성 내용' : '미리보기 · 수신자 화면') + '</div>' +
       '<div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
       esc(c.name) + ' · ' + esc(c.type || '') + (reply ? ' · 서명 완료 ' + esc(c.done || '') : ' · 서명 전 확인용') + '</div></div>' +
+      '<button class="btn gray pvclose" id="pvprint">인쇄</button>' +
       '<button class="btn gray pvclose" id="pvclose">닫기</button></div>' +
       '<div class="pvbody" id="pvbody"></div></div></div>');
     document.body.appendChild(host);
     _pvHost = host;
     host.querySelector('#pvclose').addEventListener('click', closePreview);
+    /* v76: 이 화면(수신자가 보는 그대로)을 그대로 인쇄 */
+    host.querySelector('#pvprint').addEventListener('click', function () { waitPagesThenPrint(host); });
 
     _realApp = app;
     PREVIEW = true;
@@ -2295,6 +2338,7 @@ function openReadonly(token, mode) {
     setTimeout(function () {
       layoutDoc();
       var b = $('#pvbody .bottombar'); if (b) b.remove();
+      if (autoPrint) waitPagesThenPrint(host);   // v76: 상세 화면 [인쇄] — 다 그린 뒤 바로 인쇄창
     }, 90);
   }).catch(function () { _pvBusy = false; toast('네트워크 오류'); });
 }
@@ -2317,6 +2361,7 @@ function closePreview() {
 }
 function renderDash(list) {
   _lastList = list || [];
+  window.SANMO_BRANCH_PDF = '';        // v76: 목록으로 돌아오면 작성 화면의 지사 서식 지정을 지웁니다
   kakaoInit();
   pairDuoRows(list);
   app.innerHTML = '';
@@ -2484,10 +2529,10 @@ function pairDuoRows(list) {
   var used = {};
   list.forEach(function (c) {
     c._t2 = c._t2 || '';
-    if (c._t2 || used[c.token] || isCloseType(c) || c.branch !== '계룡') return;
+    if (c._t2 || used[c.token] || isCloseType(c) || formOfDoc(c) !== 'contract' || c.branch !== '계룡') return;
     var best = null, gapBest = 1e12;
     list.forEach(function (o) {
-      if (o.token === c.token || used[o.token] || o.branch !== '논산' || isCloseType(o)) return;
+      if (o.token === c.token || used[o.token] || o.branch !== '논산' || isCloseType(o) || formOfDoc(o) !== 'contract') return;
       if (o.name !== c.name || o.start !== c.start || o.end !== c.end) return;
       if (String(o.jumin || '') !== String(c.jumin || '')) return;
       var gap = Math.abs(createdMs(o.created) - createdMs(c.created));
@@ -2547,7 +2592,7 @@ function renderCreate() {
     '</div>' +
     '<div id="form_sanmo" class="hidden">' +
       '<div class="muted small" style="margin:-4px 0 10px 2px">산모계약서는 7쪽 원본 그대로 — 3쪽 동의 4항목과 서명 3곳(신청인·이용자·영수증)을 산모님이 직접 쓰고, 나머지는 아래 내용으로 채워집니다.</div>' +
-      '<div class="formrow"><label>업체</label><select id="s_branch"><option value="공통">가온누리산후도우미 (계룡·논산)</option><option value="세종">봄다움산후도우미 (세종)</option></select></div>' +
+      '<div class="formrow"><label>지사</label><select id="s_branch"><option value="계룡">가온누리산후도우미 (계룡)</option><option value="논산">가온누리산후도우미 (논산)</option><option value="세종">봄다움산후도우미 (세종)</option></select></div>' +
       '<div class="g2"><div class="formrow"><label>이용자(산모) 성명</label><input id="s_name" placeholder="예: 윤슬기"></div>' +
       '<div class="formrow"><label>생년월일</label><input id="s_birth" inputmode="numeric" autocomplete="off" placeholder="YYYY-MM-DD"></div></div>' +
       '<div class="g2"><div class="formrow"><label>연락처</label><input id="s_phone" placeholder="010-0000-0000" inputmode="numeric" autocomplete="off"></div>' +
@@ -2760,7 +2805,8 @@ function renderCreate() {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(p.start) || !/^\d{4}-\d{2}-\d{2}$/.test(p.end)) { toast('시작일·종료일을 YYYY-MM-DD로 입력해 주세요'); return; }
       item = { token: '', type: t.name, templateId: tplId, templateName: t.name, branch: '', name: p.name, phone: p.phone, start: p.start, end: p.end, mail: p.mail };
     } else if (sanmo) {
-      var sBranch = cv('s_branch') === '세종' ? '세종' : '공통';   // v47: 세종(봄다움)은 업체명·직인이 다른 서식
+      var sBranch = cv('s_branch') || '논산';   // v76: 계룡/논산/세종 — 계룡은 제공기관(주소·연락처)이 다른 서식
+      if (sBranch !== '계룡' && sBranch !== '논산' && sBranch !== '세종') sBranch = '논산';
       p = {
         action: 'create', sid: SID, type: type, branch: sBranch,
         mail: cv('c_mail'),
@@ -2772,7 +2818,7 @@ function renderCreate() {
         end: cv('s_end'),
         memo: cv('s_memo'),
         prefill: {
-          jisa: sBranch === '세종' ? '세종' : '',   // v47: 세종(봄다움) 표시 — 계약목록에 함께 저장됩니다
+          jisa: sBranch,   // v76: 지사 표시 — 계약목록·문서에 함께 저장됩니다
           birth: cv('s_birth'),
           days: cv('s_days').replace(/[^0-9]/g, ''),
           total: cv('s_total'), gov: cv('s_gov'), self: cv('s_self'),
@@ -2994,7 +3040,8 @@ function openDetail(token, row) {
       '<div id="d_sigs" style="margin-top:12px"></div>' +
       '<div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn" id="d_pdf" style="flex:1;min-width:130px">최종 PDF 보기</button>' +
-        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button></div>' +
+        '<button class="btn" id="d_dl" style="flex:1;min-width:130px;background:#0f5fa8">PDF 다운로드</button>' +
+        '<button class="btn" id="d_print" style="flex:1;min-width:130px;background:#374151">인쇄</button></div>' +
       '<div id="d_view" style="margin-top:12px"></div>' +
       '<div style="margin-top:14px"><button class="btn gray" id="d_close">닫기</button></div>' +
       '</div></div>');
@@ -3056,6 +3103,11 @@ function openDetail(token, row) {
         renderPdfInto(dataUrlToBytes('data:application/pdf;base64,' + rr.pdf), view.querySelector('#dpv'));
       }).catch(function (e) { btn.disabled = false; btn.textContent = '최종 PDF 보기'; toast('PDF 오류: ' + ((e && (e.message || e)) || 'network')); });
     });
+    var dprint = sheet.querySelector('#d_print');
+    if (dprint) dprint.addEventListener('click', function () {
+      /* v76: 완료 건은 드라이브의 최종 PDF 그대로, 아직이면 미리보기(수신자 화면)를 인쇄 */
+      printFinalPdf(c, token, stOf(c) === '완료' ? 'reply' : 'preview');
+    });
     var ddl = sheet.querySelector('#d_dl');
     if (ddl) ddl.addEventListener('click', function () {
       var btn = this;
@@ -3078,11 +3130,50 @@ function openDetail(token, row) {
     });
   });
 }
-function renderPdfInto(bytes, box) {
+/* v76(2026-12-17, 예찬님 지시): 인쇄 — root 를 주면 그 상자만, 없으면 지금 화면의 문서 페이지만 인쇄합니다.
+   숨길 화면 요소는 app.css 의 @media print 규칙이 처리합니다(body.printing 동안).
+   root 는 body 의 바로 아래 자식이어야 합니다(그 외 화면은 CSS 가 감춥니다). */
+function printCurrent(root) {
+  document.body.classList.add('printing');
+  if (root && root.classList) root.classList.add('printroot');
+  try { window.print(); } catch (e) { }
+  setTimeout(function () {
+    document.body.classList.remove('printing');
+    if (root && root.classList) root.classList.remove('printroot');
+  }, 1500);
+}
+/* v76: 완료 문서는 드라이브에 저장된 최종 PDF 를 그대로 인쇄합니다(서식·직인·서명 그대로).
+   아직 완료 PDF 가 없으면 미리보기(수신자 화면)를 열어 인쇄합니다. */
+/* v76: 문서 페이지 그림이 다 올라온 뒤에 인쇄합니다(미리 인쇄하면 빈 종이가 나갑니다) */
+function waitPagesThenPrint(host) {
+  var t0 = Date.now();
+  (function tick() {
+    var imgs = (host || document).querySelectorAll('.page img.pgimg');
+    var ready = imgs.length > 0;
+    for (var i = 0; ready && i < imgs.length; i++) {
+      if (!imgs[i].complete || !imgs[i].naturalWidth) ready = false;
+    }
+    if (ready || Date.now() - t0 > 8000) { printCurrent(host); return; }
+    setTimeout(tick, 250);
+  })();
+}
+function printFinalPdf(c, token, fallbackMode) {
+  if (!c || !c.pdfUrl) { openReadonly(token, fallbackMode || 'preview', true); return; }
+  api({ action: 'pdf', sid: SID, token: token }).then(function (rr) {
+    if (!rr || !rr.ok || !rr.pdf) { toast('PDF를 불러오지 못했습니다'); return; }
+    var host = el('<div class="printsheet" style="position:absolute;left:-9999px;top:0;width:760px"></div>');
+    document.body.appendChild(host);
+    renderPdfInto(dataUrlToBytes('data:application/pdf;base64,' + rr.pdf), host, function () {
+      printCurrent(host);
+      setTimeout(function () { host.remove(); }, 4000);
+    });
+  }).catch(function () { toast('PDF를 불러오지 못했습니다'); });
+}
+function renderPdfInto(bytes, box, done) {
   pdfjsLib.getDocument({ data: bytes }).promise.then(function (pdf) {
     var i = 1;
     function next() {
-      if (i > pdf.numPages) return;
+      if (i > pdf.numPages) { if (done) done(); return; }
       pdf.getPage(i).then(function (page) {
         var w = Math.min(box.clientWidth, 640);
         var vp = page.getViewport({ scale: w / page.getViewport({ scale: 1 }).width });

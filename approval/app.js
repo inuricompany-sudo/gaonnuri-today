@@ -407,7 +407,20 @@ function renderFiles(it) {
   if (!files.children.length) files.innerHTML = '<div class="card-sum">첨부·문서 링크가 없습니다.</div>';
 }
 
-/* ---------------- 첨부 미리보기 (결재 API → pdf.js) ---------------- */
+/* ---------------- 첨부 미리보기 (결재 API → pdf.js) ----------------
+   2026-12-17: 미리보기에서 바로 인쇄 — [인쇄] 버튼(btnPreviewPrint)이 이 미리보기만 인쇄합니다. */
+function printPreview() {
+  var pv = $('mPreview');
+  if (!pv || pv.classList.contains('hidden')) { toast('먼저 미리보기를 열어 주세요'); return; }
+  document.body.classList.add('printing');
+  pv.classList.add('printroot');
+  try { window.print(); } catch (e) { }
+  setTimeout(function () {
+    document.body.classList.remove('printing');
+    pv.classList.remove('printroot');
+  }, 1500);
+}
+
 function hidePreview() {
   var box = $('mPreviewBox');
   if (box) box.innerHTML = '';
@@ -689,6 +702,7 @@ document.addEventListener('DOMContentLoaded', function () {
   $('btnLogout').addEventListener('click', logout);
   $('btnClose').addEventListener('click', closeModal);
   $('btnPreviewClose').addEventListener('click', hidePreview);
+$('btnPreviewPrint').addEventListener('click', printPreview);   // 2026-12-17: 미리보기 인쇄
   $('btnApprove').addEventListener('click', function () { if (state.detail) doApprove(state.detail); });
   $('btnReject').addEventListener('click', function () { if (state.detail) doReject(state.detail); });
   $('modal').addEventListener('click', function (e) { if (e.target === $('modal')) closeModal(); });

@@ -193,6 +193,89 @@ var SANMO_FIELDS = [
 var SANMO_PAGES = [1, 2, 3, 4, 5, 6, 7];
 
 /* ────────────────────────────────────────────────────────────────
+   산모계약서 — 계룡 서식 (이폼사인 `가온누리산후도우미이용계약서` 7쪽 그대로)
+   · 바탕 문서: sanmo_gyeryong.pdf (4쪽 제공기관 = 가온누리산후도우미(계룡 지사장 :이 나 연),
+     충남 계룡시 서금암3길 16-3 1층 101호, 042 - 841 - 2777)
+   · 논산 서식(sanmo.pdf)과 본문·조항이 달라 칸 자리가 다릅니다 — 2쪽(지역사회 연계: 보건소 3곳),
+     4쪽(제2조 계약의 변경), 5쪽(제6조 중도 해지 환급), 7쪽(영수증 서식)이 다릅니다
+   · 좌표는 이폼사인 계룡 양식 원본 spec.json 의 pt 값 그대로입니다 (필드 이름은 논산 서식과 같은 id 로 맞춤)
+   ──────────────────────────────────────────────────────────────── */
+var SANMO_FIELDS_GY = [
+  {id:'sc1', t:'check', p:3, x:291.75, y:591, w:22.5, h:22.5, req:true},
+  {id:'sc2', t:'check', p:3, x:291.75, y:606.75, w:22.5, h:22.5, req:true},
+  {id:'sc3', t:'check', p:3, x:291.75, y:622.5, w:22.5, h:22.5, req:true},
+  {id:'sc4', t:'check', p:3, x:291.75, y:637.5, w:22.5, h:22.5, req:true},
+  {id:'s_applicant', t:'text', p:3, x:273, y:801.75, w:135.75, h:18.75, src:'name'},
+  {id:'sd_y', t:'text', p:3, x:274.5, y:777.75, w:55.5, h:19.5, src:'yyyy'},
+  {id:'sd_m', t:'text', p:3, x:342, y:777.75, w:46.5, h:19.5, src:'mm'},
+  {id:'sd_d', t:'text', p:3, x:403.5, y:777.75, w:46.5, h:19.5, src:'dd'},
+  {id:'sig1', t:'sign', p:3, x:441, y:797.25, w:67.5, h:25.5, src:'sig1', req:true},
+  {id:'k_name', t:'text', p:4, x:153, y:141.75, w:74.25, h:21.75, src:'name'},
+  {id:'k_birth', t:'text', p:4, x:285, y:140.25, w:74.25, h:21.75, src:'birth'},
+  {id:'k_phone', t:'text', p:4, x:410.25, y:140.25, w:126, h:21.75, src:'phone'},
+  {id:'k_addr', t:'text', p:4, x:195, y:162.75, w:340.5, h:21.75, src:'address'},
+  {id:'k_sy', t:'text', p:4, x:123, y:457.5, w:48, h:19.5, src:'startY'},
+  {id:'k_sm', t:'text', p:4, x:181.5, y:456.75, w:37.5, h:19.5, src:'startM'},
+  {id:'k_sd', t:'text', p:4, x:229.5, y:456.75, w:37.5, h:19.5, src:'startD'},
+  {id:'k_ey', t:'text', p:4, x:300.75, y:457.5, w:48, h:19.5, src:'endY'},
+  {id:'k_em', t:'text', p:4, x:359.25, y:457.5, w:37.5, h:19.5, src:'endM'},
+  {id:'k_ed', t:'text', p:4, x:409.5, y:457.5, w:37.5, h:19.5, src:'endD'},
+  {id:'k_days', t:'text', p:4, x:471, y:457.5, w:37.5, h:19.5, src:'p:days'},
+  {id:'k_total', t:'text', p:4, x:139.5, y:480, w:85.5, h:19.5, src:'p:total'},
+  {id:'k_gov', t:'text', p:4, x:299.25, y:480, w:74.25, h:19.5, src:'p:gov'},
+  {id:'k_self', t:'text', p:4, x:449.25, y:480, w:74.25, h:19.5, src:'p:self'},
+  {id:'k_w1', t:'text', p:4, x:212.25, y:589.5, w:126, h:19.5, src:'p:worker'},
+  {id:'k_wp1', t:'text', p:4, x:385.5, y:589.5, w:182.25, h:19.5, src:'p:workerPhone'},
+  {id:'k_w2', t:'text', p:4, x:212.25, y:613.5, w:126, h:19.5, src:'p:worker2'},
+  {id:'k_wp2', t:'text', p:4, x:385.5, y:614.25, w:182.25, h:19.5, src:'p:workerPhone2'},
+  {id:'c_sname', t:'text', p:5, x:233.25, y:718.5, w:99.75, h:19.5, src:'name'},
+  {id:'c_sy', t:'text', p:5, x:210.75, y:689.25, w:48.75, h:19.5, src:'yyyy'},
+  {id:'c_sm', t:'text', p:5, x:273.75, y:690, w:48.75, h:19.5, src:'mm'},
+  {id:'c_sd', t:'text', p:5, x:334.5, y:689.25, w:48.75, h:19.5, src:'dd'},
+  {id:'sig2', t:'sign', p:5, x:349.5, y:711.75, w:60, h:25.5, src:'sig1', req:true},
+  {id:'c_refund', t:'text', p:5, x:300.75, y:360.75, w:88.5, h:19.5, src:'calc:refund', ctr:true},
+  {id:'g_user', t:'text', p:6, x:328.5, y:98.25, w:99.75, h:19.5, src:'name'},
+  {id:'g_tot_sum', t:'text', p:6, x:174, y:210.75, w:64.5, h:19.5, src:'calc:tot_sum'},
+  {id:'g_tot_std', t:'text', p:6, x:259.5, y:211.5, w:64.5, h:19.5, src:'calc:tot_std'},
+  {id:'g_tot_add', t:'text', p:6, x:343.5, y:211.5, w:64.5, h:19.5, src:'calc:tot_add'},
+  {id:'g_gov_sum', t:'text', p:6, x:174, y:235.5, w:64.5, h:19.5, src:'calc:gov_sum'},
+  {id:'g_gov_std', t:'text', p:6, x:259.5, y:235.5, w:64.5, h:19.5, src:'calc:gov_std'},
+  {id:'g_self_sum', t:'text', p:6, x:173.25, y:258.75, w:64.5, h:19.5, src:'calc:self_sum'},
+  {id:'g_self_std', t:'text', p:6, x:258.75, y:259.5, w:64.5, h:19.5, src:'calc:self_std'},
+  {id:'g_self_add', t:'text', p:6, x:345, y:258.75, w:64.5, h:19.5, src:'calc:self_add'},
+  {id:'g_addmemo', t:'text', p:6, x:204.75, y:297, w:254.25, h:19.5, src:'calc:addmemo'},
+  {id:'g_price_std', t:'text', p:6, x:304.5, y:389.25, w:74.25, h:19.5, src:'calc:price_std'},
+  {id:'g_price_auto', t:'text', p:6, x:412.5, y:390, w:74.25, h:19.5, src:'calc:price_auto'},
+  {id:'g_selfp_std', t:'text', p:6, x:304.5, y:417.75, w:74.25, h:19.5, src:'calc:selfp_std'},
+  {id:'g_selfp_auto', t:'text', p:6, x:412.5, y:418.5, w:74.25, h:19.5, src:'calc:selfp_auto'},
+  {id:'r_txn', t:'text', p:7, x:117.75, y:213, w:256.5, h:19.5, src:'p:txn'},
+  {id:'r_sy', t:'text', p:7, x:134.25, y:255, w:40.5, h:19.5, src:'startY'},
+  {id:'r_sm', t:'text', p:7, x:187.5, y:255, w:40.5, h:19.5, src:'startM'},
+  {id:'r_sd', t:'text', p:7, x:235.5, y:255, w:36, h:19.5, src:'startD'},
+  {id:'r_ey', t:'text', p:7, x:309.75, y:254.25, w:43.5, h:19.5, src:'endY'},
+  {id:'r_em', t:'text', p:7, x:365.25, y:254.25, w:36, h:19.5, src:'endM'},
+  {id:'r_ed', t:'text', p:7, x:412.5, y:254.25, w:31.5, h:19.5, src:'endD'},
+  {id:'r_days', t:'text', p:7, x:465.75, y:255, w:34.5, h:19.5, src:'p:days'},
+  {id:'r_user', t:'text', p:7, x:225, y:339.75, w:162.75, h:24, src:'name'},
+  {id:'r_total', t:'text', p:7, x:378.75, y:387, w:123.75, h:19.5, src:'p:total'},
+  {id:'r_gov', t:'text', p:7, x:379.5, y:427.5, w:122.25, h:19.5, src:'p:gov'},
+  {id:'r_self', t:'text', p:7, x:380.25, y:470.25, w:120, h:19.5, src:'p:self'},
+  {id:'r_pay', t:'text', p:7, x:195.75, y:533.25, w:88.5, h:19.5, src:'p:self'},
+  {id:'r_py', t:'text', p:7, x:310.5, y:533.25, w:53.25, h:19.5, src:'yyyy'},
+  {id:'r_pm', t:'text', p:7, x:382.5, y:532.5, w:35.25, h:19.5, src:'mm'},
+  {id:'r_pd', t:'text', p:7, x:437.25, y:532.5, w:36.75, h:19.5, src:'dd'},
+  {id:'r_ry', t:'text', p:7, x:161.25, y:615, w:57, h:19.5, src:'yyyy'},
+  {id:'r_rm', t:'text', p:7, x:244.5, y:615, w:50.25, h:19.5, src:'mm'},
+  {id:'r_rd', t:'text', p:7, x:321, y:615, w:50.25, h:19.5, src:'dd'},
+  {id:'sig3', t:'sign', p:7, x:439.5, y:331.5, w:62.25, h:39.75, src:'sig1', req:true},
+];
+
+/* 지사별 산모계약서 필드 — 계룡만 서식이 달라 따로 둡니다(논산·세종은 지금까지 쓰던 필드 그대로) */
+function sanmoFieldsFor(branch) {
+  return String(branch || '') === '계룡' ? SANMO_FIELDS_GY : SANMO_FIELDS;
+}
+
+/* ────────────────────────────────────────────────────────────────
    관리사님 계약서식 (세종봄다움) — 이폼사인 `관리사계약서식(세종봄다움)` 4쪽 그대로
    · 원본: 개인정보이용동의서(세종봄다움) · 업무 위탁 계약서(세종 봄다움) 2쪽 · 보안각서-봄다움산후도우미(세종)
    · 수신자(관리사) 작성: 1쪽 동의 체크 2곳 + 서명(신청인) 1곳, 3쪽 수임인 인 서명, 4쪽 보안각서 날인

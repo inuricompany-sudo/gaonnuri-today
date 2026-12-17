@@ -1,5 +1,9 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-17 v76 (예찬 님 지시 — 산모계약서 계룡·논산 서식 분리)
+   · 작성 화면의 `지사` 셀렉터가 `계룡` / `논산` / `세종` 세 가지가 되고(옛 `공통` 없음),
+     고른 지사가 서식(sanmo_gyeryong.pdf / sanmo.pdf / sanmo_sejong.pdf)과 칸 자리, `계약목록` C열까지 결정합니다.
+   · 산모 자료를 고르면 `관리현황` I열(바우처)·D열(지역)으로 계룡/논산/세종을 자동으로 골라 줍니다.
    2026-12-11 v66 (예찬 님 슬랙 지시 4건 — 시트에 없는 신규 등록 편의 개선)
    · ① 서명일(작성일)도 눌러서 고칩니다 — 고른 날짜는 prefill.wdate 로 문서에 그대로 갑니다.
    · ② 성명·신청인·이용자명은 한 칸만 적어도 나머지가 함께 채워집니다(두 방향 연동).
@@ -266,15 +270,41 @@
     if (type.indexOf('tpl:') === 0) return 'custom';
     return 'contract';
   }
+  /* v76: 산모계약서 지사 — `계룡` / `논산` / `세종` (계룡만 서식과 칸 자리가 다름) */
+  function sanmoBranch() {
+    var b = String(CF && CF.branch || '');
+    if (b === '세종' || b === '계룡' || b === '논산') return b;
+    return '논산';            // 옛 `공통`·미지정 — 지금까지 쓰던 논산 서식
+  }
+  function sanmoPdfName(b) {
+    if (window.sanmoPdfOf) return window.sanmoPdfOf(b);     // app.js 의 상수와 같은 이름(?v= 포함)
+    b = String(b || '');
+    if (b === '세종') return 'sanmo_sejong.pdf?v=2';
+    if (b === '계룡') return 'sanmo_gyeryong.pdf?v=1';
+    return 'sanmo.pdf?v=2';
+  }
+  /* 시트/캘린더 값으로 지사 정하기 — `관리현황` I열(바우처) 또는 D열(지역)
+     · 계룡 → 계룡 / 논산·부여 등 논산 관할 → 논산 / 세종 → 세종, 못 찾으면 '' (지금 값 그대로) */
+  function jisaFromRec(p, rec) {
+    var s = [
+      (rec && rec.voucher) || '', (p && p.voucher) || '',
+      (rec && rec.region) || '', (p && p.rg) || '',
+      (rec && rec.rg) || ''
+    ].join(' ');
+    if (/세종/.test(s)) return '세종';
+    if (/계룡/.test(s)) return '계룡';
+    if (/논산|부여/.test(s)) return '논산';
+    return '';
+  }
   function cfBranch(type) {
-    if (type === '산모계약서') return CF.branch === '세종' ? '세종' : '공통';
+    if (type === '산모계약서') return sanmoBranch();
     if (type.indexOf('세종') >= 0) return '세종';
     if (type === '서비스 종료안내문') return '';
     return (CF.branch === '계룡' || CF.branch === '논산') ? CF.branch : '계룡+논산';
   }
-  function fieldsOf(form) {
+  function fieldsOf(form, branch) {
     if (form === 'close') return window.CLOSE_FIELDS;
-    if (form === 'sanmo') return window.SANMO_FIELDS;
+    if (form === 'sanmo') return window.sanmoFieldsFor ? window.sanmoFieldsFor(branch) : window.SANMO_FIELDS;
     if (form === 'sejong') return window.SEJONG_FIELDS;
     return window.CONTRACT_FIELDS;
   }
@@ -286,13 +316,17 @@
   }
   function docPdfFor(form) {
     if (form === 'close') return window.CLOSE_PDF || 'close.pdf';
-    if (form === 'sanmo') return CF.branch === '세종' ? (window.SANMO_SEJONG_PDF || 'sanmo_sejong.pdf') : (window.SANMO_PDF || 'sanmo.pdf');
+    if (form === 'sanmo') {
+      var nb = sanmoBranch(), nm = sanmoPdfName(nb);
+      var cfg = nb === '세종' ? window.SANMO_SEJONG_PDF : (nb === '계룡' ? window.SANMO_GYERYONG_PDF : window.SANMO_PDF);
+      return cfg || nm;
+    }
     if (form === 'sejong') return window.SEJONG_PDF || 'sejong.pdf';
     return window.CONTRACT_PDF || 'contract.pdf';
   }
   function pdfFileOf(form) {
     if (form === 'close') return 'close.pdf';
-    if (form === 'sanmo') return CF.branch === '세종' ? 'sanmo_sejong.pdf' : 'sanmo.pdf';
+    if (form === 'sanmo') return sanmoPdfName(sanmoBranch());
     if (form === 'sejong') return 'sejong.pdf';
     return 'contract.pdf';
   }
@@ -301,12 +335,15 @@
   function setDocPdf(form) {
     window.CONTRACT_PDF = 'contract.pdf';
     window.CLOSE_PDF = 'close.pdf';
-    window.SANMO_PDF = 'sanmo.pdf';
+    window.SANMO_PDF = 'sanmo.pdf?v=2';
+    window.SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1';
     window.SEJONG_PDF = 'sejong.pdf';
-    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf';
+    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=2';
     /* app.js 의 docPdf() 는 FORM 전역을 봅니다 — 작성 화면에서는 form 을 맞춰 둡니다 */
     window.FORM = form;
-    if (window.resetDocCache) window.resetDocCache();
+    /* v76: 작성 화면에는 아직 CT(수신자 문서)가 없어 지사를 알 수 없습니다 → 고른 지사의 서식을 직접 넘깁니다 */
+    window.SANMO_BRANCH_PDF = form === 'sanmo' ? sanmoPdfName(sanmoBranch()) : '';
+    if (window.syncDocPdf) window.syncDocPdf(); else if (window.resetDocCache) window.resetDocCache();
     return pdfFileOf(form);
   }
   function pageImg(pno) {
@@ -476,7 +513,7 @@
   function newCF(type) {
     return {
       type: type || '산모계약서',
-      branch: '공통',
+      branch: '논산',
       tplId: '',
       person: null,
       filled: [],                 // 자동으로 채운 src
@@ -527,7 +564,7 @@
       '<div id="c_result" style="margin:14px 12px 30px"></div>';
     appEl.appendChild(wrap);
 
-    q('#cf_back').onclick = function () { window.refreshList && window.refreshList(); };
+    q('#cf_back').onclick = function () { window.SANMO_BRANCH_PDF = ''; window.refreshList && window.refreshList(); };
     q('#cf_type').value = CF.type;
     function setFindHint() {
       var qi0 = q('#cf_q');
@@ -796,6 +833,12 @@
       if (rec.voucher) p.voucher = rec.voucher;
     }
     var d = CF.data;
+    /* v76: 산모계약서 지사 자동 선택 — `관리현황` I열(바우처)·D열(지역)이 계룡이면 계룡,
+          논산·부여 등 논산 관할이면 논산, 세종이면 세종 (문서 위 지사 셀렉터에서 바꿀 수 있습니다) */
+    if (cfForm(CF.type) === 'sanmo') {
+      var jj = jisaFromRec(p, rec);
+      if (jj) CF.branch = jj;
+    }
     d.name = p.n || '';
     d.phone = p.ph || '';
     d.address = p.ad || '';
@@ -841,7 +884,7 @@
       var addAmt = Number(digits(p.add));
       if (addAmt > 0) { d.prefill.add = money(addAmt); d.prefill.addMemo = p.addMemo || '부가서비스(산모추가부담금)'; }
       d.prefill.txn = window.txnAuto ? window.txnAuto(d.start) : '';
-      d.prefill.jisa = CF.branch === '세종' ? '세종' : '';
+      d.prefill.jisa = sanmoBranch();     // v76: 지사(계룡/논산/세종)를 문서에 남깁니다
       markFilled(['birth', 'p:birth', 'p:days', 'p:total', 'p:gov', 'p:self', 'p:worker', 'p:workerPhone', 'p:worker2', 'p:workerPhone2', 'p:txn', 'name', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
     } else if (form === 'close') {
       var per = (d.start && d.end) ? (d.start + ' ~ ' + d.end) : '';
@@ -917,7 +960,7 @@
     var branch = cfBranch(CF.type);
     setDocPdf(form);
     var pages = pagesOf(form, branch);
-    var fields = fieldsOf(form).filter(function (f) { return pages.indexOf(f.p) >= 0; });
+    var fields = fieldsOf(form, branch).filter(function (f) { return pages.indexOf(f.p) >= 0; });
     DOC = { pages: pages, fields: fields, form: form, els: {}, branch: branch };
     box.innerHTML = '<div class="cf-hint" id="cf_hint">서류 위 값을 <b>누르면</b> 그 자리에서 고칩니다 · 날짜 칸은 년·월·일 고르기 · 금액 칸은 유형 고르기 · <span style="color:#1d6f5a">파란 점선</span> = 자동으로 채운 값</div>' +
       '<div class="docwrap" id="cf_pages" style="display:flex;flex-direction:column;align-items:center;gap:14px"></div>';
@@ -931,9 +974,11 @@
     }
     if (form === 'sanmo') {
       head = '<div style="margin:0 12px 8px;display:flex;gap:8px;align-items:center;font-size:13px">' +
-        '<span style="color:#6b7280">업체</span>' +
+        '<span style="color:#6b7280">지사</span>' +
         '<select id="cf_branch" class="cf-type" style="max-width:none">' +
-        '<option value="공통">가온누리산후도우미 (계룡·논산)</option><option value="세종">봄다움산후도우미 (세종)</option></select></div>';
+        '<option value="계룡">가온누리산후도우미 (계룡)</option>' +
+        '<option value="논산">가온누리산후도우미 (논산)</option>' +
+        '<option value="세종">봄다움산후도우미 (세종)</option></select></div>';
     }
     var job = Promise.all(pages.map(function (p) { return pageImg(p); }));
     job.then(function (imgs) {
@@ -953,10 +998,10 @@
       });
       var bs = q('#cf_branch');
       if (bs) {
-        bs.value = (form === 'contract') ? cfBranch(CF.type) : (CF.branch === '세종' ? '세종' : '공통');
+        bs.value = (form === 'contract') ? cfBranch(CF.type) : sanmoBranch();
         bs.onchange = function () {
           CF.branch = this.value;
-          if (CF.data.prefill) CF.data.prefill.jisa = this.value === '세종' ? '세종' : '';
+          if (CF.data.prefill) CF.data.prefill.jisa = this.value;   // v76: 지사를 prefill 에도 남깁니다(계룡/논산/세종)
           renderDoc();
         };
       }
@@ -1495,11 +1540,11 @@
     var mail = (q('#cf_mail') && q('#cf_mail').value || '').trim();
     if (form === 'sanmo') {
       return {
-        action: 'create', sid: window.SID, type: CF.type, branch: CF.branch === '세종' ? '세종' : '공통',
+        action: 'create', sid: window.SID, type: CF.type, branch: sanmoBranch(),
         mail: mail, name: d.name, birth: d.birth, phone: d.phone, address: d.address,
         start: d.start, end: d.end, memo: '',
         prefill: prefillOv({
-          jisa: CF.branch === '세종' ? '세종' : '', birth: d.birth,
+          jisa: sanmoBranch(), birth: d.birth,
           days: digits(pf.days), total: pf.total || '', gov: pf.gov || '', self: pf.self || '',
           add: pf.add || '', addMemo: pf.addMemo || '',
           worker: pf.worker || '', workerPhone: pf.workerPhone || '',
