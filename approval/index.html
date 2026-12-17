@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#1F7A5C" />
 <title>가온누리 최종 결재함</title>
-<link rel="stylesheet" href="app.css?v=10" />
+<link rel="stylesheet" href="app.css?v=11" />
 </head>
 <body>
 
@@ -81,7 +81,10 @@
       <div id="mPreview" class="preview hidden">
         <div class="preview-head">
           <span id="mPreviewName">첨부 미리보기</span>
-          <button id="btnPreviewClose" class="ghost">닫기</button>
+          <span style="display:flex;gap:6px">
+            <button id="btnPreviewPrint" class="ghost">인쇄</button>
+            <button id="btnPreviewClose" class="ghost">닫기</button>
+          </span>
         </div>
         <div id="mPreviewBox" class="preview-box"></div>
       </div>
@@ -107,6 +110,6 @@
 <div id="toast" class="toast hidden"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
