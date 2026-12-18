@@ -107,13 +107,22 @@
           필드를 SANMO_FIELDS_GY 로 따로 둡니다(fields.js). `계약목록` C열 지사에는 `공통` 대신 계룡/논산/세종이
           들어가고, 작성 화면의 지사 셀렉터로 바꿀 수 있으며 `관리현황` I열(바우처)·D열(지역)으로 자동 선택됩니다.
           옛 문서(지사 `공통`)는 모두 논산 서식으로 서명받은 문서라 논산으로 봅니다(완료 PDF·서명 화면 그대로).
+   · v80(2026-12-19, 예찬 님 지시 "봄다움껀 봄다움에 맞춰줘야지"): 세종(봄다움) 산모계약서를 봄다움 기준으로
+          다시 만들고, 봄다움 문서의 카톡 배너·브라우저 제목도 봄다움이 나오게 합니다.
+          ① sanmo_sejong.pdf 재작성 — 4쪽 `봄다움산후도우미(세종 지사장 :김 정 현 )` /
+             `세종특별자치시 소담로 93, 4층 411호(아이콤스타시티타워)` / `044-865-0212`,
+             7쪽 발행명 `봄다움산후도우미` + 봄다움 직인(이폼사인 `관리사계약서식(세종봄다움)` 에서 추출),
+             1쪽 `※ 봄다움산후도우미를 이용해주셔서 감사합니다.`, 5쪽 봄다움 직인. 글자는 벡터(검색·복사 가능)로
+             다시 넣어 선명하게 하고, 아래에 남아 있던 옛 가온누리 직인 이미지는 완전히 지웠습니다. `?v=3` 으로 올림.
+          ② 봄다움 문서(세종 산모계약서·관리사 계약서식)의 카톡 배너 이미지를 `og_bomdaum.png` 로 바꾸고
+             브라우저 탭 제목도 `봄다움산후도우미 전자계약` 으로 표시합니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
 var CLOSE_PDF = 'close.pdf';
 var SANMO_PDF = 'sanmo.pdf?v=2';
 var SEJONG_PDF = 'sejong.pdf';                    // v47: 관리사님 계약서식(세종봄다움) 4쪽
-var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=2';    // v47: 산모계약서 세종(봄다움) — 업체명·직인만 다름
+var SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=3';    // v47: 산모계약서 세종(봄다움) — v80: 봄다움 기준으로 재작성(캐시 무효화 ?v=3)
 var SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1'; // v76: 산모계약서 계룡 — 제공기관(주소·연락처)이 다른 계룡 서식
 /* v78: PDF 이름 뒤 ?v= 는 브라우저·휴대폰이 예전 PDF(연도 `20` 중복본 등)를 캐시에서 다시 쓰지 않게 하는 표시입니다.
    PDF 안의 내용을 고칠 때마다 이 번호를 올려 주세요(GitHub Pages는 query를 무시하고 같은 파일을 줍니다). */
@@ -741,6 +750,7 @@ function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에
   CT = d.ct; CO = d.co || {};
   window.SANMO_BRANCH_PDF = '';        // v76: 수신자 문서는 CT의 지사를 따릅니다(작성 화면에서 넘긴 값을 지움)
   FORM = CT.template ? 'custom' : formOfDoc(CT);
+  try { document.title = brandOf() + ' 전자계약'; } catch (e) {}   // v80: 봄다움 문서는 탭 제목도 봄다움
   var jb = FORM === 'sanmo' ? sanmoJisa(CT) : String(CT.branch || '');
   var seenKey = FORM + '|' + jb;   // v47: 같은 양식이라도 업체(지사)가 바뀌면 원본 PDF 캐시를 버립니다 (v76: 산모계약서는 계룡/논산/세종)
   if (FORM_SEEN !== seenKey) resetDocCache();
@@ -1911,6 +1921,7 @@ function clearLogin() { clearSession(); clearSavedPin(); saveRole(''); }   // [�
 var KAKAO_JS_KEY = 'd9c778f46f68a0f4e86b5b5e88b5a859';
 var KAKAO_IMG = 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/og.png?v=2';   // v2: 배너 이미지에서 지사명 제거(카톡 캐시 방지용 쿼리)
 var KAKAO_IMG_CLOSE = 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/og_close.png';   // 종료안내문 전용 배너
+var KAKAO_IMG_BOMDAUM = 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/og_bomdaum.png?v=1';   // v80: 세종(봄다움) 문서 배너
 function shareUrlOf(c) { return certLink(c); }
 function recipientBase() {               // 관리자 페이지(admin.html)에서 만든 링크도 수신자용 주소로 나가게
   return location.origin + location.pathname.replace(/admin\.html$/i, '');
@@ -1989,7 +2000,7 @@ function kakaoBannerPayload(c) {
       title: '[' + brandOf(c) + '] 검토할 문서가 도착했습니다',
       description: '[' + typeLabel + '] ' +
         who + ', 문서를 확인하고 전자서명을 진행해 주세요.',
-      imageUrl: isCloseType(c) ? KAKAO_IMG_CLOSE : KAKAO_IMG,
+      imageUrl: isSejongDoc(c) ? KAKAO_IMG_BOMDAUM : (isCloseType(c) ? KAKAO_IMG_CLOSE : KAKAO_IMG),   // v80: 봄다움 문서는 봄다움 배너
       imageWidth: 1200,
       imageHeight: 630,
       link: { mobileWebUrl: link, webUrl: link }
