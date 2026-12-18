@@ -279,7 +279,7 @@
   function sanmoPdfName(b) {
     if (window.sanmoPdfOf) return window.sanmoPdfOf(b);     // app.js 의 상수와 같은 이름(?v= 포함)
     b = String(b || '');
-    if (b === '세종') return 'sanmo_sejong.pdf?v=3';   // v80: 봄다움 기준 재작성(캐시 무효화)
+    if (b === '세종') return 'sanmo_sejong.pdf?v=4';   // v80: 봄다움 기준 재작성(v79 연도 20 제거 포함)
     if (b === '계룡') return 'sanmo_gyeryong.pdf?v=1';
     return 'sanmo.pdf?v=2';
   }
@@ -338,7 +338,7 @@
     window.SANMO_PDF = 'sanmo.pdf?v=2';
     window.SANMO_GYERYONG_PDF = 'sanmo_gyeryong.pdf?v=1';
     window.SEJONG_PDF = 'sejong.pdf';
-    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=3';   // v80: 봄다움 기준 재작성(캐시 무효화)
+    window.SANMO_SEJONG_PDF = 'sanmo_sejong.pdf?v=4';   // v80: 봄다움 기준 재작성(v79 연도 20 제거 포함)
     /* app.js 의 docPdf() 는 FORM 전역을 봅니다 — 작성 화면에서는 form 을 맞춰 둡니다 */
     window.FORM = form;
     /* v76: 작성 화면에는 아직 CT(수신자 문서)가 없어 지사를 알 수 없습니다 → 고른 지사의 서식을 직접 넘깁니다 */
