@@ -1,4 +1,6 @@
-/* 가온누리 급여명세서 — v3.6.1 (2026-12-18 · 최선임)
+/* 가온누리 급여명세서 — v3.6.2 (2026-12-18 · 최선임)
+ *  v3.6.2: [카톡으로 보내기]에서 링크·피드 카드(Kakao.Share)와 안내문을 빼고, 명세표 PNG 이미지만 내보내도록 변경.
+ *          (Web Share API `files`에 순수 PNG 파일만 전달, 캐시 준비 시 클릭 즉시 동기 호출, 미지원 기기는 이미지 미리보기 시트)
  *  v3.6.1: 인라인 편집 중 Enter 없이 다른 칸이나 산모별 내역·소득세·기간·귀속월·저장 버튼을 누르면
  *          commitEdit() 대신 endEdit(true)가 호출되어 방금 고친 값이 초기화되던 버그 수정.
  *  v3.6: `[N월근무표]`를 실근무(급여) 기준으로 보고, 산모 이름 뒤 `(카드)`·`(소급)`·`(실근무X)` 가 붙은 칸은
@@ -23,7 +25,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.6.1';
+  var VER = 'v3.6.2';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
@@ -1098,215 +1100,69 @@
     });
   }
 
-  /* ---------- 카톡으로 보내기 ① 카카오 공유(Kakao.Share) — 전자서명 앱과 같은 방식 (v3.5, 2026-12-10 예찬님 지시)
-   *  · 명세서 PNG를 Kakao.Share.uploadImage 로 카카오에 올린 뒤, Kakao.Share.sendDefault 로 '피드(이미지 카드)'를 보냅니다.
-   *    → 전자서명 앱처럼 카카오톡 친구/채팅방 선택창이 뜨고, 받는 사람은 그 자리에서 고릅니다.
-   *  · 카카오 공유는 **누른 그 순간** 불러야 카카오톡이 열립니다. 이미지를 만드는 동안(비동기) 제스처가 사라져
-   *    바로 부르면 막히므로, 전자서명 앱 v61과 같은 순서로 갑니다:
-   *      ① [카톡으로 보내기] 클릭 → 안내문을 그 순간 클립보드로 복사
-   *      ② 명세서 이미지를 카카오에 올리며 '보내기 시트'를 띄웁니다(미리보기·안내문·[안내문 다시 복사])
-   *      ③ 준비되면 시트의 [카톡으로 보내기]를 눌렀을 때만 카카오 공유창을 엽니다.
-   *  · 카카오를 쓸 수 없거나 올리기가 실패하면 이 기기의 기본 공유(navigator.share)나 이미지 미리보기로 안전하게 넘어갑니다. */
-  var KAKAO_JS_KEY = 'd9c778f46f68a0f4e86b5b5e88b5a859';   // JavaScript 키(공개 키 — 등록한 도메인에서만 동작)
-  var KAKAO_LINK = 'https://inuricompany-sudo.github.io/gaonnuri-today/payslip/';
+  /* ---------- 카톡으로 보내기 — 링크·피드 카드 없이 명세표 PNG 이미지만 내보냅니다 (v3.6.2, 2026-12-18 예찬님 지시)
+   *  · Web Share API(`navigator.share({ files: [file] })`)로 순수 이미지 파일 1장만 공유합니다.
+   *  · 캐시(`pngCache`)가 이미 준비돼 있으면 클릭 틱 안에서 바로 호출해 사용자 제스처가 풀리지 않게 합니다.
+   *  · Web Share를 지원하지 않는 PC 등에서는 이미지 미리보기 시트(`openImgSheet`)로 안전하게 넘어갑니다. */
+  function shareFileFromBlob(blob) {
+    return new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() });
+  }
 
-  function kakaoInit() {
+  function invokeWebShare(blob, onDone, onFallback) {
     try {
-      if (!window.Kakao || !Kakao.init) return false;
-      if (!Kakao.isInitialized()) Kakao.init(KAKAO_JS_KEY);
-      return !!(Kakao.isInitialized() && Kakao.Share && Kakao.Share.sendDefault);
-    } catch (e) { return false; }
-  }
-
-  /* 카톡방에 붙여넣어 보낼 안내문 (전자서명 앱의 guideTextFor 와 같은 역할) */
-  function shareGuideText() {
-    var who = String(S.name || '').trim();
-    var t = totals();
-    var lines = [];
-    lines.push((who ? who + '님, ' : '') + '안녕하세요.');
-    lines.push(monthText(S.month || thisMonth()) + ' 급여명세서 보내 드립니다.');
-    if (periodText()) lines.push('근무기간: ' + periodText());
-    if (t.net) lines.push('실수령액: ' + won(t.net));
-    lines.push('');
-    lines.push('보내 드린 명세서를 확인해 주세요. 문의는 사무실로 연락 주세요.');
-    lines.push('- 가온누리산후도우미');
-    return lines.join('\n');
-  }
-
-  /* 카톡 피드(이미지 카드) — 이미지와 요약만 담습니다(카카오 템플릿 길이 제한) */
-  function kakaoFeedPayload(imgUrl, w, h) {
-    var t = totals();
-    var who = String(S.name || '').trim();
-    var bits = [];
-    if (periodText()) bits.push(periodText());
-    if (t.pay) bits.push('지급 ' + won(t.pay));
-    if (t.net) bits.push('실수령 ' + won(t.net));
-    var link = { mobileWebUrl: KAKAO_LINK, webUrl: KAKAO_LINK };
-    return {
-      objectType: 'feed',
-      content: {
-        title: '[가온누리] ' + monthText(S.month || thisMonth()) + ' 급여명세서' + (who ? ' · ' + who + '님' : ''),
-        description: bits.join(' · ') || '보내 드린 명세서를 확인해 주세요.',
-        imageUrl: imgUrl,
-        imageWidth: Number(w) || 800,
-        imageHeight: Number(h) || 600,
-        link: link
-      },
-      buttons: [{ title: '명세서 열기', link: link }]
-    };
-  }
-
-  function kakaoUpload(blob) {
-    return new Promise(function (res, rej) {
-      if (!kakaoInit()) { rej(new Error('kakao')); return; }
-      var file;
-      try { file = new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() }); }
-      catch (e) { rej(e); return; }
-      /* ⚠ 카카오 SDK의 uploadImage는 file을 **배열**로 받습니다({file:[file]}).
-         File 하나를 그대로 넣으면 FormData가 비어 'there is nothing to upload'(-2) 오류가 납니다. */
-      Kakao.Share.uploadImage({ file: [file] }).then(function (r) {
-        var u = r && r.infos && r.infos.original && r.infos.original.url;
-        if (u) res(String(u).replace(/^http:\/\//i, 'https://')); else rej(new Error('no_image_url'));
-      }).catch(rej);
-    });
-  }
-
-  /* 클립보드 — 누른 그 순간(사용자 제스처) 안에서 동기로 복사 */
-  function copyTextNow(text) {
-    try {
-      var ta = document.createElement('textarea');
-      ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
-      document.body.appendChild(ta);
-      ta.select();
-      try { ta.setSelectionRange(0, ta.value.length); } catch (e) {}
-      var ok = false;
-      try { ok = document.execCommand('copy'); } catch (e) {}
-      document.body.removeChild(ta);
-      return ok;
-    } catch (e) { return false; }
-  }
-  function copyText(text) {
-    return new Promise(function (res) {
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(text).then(function () { res(true); }, function () { res(copyTextNow(text)); });
-          return;
-        }
-      } catch (e) {}
-      res(copyTextNow(text));
-    });
-  }
-
-  /* 보내기 시트 — 준비 상태 + 명세서 미리보기 + 안내문 + [카톡으로 보내기]/[안내문 다시 복사] */
-  function openShareSheet(blob, w, h) {
-    var text = shareGuideText();
-    var copied = false;
-    try { copied = copyTextNow(text); } catch (e) { copied = false; }
-    var STY = { wait: 'background:#f6f2ee;color:#6a5c52;border:1px solid #e8ddd4',
-                ok: 'background:#eefaf1;color:#12693a;border:1px solid #bfe8cb',
-                warn: 'background:#fff7e6;color:#7a5200;border:1px solid #f3ddae',
-                info: 'background:#eef3ff;color:#1c3f8f;border:1px solid #c8d8fb' };
-    var html = '<div id="ksState" style="font-size:13px;line-height:1.55;padding:10px 12px;border-radius:10px;margin-bottom:10px"></div>' +
-      '<div style="max-height:170px;overflow:auto;border:1px solid var(--line);border-radius:10px;background:#fff;margin-bottom:10px">' +
-        '<img id="ksImg" alt="급여명세서 미리보기" style="display:block;width:100%;height:auto">' +
-      '</div>' +
-      '<textarea id="ksText" readonly style="width:100%;box-sizing:border-box;height:98px;font-size:12.5px;line-height:1.5;' +
-        'padding:9px;border:1px solid var(--line);border-radius:10px;background:#fafbfc;-webkit-user-select:text;user-select:text"></textarea>' +
-      '<div class="shBtns" style="flex-direction:column;gap:8px;margin-top:10px">' +
-        '<button class="go" id="ksSend" disabled>카톡으로 보내기</button>' +
-        '<button class="soft" id="ksCopy">안내문 다시 복사</button>' +
-        '<button class="soft" data-sheet-close>닫기</button>' +
-      '</div>' +
-      '<p class="histReset" style="margin:10px 0 0">카톡에는 <b>명세서 이미지 카드</b>가 가고, 안내문은 채팅창에 붙여넣어 보내시면 됩니다. ' +
-        '카카오 정책상 받는 사람은 카톡방 목록에서 직접 고릅니다.</p>';
-    openSheet('share', '카톡으로 보내기', html);
-
-    var stEl = $('ksState'), sendEl = $('ksSend'), ta = $('ksText'), img = $('ksImg');
-    if (ta) ta.value = text;
-    if (img) {
-      if (isTouchDevice()) blobToDataUrl(blob).then(function (u) { img.src = u; }).catch(function () {});
-      else img.src = URL.createObjectURL(blob);
-    }
-    var mode = 'kakao';
-    /* 상태 줄은 배경·글자색만 바꿔야 합니다 — cssText를 통째로 갈아끼우면 안쪽 여백·줄간격이 사라져 글자가 겹칩니다. */
-    var BASE_STYLE = 'font-size:13px;line-height:1.55;padding:10px 12px;border-radius:10px;margin-bottom:10px;';
-    function setState(kind, msg) { if (stEl) { stEl.style.cssText = BASE_STYLE + (STY[kind] || ''); stEl.innerHTML = msg; } }
-    function fallbackMode(failMsg) {
-      mode = shareSupported() ? 'webshare' : 'image';
-      if (sendEl) {
-        sendEl.textContent = (mode === 'webshare') ? '이 기기 공유로 보내기' : '이미지 저장·공유 안내';
-        sendEl.disabled = false;
-      }
-      setState('warn', failMsg + ' ' + (mode === 'webshare'
-        ? '이 기기의 공유 화면으로 보냅니다.'
-        : '아래 이미지를 길게 눌러 저장해 주세요.'));
-    }
-
-    if (!kakaoInit()) {
-      fallbackMode('이 브라우저에서는 카카오 공유를 쓸 수 없어요.');
-    } else {
-      setState('wait', '카톡에 보낼 명세서 이미지를 올리는 중이에요…');
-      kakaoUpload(blob).then(function (url) {
-        mode = 'kakao';
-        if (sendEl) sendEl.disabled = false;
-        setState('ok', '✓ 준비됐어요. <b>[카톡으로 보내기]</b>를 누르면 <b>카카오톡 친구·채팅방 선택창</b>이 열립니다.' +
-          (copied ? ' 안내문은 복사해 두었어요 — 채팅창에 붙여넣어 보내세요.' : ' 안내문은 [안내문 다시 복사]로 먼저 복사해 주세요.'));
-        if (sendEl) sendEl.setAttribute('data-url', url);
-      }).catch(function () {
-        fallbackMode('카톡에 이미지를 올리지 못했어요.');
+      var file = shareFileFromBlob(blob);
+      navigator.share({ files: [file] }).then(function () {
+        if (onDone) onDone();
+      }).catch(function (err) {
+        if (err && err.name === 'AbortError') { if (onDone) onDone(true); return; }
+        if (onFallback) onFallback();
       });
+    } catch (e) {
+      if (onFallback) onFallback();
     }
-
-    if ($('ksCopy')) $('ksCopy').addEventListener('click', function () {
-      if (copyTextNow(text)) { copied = true; toast('안내문을 복사했어요 · 카톡방에 붙여넣어 주세요'); return; }
-      copyText(text).then(function (ok) {
-        copied = !!ok;
-        toast(ok ? '안내문을 복사했어요 · 카톡방에 붙여넣어 주세요' : '아래 안내문을 길게 눌러 [복사]를 눌러 주세요');
-      });
-    });
-
-    if (sendEl) sendEl.addEventListener('click', function () {
-      if (mode === 'kakao') {
-        var url = sendEl.getAttribute('data-url') || '';
-        if (!url) return;
-        try {
-          Kakao.Share.sendDefault(kakaoFeedPayload(url, w || pngCache.w, h || pngCache.h));
-          setState('info', '카카오톡 선택창을 열었어요. 보낼 채팅방을 골라 주세요.' +
-            (copied ? '' : ' 안내문이 복사되지 않았다면 [안내문 다시 복사]를 먼저 눌러 주세요.'));
-        } catch (e) {
-          toast('카톡 공유를 열지 못했어요: ' + ((e && (e.message || e)) || ''));
-        }
-        return;
-      }
-      closeSheet();
-      if (mode === 'webshare') {
-        try {
-          navigator.share({ files: [new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() })], title: shareTitle() })
-            .catch(function () {});
-        } catch (e) {
-          openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓰거나, [PNG로 저장]을 누르면 바로 저장됩니다.');
-        }
-        return;
-      }
-      openImgSheet(blob, '아래 이미지를 길게 눌러 [이미지 저장]·[공유]를 쓰거나, [PNG로 저장]을 누르면 바로 저장됩니다.');
-    });
   }
 
-  /* [카톡으로 보내기] — 이미지를 만들고 보내기 시트를 띄웁니다 */
+  /* [카톡으로 보내기] — 링크 없이 명세표 이미지만 내보냅니다 */
   var shareOpening = false;
   function startShare() {
+    if (editingCell) commitEdit();
     if (shareOpening) return;
     var btn = $('btnShare');
     var cached = !!(pngCache.blob && pngCache.sig === pngSig());
+    if (cached && shareSupported()) {
+      var cachedBlob = pngCache.blob;
+      shareOpening = true;
+      if (btn) btn.disabled = true;
+      invokeWebShare(cachedBlob, function (aborted) {
+        shareOpening = false;
+        if (btn) btn.disabled = false;
+        if (!aborted) toast('명세표 이미지를 보냈습니다.');
+      }, function () {
+        shareOpening = false;
+        if (btn) btn.disabled = false;
+        openImgSheet(cachedBlob, '카톡으로 바로 보내지 못했습니다. [카톡으로 보내기]를 다시 누르거나 이미지를 길게 눌러 보내 주세요.');
+      });
+      return;
+    }
     shareOpening = true;
     if (btn) btn.disabled = true;
     if (!cached) toast('이미지를 만드는 중…');
     getPng().then(function (blob) {
-      shareOpening = false;
-      if (btn) btn.disabled = false;
-      openShareSheet(blob, pngCache.w, pngCache.h);
+      if (!shareSupported()) {
+        shareOpening = false;
+        if (btn) btn.disabled = false;
+        openImgSheet(blob, '이 기기는 카톡 바로 보내기를 지원하지 않습니다. 아래 이미지를 길게 눌러 저장·공유하거나 [PNG로 저장]을 눌러 주세요.');
+        return;
+      }
+      invokeWebShare(blob, function (aborted) {
+        shareOpening = false;
+        if (btn) btn.disabled = false;
+        if (!aborted) toast('명세표 이미지를 보냈습니다.');
+      }, function () {
+        shareOpening = false;
+        if (btn) btn.disabled = false;
+        openImgSheet(blob, '이미지가 준비됐습니다. [카톡으로 보내기]를 한 번 더 누르거나 이미지를 길게 눌러 보내 주세요.');
+      });
     }).catch(function () {
       shareOpening = false;
       if (btn) btn.disabled = false;
@@ -1314,7 +1170,7 @@
     });
   }
 
-  /* ---------- 카톡으로 보내기 ② 이 기기의 기본 공유(Web Share) — 카카오를 못 쓸 때의 대비책 ---------- */
+  /* ---------- 기기 판별·Web Share 지원 확인 ---------- */
   /* `?touch=1` 이면 휴대폰과 같은 저장·공유 화면(미리보기)을 PC에서도 확인합니다 — 규격 확인용 */
   var FORCE_TOUCH = /(?:^|[?&])touch=1(?:&|$)/.test(String(location.search || ''));
   function isTouchDevice() {
@@ -1330,35 +1186,7 @@
     } catch (e) { return false; }
   }
 
-  var sharing = false;
-  function sharePng(quiet) {
-    if (sharing) return;
-    var btn = $('btnShare');
-    var cached = !!(pngCache.blob && pngCache.sig === pngSig());
-    sharing = true;
-    if (btn) btn.disabled = true;
-    if (!cached) toast('이미지를 만드는 중…');
-
-    getPng().then(function (blob) {
-      var file = new File([blob], fileName(), { type: 'image/png', lastModified: Date.now() });
-      if (!shareSupported()) {
-        sharing = false; if (btn) btn.disabled = false;
-        openImgSheet(blob, '이 기기는 앱으로 바로 보내기를 지원하지 않습니다. 아래 이미지를 길게 눌러 저장하거나 [PNG로 저장]을 눌러 주세요.');
-        return;
-      }
-      navigator.share({ files: [file], title: shareTitle() }).then(function () {
-        sharing = false; if (btn) btn.disabled = false;
-        if (!quiet) toast('보내기를 마쳤습니다.');
-      }).catch(function (err) {
-        sharing = false; if (btn) btn.disabled = false;
-        if (err && err.name === 'AbortError') return;      /* 사용자가 그만두었습니다 */
-        openImgSheet(blob, '카톡으로 바로 보내지 못했습니다. 아래 이미지를 길게 눌러 보내거나 [PNG로 저장]을 눌러 주세요.');
-      });
-    }).catch(function () {
-      sharing = false; if (btn) btn.disabled = false;
-      toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
-    });
-  }
+  function sharePng() { startShare(); }
 
   /* ---------- 복사 (PC — 이미지 클립보드) ---------- */
   function canClipboardImage() {
@@ -1424,7 +1252,7 @@
       var img = $('imgPreview');
       if (img && dataUrl) img.src = dataUrl;
       $('imgTip').textContent = tip || '아래 이미지를 길게 눌러 저장하거나, [PNG로 저장]을 누르면 바로 저장됩니다.';
-      $('imgShare').classList.toggle('hidden', !shareSupported() && !kakaoInit());
+      $('imgShare').classList.toggle('hidden', !shareSupported());
       $('imgSave').classList.remove('hidden');   /* v3.5.3: 휴대폰에서도 [PNG로 저장]으로 바로 저장 */
       wrap.classList.remove('hidden');
     };
