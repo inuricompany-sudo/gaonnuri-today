@@ -1,4 +1,6 @@
-/* 가온누리 급여명세서 — v3.6 (2026-12-12 · 최선임)
+/* 가온누리 급여명세서 — v3.6.1 (2026-12-18 · 최선임)
+ *  v3.6.1: 인라인 편집 중 Enter 없이 다른 칸이나 산모별 내역·소득세·기간·귀속월·저장 버튼을 누르면
+ *          commitEdit() 대신 endEdit(true)가 호출되어 방금 고친 값이 초기화되던 버그 수정.
  *  v3.6: `[N월근무표]`를 실근무(급여) 기준으로 보고, 산모 이름 뒤 `(카드)`·`(소급)`·`(실근무X)` 가 붙은 칸은
  *        급여 일수에서 뺍니다(2026-12-11 예찬님 확정 — 슬랙 스레드 1796976014.654469).
  *        뺀 날은 산모별 근무 내역 시트 아래에 `카드·소급으로 적힌 2일은 급여에서 뺐습니다 — 선지혜(소급) 2일` 로 참고만 보여 줍니다.
@@ -21,7 +23,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.5.4';
+  var VER = 'v3.6.1';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
@@ -374,10 +376,10 @@
     var f = td.getAttribute('data-f');
     var kind = FIELDS[f];
     if (!kind) return;
+    if (editingCell && editingCell !== td) commitEdit();
     if (kind === 'tax') { openTax(); return; }
     if (kind === 'period') { openPeriod(); return; }
     if (kind === 'month') { openMonth(); return; }
-    if (editingCell && editingCell !== td) endEdit(true);
 
     editingCell = td;
     editingKeep = td.innerHTML;
@@ -463,7 +465,7 @@
   }
 
   function openRows() {
-    if (editingCell) endEdit(true);
+    if (editingCell) commitEdit();
     var html = '';
     html += '<div class="shLine">일당 <input id="shDaily" class="num" inputmode="numeric" value="' + inMoney(S.daily) + '" aria-label="일당"> 원</div>';
     html += '<label class="shChk"><input type="checkbox" id="shAutoFull"' + (S.autoFull ? ' checked' : '') +
@@ -573,7 +575,7 @@
 
   /* ---------- 소득세 시트 ---------- */
   function openTax() {
-    if (editingCell) endEdit(true);
+    if (editingCell) commitEdit();
     var opt = function (v, title, sub) {
       return '<label class="' + (S.taxMode === v ? 'on' : '') + '"><input type="radio" name="taxmode" value="' + v + '"' +
         (S.taxMode === v ? ' checked' : '') + '><span>' + title + '<small>' + sub + '</small></span></label>';
@@ -600,7 +602,7 @@
 
   /* ---------- 근무기간·귀속월 시트 ---------- */
   function openPeriod() {
-    if (editingCell) endEdit(true);
+    if (editingCell) commitEdit();
     var html = '';
     html += '<div class="shLine">시작 <input id="shFrom" type="date" value="' + (S.from || '') + '" aria-label="근무 시작"></div>';
     html += '<div class="shLine">종료 <input id="shTo" type="date" value="' + (S.to || '') + '" aria-label="근무 종료"></div>';
@@ -610,7 +612,7 @@
   }
 
   function openMonth() {
-    if (editingCell) endEdit(true);
+    if (editingCell) commitEdit();
     var html = '';
     html += '<div class="shLine">귀속월 <input id="shMonth" type="month" value="' + (S.month || thisMonth()) + '" aria-label="귀속월"></div>';
     html += '<div class="shLine"><button class="mini" id="shMonthThis">이번 달</button><button class="mini" id="shMonthPrev">지난 달</button></div>';
@@ -909,6 +911,7 @@
   }
 
   function save() {
+    if (editingCell) commitEdit();
     if (!S.name) { toast('성명을 먼저 적어 주세요.'); $('f-name').focus(); return; }
     if (OFFLINE) { toast('서버에 연결되지 않아 이력에 저장하지 못했습니다.'); return; }
     if (!SESS) { toast('다시 열어 주세요(로그인이 풀렸습니다).'); lock(); return; }
@@ -1560,8 +1563,8 @@
     });
     $('f-month').addEventListener('change', function () {
       S.month = $('f-month').value || thisMonth();
-      setVal('month', monthText(S.month));
-      saveDraft();
+      S.monthlyDays = null;
+      recalc();
     });
     $('btnPrefill').addEventListener('click', function () { doPrefill(); });
     /* 잘려 보이는 안내 문구는 눌러서 전체를 읽습니다 */
