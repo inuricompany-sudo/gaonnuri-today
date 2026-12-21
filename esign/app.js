@@ -117,6 +117,9 @@
              3·5쪽 날짜 `20   년   월   일` 의 인쇄된 `20`(v79 중복 제거분)도 그대로 지웠습니다. `?v=4` 로 올림.
           ② 봄다움 문서(세종 산모계약서·관리사 계약서식)의 카톡 배너 이미지를 `og_bomdaum.png` 로 바꾸고
              브라우저 탭 제목도 `봄다움산후도우미 전자계약` 으로 표시합니다.
+   · v82(2026-12-21, 예찬님 지시): 회신 확인 화면 상단 [인쇄] 옆에 [PDF 저장] 버튼 추가 —
+          드라이브에 보관된 최종 PDF(서명·직인 포함)를 바로 파일로 저장합니다.
+          상세 화면 [PDF 다운로드]와 같은 saveFinalPdf() 로직을 함께 씁니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -2327,6 +2330,7 @@ function openReadonly(token, mode, autoPrint) {
       '<div class="muted small" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
       esc(c.name) + ' · ' + esc(c.type || '') + (reply ? ' · 서명 완료 ' + esc(c.done || '') : ' · 서명 전 확인용') + '</div></div>' +
       '<button class="btn gray pvclose" id="pvprint">인쇄</button>' +
+      (reply ? '<button class="btn pvclose" id="pvpdf" style="background:#0f5fa8;color:#fff;white-space:nowrap">PDF 저장</button>' : '') +
       '<button class="btn gray pvclose" id="pvclose">닫기</button></div>' +
       '<div class="pvbody" id="pvbody"></div></div></div>');
     document.body.appendChild(host);
@@ -2334,6 +2338,9 @@ function openReadonly(token, mode, autoPrint) {
     host.querySelector('#pvclose').addEventListener('click', closePreview);
     /* v76: 이 화면(수신자가 보는 그대로)을 그대로 인쇄 */
     host.querySelector('#pvprint').addEventListener('click', function () { waitPagesThenPrint(host); });
+    /* v82: 회신 확인 화면에서 최종 PDF를 바로 파일로 저장 */
+    var pvpdf = host.querySelector('#pvpdf');
+    if (pvpdf) pvpdf.addEventListener('click', function () { saveFinalPdf(c, token, pvpdf, 'PDF 저장'); });
 
     _realApp = app;
     PREVIEW = true;
@@ -3121,26 +3128,29 @@ function openDetail(token, row) {
       printFinalPdf(c, token, stOf(c) === '완료' ? 'reply' : 'preview');
     });
     var ddl = sheet.querySelector('#d_dl');
-    if (ddl) ddl.addEventListener('click', function () {
-      var btn = this;
-      if (!c.pdfUrl) { toast('완료된 문서가 없습니다'); return; }
-      btn.disabled = true; btn.textContent = '내려받는 중…';
-      api({ action: 'pdf', sid: SID, token: token }).then(function (rr) {
-        btn.disabled = false; btn.textContent = 'PDF 다운로드';
-        if (!rr.ok || !rr.pdf) { toast('PDF 오류: ' + ((rr && (rr.error || rr.message)) || 'unknown')); return; }
-        var bytes = dataUrlToBytes('data:application/pdf;base64,' + rr.pdf);
-        var fname = String(c.type || '문서') + '_' + String(c.name || '') + '_' +
-          String(c.done || c.created || '').replace(/[^0-9]/g, '').slice(0, 12) + '.pdf';
-        var blob = new Blob([bytes], { type: 'application/pdf' });
-        var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url; a.download = fname;
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-        toast('PDF를 내려받았습니다 · ' + fname);
-      }).catch(function (e) { btn.disabled = false; btn.textContent = 'PDF 다운로드'; toast('PDF 오류: ' + ((e && (e.message || e)) || 'network')); });
-    });
+    if (ddl) ddl.addEventListener('click', function () { saveFinalPdf(c, token, ddl, 'PDF 다운로드'); });
   });
+}
+/* v82: 드라이브에 보관된 최종 PDF를 파일로 저장합니다.
+   상세 화면 [PDF 다운로드]와 회신 확인 화면 [PDF 저장]이 함께 씁니다. */
+function saveFinalPdf(c, token, btn, label) {
+  if (!c || !c.pdfUrl) { toast('완료된 문서가 없습니다'); return; }
+  if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+  function restore() { if (btn) { btn.disabled = false; btn.textContent = label; } }
+  api({ action: 'pdf', sid: SID, token: token }).then(function (rr) {
+    restore();
+    if (!rr || !rr.ok || !rr.pdf) { toast('PDF 오류: ' + ((rr && (rr.error || rr.message)) || 'unknown')); return; }
+    var bytes = dataUrlToBytes('data:application/pdf;base64,' + rr.pdf);
+    var fname = String(c.type || '문서') + '_' + String(c.name || '') + '_' +
+      String(c.done || c.created || '').replace(/[^0-9]/g, '').slice(0, 12) + '.pdf';
+    var blob = new Blob([bytes], { type: 'application/pdf' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = fname;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    toast('PDF를 저장했습니다 · ' + fname);
+  }).catch(function (e) { restore(); toast('PDF 오류: ' + ((e && (e.message || e)) || 'network')); });
 }
 /* v76(2026-12-17, 예찬님 지시): 인쇄 — root 를 주면 그 상자만, 없으면 지금 화면의 문서 페이지만 인쇄합니다.
    숨길 화면 요소는 app.css 의 @media print 규칙이 처리합니다(body.printing 동안).
