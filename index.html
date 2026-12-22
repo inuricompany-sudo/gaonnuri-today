@@ -12,14 +12,14 @@
        기본값(tag '')은 지금까지와 똑같이 실근무=바우처입니다. -->
   <!-- v68 (2026-12-15 이예찬 님 지시 · 황PM 재배치):
        ① 바우처(카드체크) 일수 ↔ 실근무(급여) 일수를 나눠 셉니다
-          — '(카드)'·'(소급)' 으로 찍은 날은 바우처에만 오르고 급여·명세서 일수에서는 빠집니다.
+          — '(카드)' 로 찍은 날은 바우처에만 오르고 급여·명세서 일수에서 빠집니다. ('(소급)' 은 v78 부터 급여에 포함)
        ② 캘린더·[배정정보] 어느 칸이든 '[종료미정]'·'[연기]' 표기가 있으면
           [종료] 탭 목록·endToday·빨간 경고(miss)에서 뺍니다. (표기를 지우면 정상 종료로 돌아옴)
        ③ [오늘]·[종료]·[예정] 모든 줄이 body 의 같은 열 폭(--mw·--carecol)을 써서
           관리사 이름이 탭을 바꿔도 같은 세로라인에 섭니다 (2인 서비스·쌍둥이 줄 포함). -->
   <!-- v69 (2026-12-15 @뮤즈 교차검수 반영):
        카드 기록이 있는 관리사(voucher > 0, 카드 집계에 포함)는 급여 일수를 work 값 그대로(0 포함) 씁니다.
-       — 실근무 0일이고 '(카드)'·'(소급)'만 있는 관리사가 || 폴백([배정정보] days·term·totalDays)으로
+       — 실근무 0일이고 '(카드)'만 있는 관리사가 || 폴백([배정정보] days·term·totalDays)으로
          급여 일수가 되살아나는 것을 막습니다. 카드 기록이 전혀 없는 산모/관리사의 폴백은 그대로입니다.
        — 그런 관리사의 [종료] 칩은 흐린 색(.zero)으로 두고, 명세서 기본사항은 '기본급 0원 — 급여 대상 아님'으로 적습니다. -->
   <!-- v70 (2026-12-16 이예찬 님 지시 · 선지혜 건): [배정정보] 관리사는 care1·care2 두 명으로 자르지 않습니다.
@@ -54,6 +54,10 @@
        · [오늘] 목록 위 '문자 발송' 막대(발송 완료·미발송 필터·현황)와 [일괄 문자 보내기] 시트
          (대상 체크·상태 배지·미발송자만 선택·문구 편집)를 추가합니다.
        · 발송 성공 시 앱 SharedPreferences 에 즉시 '발송 완료'로 저장되고 줄의 📩 에 ✓ 색이 켜집니다. -->
+  <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
+       "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
+       '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
+       '(소급)'만 있는 경우(최은정 — 강순기: 바우처 10일 · 급여 10일)는 차이 줄이 사라집니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -494,7 +498,7 @@
       cursor:pointer;display:inline-flex;align-items:center;gap:2px;text-align:left}
     .cdws .cdcare:active{opacity:.5}
     .cdws .cdcare.cardonly{color:#b0b6b0}
-    .cdws .cdcare.zero{color:#9aa0a6}   /* v69: 근무표에 카드·소급 기록만 있어 실근무 0일 — 흐리게 */
+    .cdws .cdcare.zero{color:#9aa0a6}   /* v69: 근무표에 카드 기록만 있어 실근무 0일 — 흐리게 */
     .cdws .cdcare.pending{color:#9aa0a6;cursor:default}
     .cdws .cdcare.none{color:#9aa0a6;font-size:13px;font-weight:600;cursor:default}
     .cdmeta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:6px}
@@ -884,6 +888,9 @@
       try { if (l) l.removeItem(PIN_KEY); } catch (e) {}
       try { if (s) s.removeItem(PIN_KEY); } catch (e) {}
     }
+    /* v78 (2026-12-22): 폐기된 옛 4자리 PIN(0548·2048 등) — 서버도 legacy_pin 으로 거부합니다.
+       저장돼 있으면 부르지 않고 지워서, 옛 PIN 이 오입력 횟수에 쌓이지 않게 합니다. */
+    function isLegacyPin_(p) { return /^\d{4}$/.test(String(p == null ? '' : p).trim()); }
 
     /* v19: 마지막으로 받은 화면 상태를 이 기기에만 저장합니다.
        '이 기기에서 기억하기'면 localStorage, 아니면 sessionStorage.
@@ -1093,7 +1100,8 @@
     }
     /* ── v68: [오늘] 줄 관리사 이름 옆 오늘 카드 표기 ─────────────
        카드 집계(motherStats)는 목록보다 늦게 오므로, 칸을 먼저 두고 도착하면 글자만 채웁니다.
-       바우처용으로만 찍힌 날(카드만·소급)이 급여에 섞이지 않는다는 것을 이름 옆에서 바로 보이게. */
+       바우처용으로만 찍힌 날((카드))이 급여에 섞이지 않는다는 것을 이름 옆에서 바로 보이게.
+       v78: (소급)은 실제 근무라 급여에 포함 — 표기는 바우처 카드 표시로 그대로 둡니다. */
     function paintTodayTags_() {
       var els = document.querySelectorAll('.care[data-idx]'), i, el, it, tag, sp;
       for (i = 0; i < els.length; i++) {
@@ -1187,8 +1195,9 @@
           PERF.netPaint = Math.round(nowMs_() - BOOT_T0);
           loadStats(false);          // v19: 일수·날짜 내역은 뒤에서
         } else {
-          clearStoredPin();
-          clearCache();              // v19: 실패하면 캐시도 지웁니다.
+          /* v78: 서버 잠금(locked) 응답은 "지금 잠긴 상태" 안내일 뿐 — 저장된 새 비밀번호를 지우지 않고 잠금 화면만 띄웁니다.
+             옛 4자리 PIN(legacy_pin)이나 틀린 비번일 때만 저장 비번·캐시를 지웁니다. */
+          if (!(r && r.locked)) { clearStoredPin(); clearCache(); }
           showLock((r && r.message) || '비밀번호가 맞지 않습니다.', true);
           var box = document.querySelector('#lock .lockbox');
           if (box) {
@@ -1204,10 +1213,12 @@
       });
     }
 
-    function lockNow(msg) {
+    function lockNow(msg, keepStored) {
       MODAL = null;
-      clearStoredPin();
-      clearCache();               // v19: 잠그면 이 기기의 화면 캐시도 비웁니다.
+      if (!keepStored) {          // v78: 잠금(locked) 안내로 들어올 때는 저장된 새 비밀번호를 지우지 않습니다
+        clearStoredPin();
+        clearCache();             // v19: 잠그면 이 기기의 화면 캐시도 비웁니다.
+      }
       showLock(msg || '잠갔습니다. 비밀번호를 입력하세요.');
     }
 
@@ -1243,7 +1254,7 @@
        생기던 충돌을 정리한 규칙입니다.
          · 실근무(tag '')                    — 실제로 그 산모에게 출근한 날 (급여에 셈)
          · 카드만(tag '(카드)')              — 출근 없이 카드만 찍은 날 (급여에서 뺌)
-         · 소급(tag '(소급)')                — 지난 근무를 다른 관리사 이름으로 카드만 찍은 날 (급여에서 뺌)
+         · 소급(tag '(소급)')                — 카드를 늦게 찍은 날 (실제 근무 — v78 부터 급여에 셈)
        서버(웹앱.gs api_setCard·api_retroCard)는 tag 를 받아 [N월근무표] 칸에
        '산모명(카드)'·'산모명(소급)' 으로 적고, 겹치면 '기존값/산모명(소급)' 으로 병기합니다.
        서버가 아직 tag 를 모르는 버전이어도(무시) 지금처럼 동작합니다 — 오류가 나지 않습니다. */
@@ -1278,12 +1289,12 @@
        "산모기준 바우처 상으로는 이소원·이명숙이 각각 20일씩 근무한걸로 되지만
         급여계산은 이명숙 20일, 이소원이 19일이 된다는거야 … 결론은 카드체크와 실제근무는 다를 수 있다"
 
-       근무표 한 칸에는 바우처용으로만 찍은 날이 '(카드)'·'(소급)' 꼬리로 섞여 들어옵니다.
+       근무표 한 칸에는 바우처용으로만 찍은 날이 '(카드)' 꼬리로 섞여 들어옵니다.
          · '(카드)' — 출근 없이 카드만 찍은 날                    → 바우처 O · 급여 X
-         · '(소급)' — 지난 근무를 다른 관리사 이름으로 카드만 찍은 날 → 바우처 O · 급여 X
+         · '(소급)' — 카드를 늦게 찍은 날(실제 근무) — v78(2026-12-22 예찬 님 확정)부터 → 바우처 O · 급여 O
        그래서 세는 곳을 두 갈래로 나눕니다.
          · 바우처 일수 = 그 칸에 적힌 그대로 (산모·보건소 기준 — 앱 일수·[종료] 탭 표기)
-         · 급여 일수   = 꼬리 없는 실근무만 (급여명세서 기본사항·근무일수)
+         · 급여 일수   = 실근무(꼬리 없음) + '(소급)' (급여명세서 기본사항·근무일수)
        서버는 이미 '산모명(카드)'·'산모명(소급)' 으로 적어 주므로(v67) 프론트에서 나눠 셀니다. */
     var DAY_SEP_ = ' · ';
     /* 근무표 한 칸('이소원(소급) · 이명숙') → [{name:'이소원', tag:'(소급)'}, {name:'이명숙', tag:''}] */
@@ -1295,10 +1306,10 @@
       }
       return out;
     }
-    /* 그 칸에서 실제로 출근한(급여에 셈하는) 관리사 이름만 */
+    /* 그 칸에서 급여에 셈하는(실제 근무) 관리사 이름만 — v78: '(소급)' 도 포함 */
     function workNames_(care) {
       var ps = dayParts_(care), out = [], i;
-      for (i = 0; i < ps.length; i++) if (!ps[i].tag && out.indexOf(ps[i].name) < 0) out.push(ps[i].name);
+      for (i = 0; i < ps.length; i++) if (ps[i].tag !== '(카드)' && out.indexOf(ps[i].name) < 0) out.push(ps[i].name);
       return out;
     }
     /* 한 산모의 카드 기록을 관리사별로 — {list:[{name,voucher,work,card,retro,first,last}], by:{이름:행}} */
@@ -1316,20 +1327,22 @@
           if (!r) { r = by[nm] = { name: nm, voucher: 0, work: 0, card: 0, retro: 0, first: iso, last: iso }; out.push(r); }
           r.voucher++;
           if (ps[j].tag === '(카드)') r.card++;
-          else if (ps[j].tag === '(소급)') r.retro++;
-          else r.work++;
+          else {
+            r.work++;
+            if (ps[j].tag === '(소급)') r.retro++;   // v78: 소급은 카드를 늦게 찍은 실제 근무 — 급여 일수에 포함(참고 카운트만 남김)
+          }
           if (iso < r.first) r.first = iso;
           if (iso > r.last) r.last = iso;
         }
       }
       return { list: out, by: by };
     }
-    /* 바우처 일수와 급여 일수가 다를 때만 — '바우처 20일 · 급여 19일 (소급 1일 제외)' */
+    /* 바우처 일수와 급여 일수가 다를 때만 — '바우처 20일 · 급여 19일 (카드만 1일 제외)'
+       v78: '(소급)' 은 급여 일수에 포함되므로 차이의 이유가 되지 않습니다(예찬 님 확정 2026-12-22). */
     function dayGapText_(r) {
       if (!r || r.voucher === r.work) return '';
       var why = [];
       if (r.card) why.push('카드만 ' + r.card + '일');
-      if (r.retro) why.push('소급 ' + r.retro + '일');
       return '바우처 ' + r.voucher + '일 · 급여 ' + r.work + '일' + (why.length ? ' (' + why.join(' · ') + ' 제외)' : '');
     }
 
@@ -1388,13 +1401,19 @@
       return h;
     }
     var TAG_LIST = ['', '(카드)', '(소급)'];
+    /* v78: 체크 구분 안내 — '(카드)'만 급여에서 빠지고 '(소급)'은 급여에 포함됩니다(2026-12-22 예찬 님 확정). */
+    function tagHint_() {
+      if (CARD_TAG === '(카드)') return '지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.';
+      if (CARD_TAG === '(소급)') return '지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>으로 기록돼요 — 카드를 늦게 찍은 실제 근무라 급여에 포함됩니다. 한 건 저장하면 실근무로 돌아가요.';
+      return '지금 누르는 체크는 <b>실근무</b>로 기록돼요 — 급여에 포함됩니다.';
+    }
     /* [오늘] 목록 위 '체크 구분' — 관리자에게만 보입니다. */
     function todayTagBar() {
       if (!isAdmin_()) return '';
       return '<div class="tagbar' + (CARD_TAG ? ' warn' : '') + '" id="tagbar">' +
         '<span class="tbl">체크 구분</span>' +
         '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-        '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>' +
+        '<span class="thint">' + tagHint_() + '</span>' +
       '</div>';
     }
     /* 구분을 바꿀 때 목록을 다시 그리지 않고 이 줄만 고칩니다. (스크롤·체크 상태 유지) */
@@ -1404,7 +1423,7 @@
         bar.className = 'tagbar' + (CARD_TAG ? ' warn' : '');
         bar.innerHTML = '<span class="tbl">체크 구분</span>' +
           '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-          '<span class="thint">지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>' + (TAG_PART[CARD_TAG] || '로') + ' 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.</span>';
+          '<span class="thint">' + tagHint_() + '</span>';
       }
       var mode = CARD_TAG === '(카드)' ? 'card' : (CARD_TAG === '(소급)' ? 'retro' : '');
       document.body.className = String(document.body.className || '').replace(/\s*tagmode-\w+/g, '') +
@@ -2320,8 +2339,8 @@
     /* 근무기간 안에서 카드가 찍힌 관리사별 일수 — [{name, days, work, card, retro, first, last}] (실근무 많은 순)
        기간 경계는 '날짜'가 아니라 '달'로 봅니다 — 근무표 카드는 실제 출근 기록이라
        관리현황의 시작·종료일이 하루이틀 늦게 고쳐진 경우(예: 종료 다음 날 카드)도 놓치지 않게.
-       v68: days = 바우처(카드체크) 일수 · work = 실근무(급여) 일수.
-            '(카드)'·'(소급)' 칸은 이름에서 떼어 내 같은 관리사로 묶고, work 에서는 뺀다.
+       v68: days = 바우처(카드체크) 일수 · work = 급여 일수(실근무 + '(소급)').
+            '(카드)'·'(소급)' 칸은 이름에서 떼어 내 같은 관리사로 묶고, v78 부터 '(카드)'만 work 에서 뺀다.
             (예전에는 '이소원(소급)' 이 별도 관리사처럼 잡혀 그 하루가 급여명세서에 섞였습니다)
        카드 기록이 아직 없으면 null (부르는 쪽이 예전처럼 [배정정보]로 물러납니다) */
     function endCareRows_(mother, endDate) {
@@ -2361,7 +2380,7 @@
       return 0;
     }
     /* ── v69 (2026-12-15 @뮤즈 교차검수 반영): 카드 기록이 있는 관리사의 급여 일수 = work 그대로 ──
-       실근무 0일이고 '(카드)'·'(소급)' 칸만 있는 관리사는 work = 0 입니다. 그런데 0 을 '값 없음'으로
+       실근무 0일이고 '(카드)' 칸만 있는 관리사는 work = 0 입니다. 그런데 0 을 '값 없음'으로
        보는 || 폴백(payDaysFor_·[배정정보] days1·days2·term·totalDays)이 이어지면 급여 일수가 되살아납니다.
        → 카드 기록에 그 이름이 있으면(voucher > 0, 곧 카드 집계에 포함) work 를 0 포함 그대로 돌려주고,
          카드 기록이 전혀 없는 관리사만 null 을 돌려주어 예전 [배정정보] 폴백을 그대로 쓰게 합니다. */
@@ -2382,7 +2401,7 @@
     }
     /* 그 산모의 카드 기록을 달별로 — 기본사항 시트에 '11월 10일 + 12월 5일 = 15일' 안내용
        care 를 주면 그 관리사의 날만 셀니다(관리사가 둘인 산모에서 총일수와 섞이지 않게).
-       v68: 급여 기준이므로 '(카드)'·'(소급)' 칸은 빼고 셈합니다. */
+       v68: 급여 기준이므로 '(카드)' 칸은 빼고 셈합니다(v78: '(소급)' 은 급여에 포함). */
     function careMonthBreak_(mother, start, end, care) {
       var st = (DATA.motherStats || {})[mother];
       if (!st || !st.days || !st.days.length) return null;
@@ -2396,7 +2415,7 @@
         parts2 = dayParts_(st.days[i].care);
         hit = false;
         for (j = 0; j < parts2.length; j++) {
-          if (parts2[j].tag) continue;                       // v68: 카드만·소급은 급여 일수에서 뺌
+          if (parts2[j].tag === '(카드)') continue;          // v68: 카드만은 급여 일수에서 뺌 (v78: 소급은 포함)
           if (!want || parts2[j].name === want) hit = true;
         }
         if (!hit) continue;
@@ -2419,7 +2438,7 @@
     function won_(n) { return Number(n || 0).toLocaleString('ko-KR'); }
 
     /* 기본사항 — 입력 o 의 값이 우선, 없으면 [배정정보]·카드체크 집계에서
-       v68: days(급여 일수)는 실근무만 — '(카드)'·'(소급)' 으로 찍은 날은 빠집니다.
+       v68: days(급여 일수)는 실근무 + '(소급)' — '(카드)' 로 찍은 날만 빠집니다(v78).
             vdays 는 같은 관리사의 바우처(카드체크) 일수라 둘을 나란히 보여 줍니다. */
     function payInfo_(o) {
       var as = payAssign_(o.mother) || {};
@@ -2442,8 +2461,8 @@
         }
       }
       var month = payMonth_(end) || payMonth_(start) || payMonth_((DATA.today || {}).date) || payMonth_(VIEW.date) || '';
-      /* v69: 카드·소급 기록만 있어 실근무 0일이면 비고에 그 사실을 적어 둘니다(급여 0원의 이유). */
-      var zeroNote = (fromCards && !days) ? (vdays ? ('— 바우처 ' + vdays + '일은 (카드)·(소급) 기록이라 급여에서 제외') : '— 급여 대상 아님') : '';
+      /* v69: 카드 기록만 있어 급여 일수가 0일이면 비고에 그 사실을 적어 둡니다(급여 0원의 이유). v78: '(소급)' 은 급여에 포함. */
+      var zeroNote = (fromCards && !days) ? (vdays ? ('— 바우처 ' + vdays + '일은 (카드) 기록이라 급여에서 제외') : '— 급여 대상 아님') : '';
       var note = String(o.mother || '') + '산모님' + (days ? (' ' + days + '일근무 ' + PAY_RATE + '*' + days) : '') +
         (vdays && vdays !== days ? (' (바우처 ' + vdays + '일 중 실근무 ' + days + '일)') : '') +
         (zeroNote ? (' ' + zeroNote) : '');
@@ -2524,7 +2543,7 @@
         (p.vdays && p.vdays !== p.days
           ? '<div class="payrow"><span class="k">바우처(카드체크)</span><span class="v">' + esc(p.vdays) + '일 ' +
             '<small>' + (p.days ? '급여에서 ' + esc(p.vdays - p.days) + '일 제외'
-                                : '전부 (카드)·(소급) 기록 — 급여일수 0일') + '</small></span></div>'
+                                : '전부 (카드) 기록 — 급여일수 0일') + '</small></span></div>'
           : '') +
         (p.brk ? '<div class="payrow"><span class="k">월별 출근</span><span class="v">' + esc(p.brk.text) +
           ' <small>이월 합산</small></span></div>' : '');
@@ -2566,7 +2585,7 @@
       if (p.days) lines.push('근무일수: ' + p.days + '일');
       else if (p.fromCards) lines.push('근무일수: 실근무 0일 — 급여 대상 아님');   // v69
       if (p.vdays && p.vdays !== p.days) lines.push('바우처(카드체크): ' + p.vdays + '일 ' +
-        (p.days ? '(급여에서 ' + (p.vdays - p.days) + '일 제외)' : '(전부 (카드)·(소급) 기록 — 급여일수 0일)'));
+        (p.days ? '(급여에서 ' + (p.vdays - p.days) + '일 제외)' : '(전부 (카드) 기록 — 급여일수 0일)'));
       if (p.base) lines.push('기본급: ' + won_(p.base) + '원 (' + won_(PAY_RATE) + '×' + p.days + '일)');
       else if (p.fromCards) lines.push('기본급: 0원 (실근무 0일)');   // v69
       if (p.full) lines.push('만근수당: ' + won_(p.full) + '원');
@@ -3590,7 +3609,7 @@
               ? (Number(cItems[j2].days) || 0)
               : (Number(cItems[j2].days) || payDaysFor_(c.mother, cnm) || 0);
             cVdays = Number(cItems[j2].voucher) || 0;
-            /* v69: 실근무 0일(카드·소급 기록만)은 흐린 칩으로 두고 까닭을 title 에 적습니다 — 누르면 기본급 0원으로 열립니다. */
+            /* v69: 실근무 0일(카드 기록만)은 흐린 칩으로 두고 까닭을 title 에 적습니다 — 누르면 기본급 0원으로 열립니다. */
             var zeroWork = !!(cItems[j2].fromCards && !cdays);
             unit = '<button type="button" class="cdcare' + (zeroWork ? ' zero' : '') + '"' +
               ' data-pay="1" data-pm="' + esc(c.mother) + '" data-pc="' + esc(cnm) + '"' +
@@ -3604,7 +3623,8 @@
           cChips += '<span class="cdunit">' + unit + '</span>';
         }
         /* v68: 바우처 일수와 급여 일수가 다른 관리사만 한 줄로 — 왜 급여가 적은지 바로 보이게.
-           (선지혜 산모: 이소원 바우처 20일 · 급여 19일 (소급 1일 제외) / 이명숙 바우처 20일 · 급여 20일) */
+           (선지혜 산모: 이소원 바우처 20일 · 급여 19일 (카드만 1일 제외) / 이명숙 바우처 20일 · 급여 20일)
+           v78: '(소급)' 은 급여에 포함되므로 최은정 — 강순기처럼 '(소급)'만 있으면 이 줄이 뜨지 않습니다. */
         var gapBits = [], gt2;
         for (j2 = 0; j2 < cItems.length; j2++) {
           if (!cItems[j2].fromCards) continue;
@@ -3711,7 +3731,7 @@
       if (!PIN) return;
       document.getElementById('list').innerHTML = '<div class="empty">불러오는 중…</div>';
       callAll(PIN).then(function (r) {
-        if (!r || r.ok === false) { lockNow((r && r.message) || '다시 잠갔습니다.'); return; }
+        if (!r || r.ok === false) { lockNow((r && r.message) || '다시 잠갔습니다.', !!(r && r.locked)); return; }
         applyResponse(r);                 // v30: 세 탭을 한 번에
         // v36.1: 위젯에서 지정한 탭이 남아 있으면 그 탭부터
         var k1 = (START_TAB && payloadOf(START_TAB)) ? START_TAB : viewKey_();
@@ -3743,7 +3763,7 @@
         if (!r) return;
         if (r.ok === false) {
           // 계정 잠금만 잠금 화면으로. 일시적 오류는 화면을 그대로 두고 다음에 다시.
-          if (r.locked) lockNow(r.message || '잠갔습니다. 비밀번호를 입력하세요.');
+          if (r.locked) lockNow(r.message || '잠갔습니다. 비밀번호를 입력하세요.', true);   // v78: 저장 비번은 유지
           return;
         }
         applyResponse(r);                 // v30: 세 탭을 조용히 갱신
@@ -4726,15 +4746,14 @@
       }
       var isNormal = !!it.isNormal;
       if (!days.length) rows = '<div class="mnone">' + (isNormal ? '일반 산모라 근무표 카드체크 기록이 없어요' : '아직 근무표에 체크된 날이 없어요') + '</div>';
-      /* v68: 관리사별 바우처 · 급여 일수 — '(카드)'·'(소급)' 으로만 찍힌 날은 급여에서 빠집니다. */
-      var splitRows = '', splitAny = false, splitCard = 0, splitRetro = 0, spi, spr;
+      /* v68: 관리사별 바우처 · 급여 일수 — v78: '(카드)' 로 찍힌 날만 급여에서 빠지고 '(소급)' 은 급여에 포함됩니다. */
+      var splitRows = '', splitAny = false, splitCard = 0, spi, spr;
       if (!isNormal) {
         var spl = daySplit_(it.mother, as ? as.start : '', as ? as.end : '');
         for (spi = 0; spi < spl.list.length; spi++) {
           spr = spl.list[spi];
           splitAny = true;
           splitCard += spr.card;
-          splitRetro += spr.retro;
           splitRows += '<div class="spline"><span class="sn">' + nameHtml_(it.mother, spr.name) + '</span>' +
             '<span class="sv">바우처 <b>' + spr.voucher + '</b>일 · 급여 <b' + (spr.work === spr.voucher ? '' : ' class="less"') + '>' + spr.work + '</b>일</span></div>';
         }
@@ -4751,10 +4770,8 @@
           : '<div class="mcount">' + (total ? head + '<b>' + total + '</b>일 체크' : '근무표 체크 0일') + '</div>') +
         (brk.length ? '<div class="mbreak">' + esc(brk.join(' · ')) + '</div>' : '') +
         (splitAny ? '<div class="mdsplit"><div class="mdt">관리사별 바우처 · 급여 일수</div>' + splitRows + '</div>' : '') +
-        (splitCard || splitRetro
-          ? '<div class="mnote">💳 ' + (splitCard ? '카드만 ' + splitCard + '일' : '') +
-            (splitCard && splitRetro ? ' · ' : '') + (splitRetro ? '소급 ' + splitRetro + '일' : '') +
-            '은 바우처에만 올라가고 <b>급여에서는 빠집니다</b>.</div>'
+        (splitCard
+          ? '<div class="mnote">💳 카드만 ' + splitCard + '일은 바우처에만 올라가고 <b>급여에서는 빠집니다</b>.</div>'
           : '') +
         (note ? '<div class="mnote">' + (noteHtml || esc(note)) + '</div>' : '') +
         (as && as.end
@@ -4839,7 +4856,7 @@
         '<div class="rrow rtags"><span class="rlbl">구분</span>' + tagButtons_(TAG_LIST, RETRO.tag || '', 'rtag') + '</div>' +
         '<button class="rbtn" id="retroAdd">' + retroAddLabel_() + '</button>' +
         '<div class="rhint">그 날짜 칸의 산모 이름이 근무표에서 파랗게 표시됩니다. 어제까지 넣을 수 있어요.' +
-          '<br>카드만·소급으로 넣은 날은 급여 일수에서 빠집니다.</div>' +
+          '<br>카드만으로 넣은 날은 급여 일수에서 빠지고, 소급으로 넣은 날은 급여 일수에 포함됩니다.</div>' +
       '</div>';
     }
     /* v67: 고른 구분을 단추 글자에 그대로 씁니다 — 누르기 전에 무엇이 적힐지 보이게. */
@@ -4960,6 +4977,7 @@
     /* ── 시작: 기억해 둔 기기가 있으면 캐시로 바로 그리고, 뒤에서 조용히 최신화 ── */
     (function boot() {
       var saved = readStoredPin();
+      if (saved && isLegacyPin_(saved)) { clearStoredPin(); clearCache(); saved = ''; }   // v78: 옛 4자리 PIN 잔재는 부르지 않고 정리
       if (saved) {
         // v30: 직전에 보던 세 탭을 잠금 화면 없이 바로 그립니다. (0.1초 목표)
         var cached = readCache();
