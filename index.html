@@ -42,6 +42,12 @@
        값은 서버(loadAll)가 PIN 통과 후 '탄야깐 요청관리 > 설정' 탭의 지급보류_* 라벨에서 읽어
        holdPayment { nonsan, gyeryong, total, updatedAt } 로만 내려줍니다(공개 파일에는 값 없음).
        값이 없는 지사는 '-', 갱신시각은 말풍선(title)으로 보입니다. -->
+  <!-- v76 (2026-12-22 이예찬 님 지시): 4자리 숫자 키패드 → 일반 비밀번호 입력창(type="password") +
+       보기/숨기기 눈 토글 + 확인 버튼 + Enter 제출.
+       3단계 비밀번호(관리자 / 보기+지급보류 / 보기전용)는 서버 v69 가 판정해 role·canSeeHoldPay 로 알려 줍니다.
+       보기전용 응답처럼 holdPayment 가 없으면 '어제 카드체크' 카드 오른쪽 위 지급보류액 영역을 아예 그리지 않습니다(배지·안내 없이).
+       저장 비번은 기존 gn_pin_v1 방식 그대로 — 잠금 아이콘을 누르면 저장 비번·캐시를 지우고 입력창으로 돌아갑니다.
+       (v75 이하 기기에 저장된 옛 4자리 PIN 은 서버 v69 에서 폐기 — 첫 실패 때 지워지고 입력창이 뜹니다) -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -614,18 +620,24 @@
     .lockicon{font-size:20px;line-height:1;color:#2e7d32}
     .locktitle{margin:8px 0 3px;font-size:17px;letter-spacing:-.02em;color:#1f3d18}
     .locksub{margin:0 0 16px;font-size:12.5px;color:#5f6368}
-    .pindots{display:flex;justify-content:center;gap:14px;margin:2px 0 10px}
-    .pd{width:13px;height:13px;border-radius:50%;border:1.5px solid #b9c0b7;background:#fff;transition:all .12s}
-    .pd.on{background:#2e7d32;border-color:#2e7d32}
-    .pinmsg{min-height:17px;font-size:12px;color:#5f6368;margin:0 0 10px}
+    /* v76: 키패드 → 비밀번호 입력창 + 보기/숨기기 눈 토글 + 확인 버튼 */
+    .pwform{margin:0 0 4px}
+    .pwbox{display:flex;align-items:center;gap:6px;background:#fff;border:1.5px solid #cfd8cb;border-radius:12px;
+      padding:0 6px 0 12px;height:48px}
+    .pwbox:focus-within{border-color:#2e7d32;box-shadow:0 0 0 3px rgba(46,125,50,.12)}
+    .pwin{flex:1 1 auto;min-width:0;height:44px;border:0;outline:0;background:transparent;font-family:inherit;
+      font-size:16px;letter-spacing:.02em;color:#202124;padding:0}
+    .pwin::placeholder{color:#a5aca3;letter-spacing:0}
+    .pweye{flex:0 0 auto;width:36px;height:36px;border:0;background:transparent;border-radius:9px;font-size:17px;
+      line-height:1;color:#5f6368;padding:0}
+    .pweye:active{background:#eef2ec}
+    .pweye[disabled]{opacity:.5}
+    .pwgo{width:100%;height:46px;margin-top:10px;border:0;border-radius:12px;background:#2e7d32;color:#fff;
+      font-family:inherit;font-size:15px;font-weight:800;letter-spacing:-.01em}
+    .pwgo:active{background:#256428}
+    .pwgo[disabled]{opacity:.5}
+    .pinmsg{min-height:17px;font-size:12px;color:#5f6368;margin:8px 0 0}
     .pinmsg.err{color:#D93025;font-weight:600}
-    .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}
-    .pad button{height:50px;border-radius:12px;border:1px solid #e0e4df;background:#fff;font-size:20px;font-weight:600;
-      color:#202124;font-family:inherit;padding:0}
-    .pad button:active{background:#e9efe7}
-    .pad button:disabled{opacity:.5}
-    .pad .padfn{font-size:15px;color:#5f6368}
-    .pad .padblank{border:0;background:transparent;pointer-events:none;visibility:hidden}
     .remember{display:flex;align-items:center;justify-content:center;gap:7px;margin-top:16px;font-size:12px;color:#5f6368}
     .remember input{width:16px;height:16px;accent-color:#2e7d32;margin:0}
     @keyframes shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-6px)}40%{transform:translateX(6px)}
@@ -696,25 +708,16 @@
     <div class="lockbox">
       <div class="lockicon">🔒</div>
       <h1 class="locktitle">가온누리 오늘 현황</h1>
-      <p class="locksub">비밀번호 4자리를 입력하세요</p>
-      <div class="pindots" id="pindots">
-        <span class="pd"></span><span class="pd"></span><span class="pd"></span><span class="pd"></span>
-      </div>
-      <div class="pinmsg" id="pinmsg"></div>
-      <div class="pad" id="pad">
-        <button type="button" data-k="1">1</button>
-        <button type="button" data-k="2">2</button>
-        <button type="button" data-k="3">3</button>
-        <button type="button" data-k="4">4</button>
-        <button type="button" data-k="5">5</button>
-        <button type="button" data-k="6">6</button>
-        <button type="button" data-k="7">7</button>
-        <button type="button" data-k="8">8</button>
-        <button type="button" data-k="9">9</button>
-        <button type="button" class="padblank" tabindex="-1">·</button>
-        <button type="button" data-k="0">0</button>
-        <button type="button" class="padfn" data-k="del" title="지우기">⌫</button>
-      </div>
+      <p class="locksub">비밀번호를 입력하세요</p>
+      <form class="pwform" id="pwForm" autocomplete="on" novalidate>
+        <div class="pwbox">
+          <input type="password" id="pwInput" class="pwin" placeholder="비밀번호" aria-label="비밀번호"
+                 autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" inputmode="text">
+          <button type="button" id="pwEye" class="pweye" title="비밀번호 보기" aria-label="비밀번호 보기" aria-pressed="false">👁</button>
+        </div>
+        <div class="pinmsg" id="pinmsg"></div>
+        <button type="submit" id="pwGo" class="pwgo">확인</button>
+      </form>
       <label class="remember"><input type="checkbox" id="remember" checked><span>이 기기에서 기억하기</span></label>
     </div>
   </div>
@@ -812,7 +815,6 @@
 
     /* ── 잠금 상태 ── */
     var PIN = '';        // 잠금이 풀린 뒤에만 값이 들어갑니다. (메모리에만 보관)
-    var pinBuf = '';
     var PIN_BUSY = false;
 
     function store_(kind) {
@@ -1079,46 +1081,62 @@
         (it.isNormal ? ' data-x="1"' : '') + '></span>';
     }
 
-    /* ── 잠금 화면 ── */
-    function paintDots() {
-      var ds = document.querySelectorAll('#pindots .pd');
-      for (var i = 0; i < ds.length; i++) {
-        if (i < pinBuf.length) ds[i].classList.add('on'); else ds[i].classList.remove('on');
-      }
-    }
+    /* ── 잠금 화면 (v76: 일반 비밀번호 입력창 + 보기/숨기기 눈 토글 + 확인 버튼 + Enter) ──
+       · 비밀번호 검증·권한(role·canSeeHoldPay) 판정은 서버 v69 에서만 합니다. (공개 파일에 비밀번호 없음)
+       · 실패(구버전 기기에 저장된 옛 4자리 PIN 포함)하면 저장 비번·캐시를 지우고 이 입력창을 보여 줍니다. */
     function lockMsg(text, isErr) {
       var el = document.getElementById('pinmsg');
       el.textContent = text || '';
       if (isErr) el.classList.add('err'); else el.classList.remove('err');
     }
-    function padEnabled(on) {
-      var bs = document.querySelectorAll('#pad button[data-k]');
-      for (var i = 0; i < bs.length; i++) bs[i].disabled = !on;
+    function pwEnabled(on) {
+      var inp = document.getElementById('pwInput');
+      var go = document.getElementById('pwGo');
+      var eye = document.getElementById('pwEye');
+      if (inp) inp.disabled = !on;
+      if (go) go.disabled = !on;
+      if (eye) eye.disabled = !on;
     }
-    function showLock(msg) {
+    /* 눈 토글 — type password ↔ text, 아이콘·툴팁도 함께 바꿉니다. */
+    function pwEyeSet(show) {
+      var inp = document.getElementById('pwInput');
+      var eye = document.getElementById('pwEye');
+      if (inp) inp.type = show ? 'text' : 'password';
+      if (eye) {
+        eye.textContent = show ? '🙈' : '👁';
+        eye.title = show ? '비밀번호 숨기기' : '비밀번호 보기';
+        eye.setAttribute('aria-label', eye.title);
+        eye.setAttribute('aria-pressed', show ? 'true' : 'false');
+      }
+    }
+    function showLock(msg, isErr) {
       PIN = '';
-      pinBuf = '';
-      paintDots();
-      lockMsg(msg || '');
-      padEnabled(true);
+      lockMsg(msg || '', !!isErr);
+      pwEnabled(true);
+      pwEyeSet(false);
       PIN_BUSY = false;
       document.getElementById('app').classList.remove('show');
       document.getElementById('lock').classList.remove('hide');
+      var inp = document.getElementById('pwInput');
+      if (inp) {
+        try { inp.value = ''; } catch (e0) {}
+        setTimeout(function () { try { inp.focus(); } catch (e1) {} }, 30);
+      }
     }
     function hideLock() {
       document.getElementById('lock').classList.add('hide');
       document.getElementById('app').classList.add('show');
     }
 
-    /* 서버에서 PIN 검증 + 데이터 로드 */
+    /* 서버에서 비밀번호 검증 + 데이터 로드 */
     function unlock(pin, quiet) {
       if (PIN_BUSY) return;
       PIN_BUSY = true;
-      padEnabled(false);
+      pwEnabled(false);
       if (!quiet) lockMsg('확인 중…');
       callAll(pin).then(function (r) {
         PIN_BUSY = false;
-        padEnabled(true);
+        pwEnabled(true);
         if (r && r.ok) {
           PIN = pin;
           if (!quiet) {
@@ -1127,6 +1145,8 @@
           }
           hideLock();
           lockMsg('');
+          var inpOk = document.getElementById('pwInput');
+          if (inpOk) { try { inpOk.value = ''; } catch (e2) {} }
           applyResponse(r);              // v30: 세 탭을 한 번에 받아 메모리에
           // v36.1: 위젯에서 지정한 탭(종료/예정)이 있으면 그 탭부터, 없으면 보던 탭 그대로
           var k0 = (START_TAB && payloadOf(START_TAB)) ? START_TAB : viewKey_();
@@ -1137,9 +1157,7 @@
         } else {
           clearStoredPin();
           clearCache();              // v19: 실패하면 캐시도 지웁니다.
-          pinBuf = '';
-          paintDots();
-          lockMsg((r && r.message) || '비밀번호가 맞지 않습니다.', true);
+          showLock((r && r.message) || '비밀번호가 맞지 않습니다.', true);
           var box = document.querySelector('#lock .lockbox');
           if (box) {
             box.classList.remove('shake');
@@ -1149,7 +1167,7 @@
         }
       }, function (e) {
         PIN_BUSY = false;
-        padEnabled(true);
+        pwEnabled(true);
         lockMsg('연결하지 못했어요. 다시 시도해 주세요.', true);
       });
     }
@@ -1161,36 +1179,32 @@
       showLock(msg || '잠갔습니다. 비밀번호를 입력하세요.');
     }
 
-    function pushDigit(d) {
+    /* 확인 버튼·Enter(폼 submit) 공통 제출 */
+    function submitPw() {
       if (PIN_BUSY || PIN) return;
-      if (pinBuf.length >= 4) return;
-      pinBuf += d;
-      paintDots();
+      var inp = document.getElementById('pwInput');
+      var p = inp ? String(inp.value || '') : '';
+      if (!p) { lockMsg('비밀번호를 입력하세요.', true); if (inp) { try { inp.focus(); } catch (e0) {} } return; }
       lockMsg('');
-      if (pinBuf.length === 4) {
-        var p = pinBuf;
-        pinBuf = '';
-        unlock(p);
-      }
-    }
-    function delDigit() {
-      if (PIN_BUSY || PIN) return;
-      pinBuf = pinBuf.slice(0, -1);
-      paintDots();
+      unlock(p);
     }
 
-    document.getElementById('pad').addEventListener('click', function (ev) {
-      var b = ev.target.closest ? ev.target.closest('button[data-k]') : null;
-      if (!b) return;
-      var k = b.getAttribute('data-k');
-      if (k === 'del') delDigit(); else pushDigit(k);
-    });
-
-    document.addEventListener('keydown', function (ev) {
-      if (document.getElementById('lock').classList.contains('hide')) return;
-      if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); pushDigit(ev.key); }
-      else if (ev.key === 'Backspace') { ev.preventDefault(); delDigit(); }
-    });
+    (function bindLockUi() {
+      var form = document.getElementById('pwForm');
+      if (form) form.addEventListener('submit', function (ev) { ev.preventDefault(); submitPw(); });
+      var eye = document.getElementById('pwEye');
+      if (eye) eye.addEventListener('click', function () {
+        var inp = document.getElementById('pwInput');
+        pwEyeSet(!!inp && inp.type === 'password');
+        if (inp) { try { inp.focus(); } catch (e0) {} }
+      });
+      var inp = document.getElementById('pwInput');
+      if (inp) inp.addEventListener('input', function () {
+        if (PIN_BUSY) return;
+        var el = document.getElementById('pinmsg');
+        if (el && el.textContent) lockMsg('');
+      });
+    })();
 
     /* ── v67 (2026-12-12 이예찬 님 확정): 카드체크 구분 ────────────────────
        근무표 한 칸에 [실제 출근(급여 기준)] 과 [바우처 카드체크(산모·보건소 기준)] 이 함께 들어가
@@ -1729,6 +1743,7 @@
       return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
     function holdPayHtml_(d) {
+      if (d && d.canSeeHoldPay === false) return '';   // v76: 서버가 지급보류액을 안 준 권한이면 영역 자체를 그리지 않음
       var h = d && d.holdPayment;
       if (!h) return '';
       var ns = (typeof h.nonsan === 'number' && isFinite(h.nonsan)) ? h.nonsan : null;
@@ -4597,7 +4612,6 @@
 
     /* ── 시작: 기억해 둔 기기가 있으면 캐시로 바로 그리고, 뒤에서 조용히 최신화 ── */
     (function boot() {
-      paintDots();
       var saved = readStoredPin();
       if (saved) {
         // v30: 직전에 보던 세 탭을 잠금 화면 없이 바로 그립니다. (0.1초 목표)
