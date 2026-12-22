@@ -1,6 +1,9 @@
 /**
- * 가온누리 급여명세서 API (v2.3.0 · 2026-12-12 · 최선임) — v2.3.0: `[N월근무표]`를 실근무(급여) 기준으로 보고,
- *    산모 이름 뒤 `(카드)`·`(소급)`·`(실근무X)` 가 붙은 칸은 **급여 일수에서 뺍니다**(예찬 님 확정 2026-12-11, 슬랙 스레드 1796976014.654469).
+ * 가온누리 급여명세서 API (v2.4.0 · 2026-12-22 · 탄야깐) — v2.4.0: `(소급)` 은 카드를 늦게 찍었을 뿐 실제 근무라
+ *    **급여 일수에 포함**합니다(예찬 님 확정 2026-12-22: "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야").
+ *    `(카드)`·`(실근무X)`·`(실근무없음)`·`(실근무미포함)`·`(급여제외)` 는 지금처럼 **급여 일수에서 뺍니다**.
+ *  - v2.3.0: `[N월근무표]`를 실근무(급여) 기준으로 보고,
+ *    산모 이름 뒤 `(카드)`·`(실근무X)`·`(실근무없음)`·`(실근무미포함)`·`(급여제외)` 가 붙은 칸은 **급여 일수에서 뺍니다**(예찬 님 확정 2026-12-11, 슬랙 스레드 1796976014.654469).
  *    뺀 날은 `excluded`/`cardByMother` 로 참고만 돌려줍니다(바우처 카드체크 확인용).
  *  - v2.2.4: 이름 자료(people) 로딩 속도. 응답이 100KB를 넘어 캐시가 한 번도 저장되지 않던 것을 gzip+분할 저장으로 고치고, tz_()가 날짜 칸마다 시트를 다시 열던 것을 실행 1회로 줄였습니다.
  *  - v2.2.1: 전자계약 작성 화면의 '로그인만 하면 자료 자동 연결' — esign 관리자 토큰(esign)으로도 people 을 엽니다.
@@ -25,7 +28,7 @@ var MGMT_SS = '1MSFPi40mFhl_uoE0b-yub7kytDv6Big6sE0VBHwDAg8';   // 가온누리�
 var BOOK_SS = '1AqJo6-cmQG3ctkswGq2I_OtxsyU0xmhWFTBHdDwOzKc';   // 탄야깐 산모관리
 var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';   // 가온누리 전자서명(esign) API (산모예약현황)
 var TZ = 'Asia/Seoul';
-var VER = '2.3.0';
+var VER = '2.4.0';
 
 var TAB_H = '급여명세서_이력';
 var TAB_A = '관리사';
@@ -61,9 +64,10 @@ var DEF = {
 var NOT_MOTHER = ['휴', '휴무', '휴가', '연차', '반차', '병가', '결근', 'x', 'X', '-', '–', 'o', 'O', '0'];
 
 /* 근무표 칸에서 **급여 일수에서 빼는** 표기 — 산모 이름 뒤 괄호 안에 들어갑니다.
- *   선지혜(카드) · 선지혜(소급) · 선지혜(실근무X) → 바우처 카드체크만 한 날(실제 출근 아님)이라 급여에서 뺍니다.
+ *   선지혜(카드) · 선지혜(실근무X) → 바우처 카드체크만 한 날(실제 출근 아님)이라 급여에서 뺍니다.
+ *   선지혜(소급) 은 카드를 늦게 찍었을 뿐 실제 근무라 **급여 일수에 포함**합니다(2026-12-22 예찬 님 확정) — 뺄 표기에서 뺐습니다.
  *   소문자로 비교합니다. */
-var EXCLUDE_TAGS = ['카드', '소급', '실근무x', '실근무없음', '실근무미포함', '급여제외'];
+var EXCLUDE_TAGS = ['카드', '실근무x', '실근무없음', '실근무미포함', '급여제외'];
 
 /* 이월(산모 기준 급여)을 거슬러 볼 달 수 — 직전 1~2개월 근무표까지 합칩니다. */
 var CARRY_MONTHS = 2;
@@ -411,7 +415,8 @@ function pickMgmt_(list, y, m) {
 }
 
 /* 근무표 한 칸을 '산모 이름 + 급여 제외 표기'로 나눕니다.
- *   · 선지혜(카드) · 선지혜(소급) · 선지혜(실근무X) → 이름은 선지혜, excluded=true(급여 일수에서 뺍니다).
+ *   · 선지혜(카드) · 선지혜(실근무X) → 이름은 선지혜, excluded=true(급여 일수에서 뺍니다).
+ *   · 선지혜(소급) → 카드를 늦게 찍었을 뿐 실제 근무 — 이름은 선지혜, excluded=false(급여 일수에 셉니다, 2026-12-22 예찬 님 확정).
  *   · 한 칸에 둘을 적은 경우(`김자운/선지혜(소급)`)는 / · , + 줄바꿈으로 나눕니다(괄호 안은 나누지 않음).
  *   · 괄호 안이 다른 메모(`김옥자(오전)`)면 이름만 쓰고 세어 줍니다. */
 function parseCell_(raw) {
@@ -486,7 +491,7 @@ function schedule_(name, month) {
 
   var careRegion = str_(rows[row][1]);
   var byMother = {}, datesByMother = {}, order = [], firstDay = 0, lastDay = 0;
-  /* 급여 일수에서 뺀 칸(카드체크만·소급) — 급여 계산에는 넣지 않고 참고로만 돌려줍니다. */
+  /* 급여 일수에서 뺀 칸(카드체크만·실근무X 등 — 소급은 포함) — 급여 계산에는 넣지 않고 참고로만 돌려줍니다. */
   var cardByMother = {}, cardDates = {}, excluded = [], cardDays = 0;
   for (var k = 0; k < dayCols.length; k++) {
     var cellRaw = str_(rows[row][dayCols[k].col - 1]);
@@ -655,7 +660,7 @@ function prefill_(r) {
       total: sch.ok ? daysMonth : 0, days: days, daysMonth: daysMonth, daysPrev: daysPrev,
       cardDays: sch.ok ? (sch.cardDays || 0) : 0
     },
-    /* 급여에서 뺀 칸(카드·소급·실근무X) — 화면에 '참고'로만 보여 줍니다. */
+    /* 급여에서 뺀 칸(카드·실근무X 등 — 소급은 급여 일수에 포함) — 화면에 '참고'로만 보여 줍니다. */
     excluded: {
       days: sch.ok ? (sch.cardDays || 0) : 0,
       byMother: sch.ok ? (sch.cardByMother || {}) : {},
