@@ -1,0 +1,9 @@
+{
+  "versionCode": 39,
+  "versionName": "2.23",
+  "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
+  "notes": "v2.23 — 오늘앱 서버 v69(배포 71) 3단계 비밀번호 개편 대응. 옛 4자리 PIN이 폐기돼 위젯이 표준 보기전용(viewer) 10자리 비밀번호로 loadAll·motherStats를 호출합니다(위젯은 지급보류액을 쓰지 않아 보기전용이면 충분). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 140건 통과. versionCode 39.",
+  "size": 102924,
+  "sha256": "17d23c20dacf518e2b62c05c495a4b34b0573bf772ae9a1775f8a20f28be1b6a",
+  "updatedAt": "2026-12-22"
+}
