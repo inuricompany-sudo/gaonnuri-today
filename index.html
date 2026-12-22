@@ -37,6 +37,11 @@
        polarisUpcoming 에 vtype 이 실려 오면 그 값을, 아니면 이미 받아 둔
        오늘·예정·종료 자료와 배정정보에서 같은 산모의 유형(관리현황 J열)을 찾아
        둘째 줄 배지 맨 앞에 '유형 …' 으로 적습니다. 값이 없으면 '유형 -' 입니다. -->
+  <!-- v75 (2026-12-22 이예찬 님 지시): [종료] 탭 '어제 카드체크' 카드 오른쪽 위에
+       논산·계룡 지급보류액과 합산액을 '논산(50,266,560)+계룡(-)' / '합산(-)' 두 줄로 표시합니다.
+       값은 서버(loadAll)가 PIN 통과 후 '탄야깐 요청관리 > 설정' 탭의 지급보류_* 라벨에서 읽어
+       holdPayment { nonsan, gyeryong, total, updatedAt } 로만 내려줍니다(공개 파일에는 값 없음).
+       값이 없는 지사는 '-', 갱신시각은 말풍선(title)으로 보입니다. -->
   <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.2/kakao.min.js" defer></script>
   <style>
     *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -485,6 +490,15 @@
     .sumbig b{font-size:34px;line-height:1.05;font-weight:800;color:#1f5d21;font-variant-numeric:tabular-nums}
     .sumbig span{font-size:14px;font-weight:700;color:#3c4043}
     .sumsub{margin-top:6px;font-size:11.5px;color:#8a8f8a;line-height:1.45}
+    /* v75: [종료] '어제 카드체크' 카드 오른쪽 위 — 논산·계룡 지급보류액과 합산 (360px 폭까지 한 줄) */
+    .sumtop{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+    .sumleft{flex:0 0 auto;min-width:0}
+    .sumhold{flex:1 1 auto;min-width:0;margin-left:auto;text-align:right;white-space:nowrap;
+      font-size:clamp(9.5px,3.05vw,11.5px);line-height:1.5;font-weight:700;color:#3c4043;
+      font-variant-numeric:tabular-nums;padding-top:1px}
+    .sumhold .holdline{overflow:hidden;text-overflow:ellipsis}
+    .sumhold .holdline.htot{margin-top:1px;font-size:clamp(10px,3.2vw,12px);font-weight:800;color:#1f5d21}
+    .sumhold .hnul{color:#a5aaa5;font-weight:600}
     .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
       padding:9px 0;border-top:1px solid #f1f3ef;margin-top:9px}
     .sumline .snm{font-size:13px;font-weight:700;color:#3c4043;white-space:nowrap}
@@ -1705,6 +1719,30 @@
       return '카드체크 ' + c.checked + '/' + c.total + (c.normal ? ' +' + c.normal : '');
     }
 
+    /* v75 (2026-12-22 이예찬 님 지시): [종료] 탭 '어제 카드체크' 카드 오른쪽 위 —
+       논산·계룡 지급보류액과 합산액을 '논산(50,266,560)+계룡(-)' / '합산(-)' 두 줄로 적습니다.
+       값은 서버(loadAll)가 PIN 통과 후 '탄야깐 요청관리 > 설정' 의 지급보류_* 라벨에서 읽어
+       내려주는 holdPayment { nonsan, gyeryong, total, updatedAt } 를 그대로 그립니다.
+       구버전 응답처럼 holdPayment 가 없으면 이 칸을 그리지 않습니다. */
+    function holdWon_(n) {
+      if (typeof n !== 'number' || !isFinite(n)) return '';
+      return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    function holdPayHtml_(d) {
+      var h = d && d.holdPayment;
+      if (!h) return '';
+      var ns = (typeof h.nonsan === 'number' && isFinite(h.nonsan)) ? h.nonsan : null;
+      var gy = (typeof h.gyeryong === 'number' && isFinite(h.gyeryong)) ? h.gyeryong : null;
+      var tt = (typeof h.total === 'number' && isFinite(h.total)) ? h.total : null;
+      if (tt == null && (ns != null || gy != null)) tt = (ns || 0) + (gy || 0);
+      function cell(n) { return n == null ? '<span class="hnul">-</span>' : holdWon_(n); }
+      var tip = h.updatedAt ? ' title="지급보류 갱신 ' + esc(h.updatedAt) + '"' : '';
+      return '<div class="sumhold"' + tip + '>' +
+        '<div class="holdline">논산(' + cell(ns) + ')+계룡(' + cell(gy) + ')</div>' +
+        '<div class="holdline htot">합산(' + cell(tt) + ')</div>' +
+      '</div>';
+    }
+
     function endSumHtml(data) {
       var c = cardNums_(data);
       var sub = '';
@@ -1715,8 +1753,13 @@
       }
       var h = '<section class="sumwrap">' +
         '<div class="sumcard green">' +
-          '<div class="sttl">어제 카드체크</div>' +
-          '<div class="sumbig"><b>' + c.checked + '</b><span>/' + c.total + '</span></div>' +
+          '<div class="sumtop">' +
+            '<div class="sumleft">' +
+              '<div class="sttl">어제 카드체크</div>' +
+              '<div class="sumbig"><b>' + c.checked + '</b><span>/' + c.total + '</span></div>' +
+            '</div>' +
+            holdPayHtml_(data) +
+          '</div>' +
           '<div class="sumsub">' + esc(sub) + '</div>' +
         '</div>';
 
