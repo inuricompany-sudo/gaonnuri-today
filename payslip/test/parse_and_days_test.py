@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""급여명세서 API(Code.gs) 단위 시험 — 근무표의 (카드)·(소급)·(실근무X) 칸을 급여 일수에서 빼는지 확인.
+"""급여명세서 API(Code.gs) 단위 시험 — 근무표의 (카드)·(실근무X) 칸은 급여 일수에서 빼고, (소급)은 급여 일수에 포함하는지 확인.
 
 quickjs 로 Code.gs 를 그대로 불러와, Apps Script 객체(SpreadsheetApp·CacheService 등)만 가짜로 채운 뒤
 schedule_() · prefill_() · monthly_() 를 실제 코드 그대로 실행합니다.
@@ -110,14 +110,14 @@ function roster(rows) {
 /* ---------- 1. parseCell_ ---------- */
 eq(parseCell_('선지혜'), [{ name: '선지혜', excluded: false, tag: '', text: '선지혜' }], '1-1 평범한 이름');
 eq(parseCell_('선지혜(카드)'), [{ name: '선지혜', excluded: true, tag: '카드', text: '선지혜(카드)' }], '1-2 (카드) 제외');
-eq(parseCell_('선지혜(소급)')[0].excluded, true, '1-3 (소급) 제외');
+eq(parseCell_('선지혜(소급)'), [{ name: '선지혜', excluded: false, tag: '', text: '선지혜(소급)' }], '1-3 (소급) 은 급여 일수에 포함 — 제외 아님');
 eq(parseCell_('선지혜(실근무X)')[0].excluded, true, '1-4 (실근무X) 제외');
 eq(parseCell_('선지혜(실근무x)')[0].excluded, true, '1-5 (실근무x) 소문자도 제외');
 eq(parseCell_('선지혜(카드만)')[0].excluded, true, '1-6 (카드만) 제외');
 eq(parseCell_('선지혜（카드）')[0].excluded, true, '1-7 전각 괄호도 제외');
 eq(parseCell_('김옥자(오전)'), [{ name: '김옥자', excluded: false, tag: '', text: '김옥자(오전)' }], '1-8 다른 메모는 이름만');
 eq(parseCell_('김자운/선지혜(소급)').map(function (x) { return [x.name, x.excluded]; }),
-   [['김자운', false], ['선지혜', true]], '1-9 한 칸에 둘 — 실근무만 남김');
+   [['김자운', false], ['선지혜', false]], '1-9 한 칸에 둘 — 소급도 급여 일수에 포함');
 eq(parseCell_('김자운 · 선지혜(카드)').map(function (x) { return [x.name, x.excluded]; }),
    [['김자운', false], ['선지혜', true]], '1-10 가운뎃점 구분');
 eq(parseCell_(''), [], '1-11 빈 칸');
@@ -127,13 +127,13 @@ roster([{ name: '이소원', region: '계룡', cells: {
   1: '이명숙', 2: '이명숙', 3: '선지혜(카드)', 4: '김자운/선지혜(소급)', 5: '선지혜', 6: '휴', 8: '선지혜(실근무X)' } }]);
 var s = schedule_('이소원', '2026-12');
 eq(s.ok, true, '2-1 근무표를 읽음');
-eq(s.byMother, { '이명숙': 2, '김자운': 1, '선지혜': 1 }, '2-2 급여 일수에서 카드·소급·실근무X 를 뺌');
-eq(s.datesByMother['선지혜'], [5], '2-3 남은 선지혜 근무일은 실제 출근한 5일 하나');
-eq(s.cardByMother, { '선지혜': 3 }, '2-4 뺀 날은 참고로 따로 (3·4·8일)');
-eq(s.cardDays, 3, '2-5 뺀 날 합계 3일');
-eq(s.excluded.length, 3, '2-6 뺀 칸 목록 3건');
+eq(s.byMother, { '이명숙': 2, '김자운': 1, '선지혜': 2 }, '2-2 급여 일수 — 카드·실근무X 는 빼고 소급은 셈');
+eq(s.datesByMother['선지혜'], [4, 5], '2-3 선지혜 근무일 = 소급 4일 + 실근무 5일');
+eq(s.cardByMother, { '선지혜': 2 }, '2-4 뺀 날은 참고로 따로 (3·8일)');
+eq(s.cardDays, 2, '2-5 뺀 날 합계 2일');
+eq(s.excluded.length, 2, '2-6 뺀 칸 목록 2건');
 eq(s.excluded.map(function (x) { return [x.mother, x.day, x.tag]; }),
-   [['선지혜', 3, '카드'], ['선지혜', 4, '소급'], ['선지혜', 8, '실근무X']], '2-7 뺀 칸의 산모·날짜·표기');
+   [['선지혜', 3, '카드'], ['선지혜', 8, '실근무X']], '2-7 뺀 칸의 산모·날짜·표기');
 eq([s.firstDate, s.lastDate], ['2026-12-01', '2026-12-05'], '2-8 근무기간은 실제 출근일 기준');
 eq(s.order, ['이명숙', '김자운', '선지혜'], '2-9 산모 순서(실제 출근한 날짜 순)');
 
@@ -141,7 +141,7 @@ eq(s.order, ['이명숙', '김자운', '선지혜'], '2-9 산모 순서(실제 �
 roster([{ name: '이나연', region: '계룡', cells: { 1: '선지혜', 2: '선지혜(카드)' } }]);
 var s2 = schedule_('이나연', '2026-12');
 eq(s2.byMother, { '선지혜': 1 }, '2-10 대타로 실제 간 날은 남고');
-eq(s2.cardByMother, { '선지혜': 1 }, '2-11 소급 카드만 찍은 날은 빠짐');
+eq(s2.cardByMother, { '선지혜': 1 }, '2-11 (카드)만 찍은 날은 빠짐');
 
 /* 표기가 없던 기존 근무표는 그대로 (회귀) */
 roster([{ name: '김경화', region: '연산', cells: { 1: '박화란', 2: '박화란', 3: '박화란' } }]);
@@ -164,13 +164,13 @@ roster([{ name: '이소원', region: '계룡', cells: {
   1: '이명숙', 2: '이명숙', 3: '선지혜(카드)', 4: '김자운/선지혜(소급)', 5: '선지혜' } }]);
 var p = prefill_({ name: '이소원', month: '2026-12' });
 eq(p.ok, true, '3-1 prefill 응답');
-eq(p.rows.map(function (r) { return [r.mother, r.days]; }), [['이명숙', 2], ['김자운', 1], ['선지혜', 1]], '3-2 산모별 급여 일수');
-eq(p.totals.days, 4, '3-3 기본급 일수 4일 (카드·소급 뺌)');
-eq(p.totals.base, 440000, '3-4 기본급 110,000 × 4');
-eq(p.totals.trans, 20000, '3-5 차비 5,000 × 4');
-eq(p.excluded.days, 2, '3-6 뺀 날 2일을 참고로 돌려줌');
-eq(p.excluded.byMother, { '선지혜': 2 }, '3-7 뺀 날 산모별');
-eq(p.monthlyDays, 4, '3-8 그 달 총 근무일수도 실제 출근 기준');
+eq(p.rows.map(function (r) { return [r.mother, r.days]; }), [['이명숙', 2], ['김자운', 1], ['선지혜', 2]], '3-2 산모별 급여 일수 (소급 포함)');
+eq(p.totals.days, 5, '3-3 기본급 일수 5일 (카드만 빼고 소급은 셈)');
+eq(p.totals.base, 550000, '3-4 기본급 110,000 × 5');
+eq(p.totals.trans, 25000, '3-5 차비 5,000 × 5');
+eq(p.excluded.days, 1, '3-6 뺀 날 1일을 참고로 돌려줌');
+eq(p.excluded.byMother, { '선지혜': 1 }, '3-7 뺀 날 산모별');
+eq(p.monthlyDays, 5, '3-8 그 달 총 근무일수 (소급 포함)');
 eq(p.monthly.full, false, '3-9 만근(20일) 미달');
 eq(p.totals.full, 0, '3-10 만근수당 0');
 eq(p.from, '2026-12-01', '3-11 근무시작'); eq(p.to, '2026-12-05', '3-12 근무종료');
@@ -189,10 +189,23 @@ eq(p2.totals.base, 2200000, '3-16 기본급 110,000 × 20');
 /* ---------- 4. monthly_ (오늘앱 단일 산모 진입) ---------- */
 roster([{ name: '이소원', region: '계룡', cells: { 1: '이명숙', 2: '선지혜(카드)', 3: '선지혜(소급)' } }]);
 var m1 = monthly_({ name: '이소원', month: '2026-12' });
-eq(m1.monthlyDays, 1, '4-1 monthly 도 실제 출근만 셈');
-eq(m1.byMother, { '이명숙': 1 }, '4-2 산모별도 실제 출근만');
-eq(m1.cardDays, 2, '4-3 뺀 날 2일 참고');
+eq(m1.monthlyDays, 2, '4-1 monthly 도 소급은 급여 일수에 셈');
+eq(m1.byMother, { '이명숙': 1, '선지혜': 1 }, '4-2 산모별도 소급 포함');
+eq(m1.cardDays, 1, '4-3 뺀 날 1일 참고');
 eq(m1.full, false, '4-4 만근 아님');
+
+/* ---------- 5. 2026-12-22 예찬 님 확정 — (소급)은 카드를 늦게 찍었을 뿐 급여는 정상: 급여 일수에 포함 ---------- */
+var rc = {};
+for (var d3 = 1; d3 <= 7; d3++) rc[d3] = '최은정';
+for (var d4 = 8; d4 <= 10; d4++) rc[d4] = '최은정(소급)';
+roster([{ name: '강순기', region: '논산', cells: rc }]);
+var p5 = prefill_({ name: '강순기', month: '2026-12' });
+eq(p5.rows.map(function (r) { return [r.mother, r.days]; }), [['최은정', 10]], '5-1 최은정 7일 + 소급 3일 = 급여 10일');
+eq(p5.totals.days, 10, '5-2 급여 일수 10일');
+eq(p5.totals.base, 1100000, '5-3 기본급 110,000 × 10');
+eq(p5.excluded.days, 0, '5-4 (소급)은 제외되지 않음');
+eq(p5.monthlyDays, 10, '5-5 월 총 근무일수 10일');
+eq(p5.schedule.cardDays, 0, '5-6 참고용 뺀 날 0일');
 
 /* ---------- 결과 ---------- */
 var out = { ok: fails.length === 0, passes: passes, fails: fails };

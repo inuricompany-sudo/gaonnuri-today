@@ -1,4 +1,6 @@
-/* 가온누리 급여명세서 — v3.6.2 (2026-12-18 · 최선임)
+/* 가온누리 급여명세서 — v3.6.3 (2026-12-22 · 탄야깐)
+ *  v3.6.3: `(소급)` 은 카드를 늦게 찍었을 뿐 실제 근무라 **급여 일수에 포함**합니다(예찬 님 확정 2026-12-22: "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야").
+ *          급여에서 빼는 표기는 `(카드)`·`(실근무X)` 등만 — 참고 줄 문구도 '카드 등'으로 고쳤습니다.
  *  v3.6.2: [카톡으로 보내기]에서 링크·피드 카드(Kakao.Share)와 안내문을 빼고, 명세표 PNG 이미지만 내보내도록 변경.
  *          (Web Share API `files`에 순수 PNG 파일만 전달, 캐시 준비 시 클릭 즉시 동기 호출, 미지원 기기는 이미지 미리보기 시트)
  *  v3.6.1: 인라인 편집 중 Enter 없이 다른 칸이나 산모별 내역·소득세·기간·귀속월·저장 버튼을 누르면
@@ -25,7 +27,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.6.2';
+  var VER = 'v3.6.3';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
@@ -46,7 +48,7 @@
     note: '',
     daily: 110000,
     rows: [],                       /* [{mother, days, daysMonth, daysPrev, prev, rate, cls, region, start, end, cardDays}] */
-    excluded: null,                 /* 근무표에서 급여 일수에서 뺀 칸(카드·소급·실근무X) — 참고 표시용 */
+    excluded: null,                 /* 근무표에서 급여 일수에서 뺀 칸(카드·실근무X 등 — 소급은 포함) — 참고 표시용 */
     monthlyDays: null,              /* 서버가 알려 준 그 달 총 근무일수(산모 전부 합) — 만근 판정용. null이면 표 일수로 */
     autoFull: true,
     taxMode: 'total',               /* total | notextra | manual */
@@ -491,7 +493,7 @@
     return who + (mt >= fd ? ' → 만근수당 ' + won(RULES.fullAmount || 50000) + ' 지급' : ' → 만근 ' + fd + '일 미달');
   }
 
-  /* 급여 일수에서 뺀 칸 안내 — `카드·소급으로 적힌 2일은 급여에서 뺐습니다 — 선지혜(카드) 1일 · 선지혜(소급) 1일` */
+  /* 급여 일수에서 뺀 칸 안내 — `카드 등으로 적힌 2일은 급여에서 뺐습니다 — 선지혜(카드) 1일 · 선지혜(실근무X) 1일` */
   function excludedLine() {
     if (!S.excluded || !S.excluded.days) return '';
     var list = S.excluded.list || [], by = S.excluded.byMother || {}, seen = {}, parts = [];
@@ -501,7 +503,7 @@
     });
     for (var k in seen) { var p = k.split('|'); parts.push(p[0] + '(' + p[1] + ') ' + seen[k] + '일'); }
     if (!parts.length) for (var nm in by) parts.push(nm + '(카드) ' + by[nm] + '일');
-    return '<span class="shBrk">카드·소급으로 적힌 ' + S.excluded.days + '일은 급여에서 뺐습니다 — ' + esc(parts.join(' · ')) + '</span>';
+    return '<span class="shBrk">카드 등으로 적힌 ' + S.excluded.days + '일은 급여에서 뺐습니다 — ' + esc(parts.join(' · ')) + '</span>';
   }
 
   function paintSheetRows() {
@@ -684,7 +686,7 @@
     S.monthlyDays = (r.monthlyDays === undefined || r.monthlyDays === null || isNaN(Number(r.monthlyDays)))
       ? null : Number(r.monthlyDays);
 
-    /* 근무표에서 급여 일수에서 뺀 날 (카드·소급·실근무X) — 계산에는 넣지 않고 화면에만 참고로 적습니다 */
+    /* 근무표에서 급여 일수에서 뺀 날 (카드·실근무X 등) — 계산에는 넣지 않고 화면에만 참고로 적습니다 */
     S.excluded = (r.excluded && Number(r.excluded.days)) ? r.excluded : null;
 
     /* 링크로 넘어온 산모·일수는 표에서 그 줄을 고칩니다. */
@@ -710,7 +712,7 @@
     if (r.carry && r.carry.days) msg += ' · 이월 ' + r.carry.days + '일 포함';
     if (r.monthlyDays !== undefined) msg += ' · ' + (monthNo() ? monthNo() + '월' : '이 달') + ' 총 ' + monthTotal() + '일';
     if (r.unmatched && r.unmatched.length) msg += ' · 관리현황에 없는 산모: ' + r.unmatched.join(', ');
-    if (S.excluded) msg += ' · 카드·소급 ' + S.excluded.days + '일 제외';
+    if (S.excluded) msg += ' · 카드 등 ' + S.excluded.days + '일 제외';
     $('loadState').textContent = msg;
     toast(days ? '근무표에서 ' + days + '일을 채웠습니다.' : '근무 기록이 없습니다.');
     if (sheetKind === 'rows') paintSheetRows();
