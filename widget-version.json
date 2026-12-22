@@ -1,9 +1,9 @@
 {
-  "versionCode": 39,
-  "versionName": "2.23",
+  "versionCode": 40,
+  "versionName": "2.24",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.23 — 오늘앱 서버 v69(배포 71) 3단계 비밀번호 개편 대응. 옛 4자리 PIN이 폐기돼 위젯이 표준 보기전용(viewer) 10자리 비밀번호로 loadAll·motherStats를 호출합니다(위젯은 지급보류액을 쓰지 않아 보기전용이면 충분). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 140건 통과. versionCode 39.",
-  "size": 102924,
-  "sha256": "17d23c20dacf518e2b62c05c495a4b34b0573bf772ae9a1775f8a20f28be1b6a",
+  "notes": "v2.24 — 앱 내 SmsManager 문자 발송: sms: 가로채기 → 2단계 확인 모달 → 직접·장문 발송(결과 브로드캐스트), SEND_SMS 권한 1회 허용(거부 시 기존 문자 앱 폴백). 다중 수신자 일괄 보내기(1.2초 순차·진행률 N/M·중지·실패 건 표시), 발송 완료/미발송 필터·미발송자만 선택·건별 즉시 저장(SharedPreferences). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 153건 통과. versionCode 40.",
+  "size": 117612,
+  "sha256": "ed6bf5976f724c4705dd26e9808968017257a1936383751a0a7d63097ac643b3",
   "updatedAt": "2026-12-22"
 }
