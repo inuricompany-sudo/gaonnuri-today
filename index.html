@@ -1505,12 +1505,13 @@
       try { return String(msgEl.value || '').trim() || DEFAULT_MSG; } catch (e) { return DEFAULT_MSG; }
     }
     function smsCounts_() {
-      var map = smsStatus_(), items = (DATA && DATA.items) || [], c = { total: items.length, sent: 0, unsent: 0, failed: 0, none: 0 };
+      var map = smsStatus_(), items = (DATA && DATA.items) || [], c = { total: items.length, sent: 0, unsent: 0, failed: 0, invalid: 0, none: 0 };
       for (var i = 0; i < items.length; i++) {
         var st = smsStateOf_(items[i], map);
         if (st === 'sent') c.sent++;
         else if (st === 'failed') c.failed++;
         else if (st === 'unsent') c.unsent++;
+        else if (st === 'invalid') c.invalid++;
         else c.none++;
       }
       return c;
@@ -1524,7 +1525,8 @@
       };
       return '<div class="smsbar" id="smsbar">' +
         '<span class="sbt">📮 문자 발송</span>' +
-        '<span class="sbs">발송 완료 ' + c.sent + ' · 미발송 ' + (c.unsent + c.failed) + (c.none ? ' · 번호 없음 ' + c.none : '') + '</span>' +
+        '<span class="sbs">발송 완료 ' + c.sent + ' · 미발송 ' + (c.unsent + c.failed) +
+          (c.invalid ? ' · 번호 오류 ' + c.invalid : '') + (c.none ? ' · 번호 없음 ' + c.none : '') + '</span>' +
         '<span class="sbk">' + f('all', '전체') + f('unsent', '미발송') + f('sent', '발송 완료') + '</span>' +
         '<button type="button" class="smsbtn primary" id="smsOpen">📮 일괄 문자 보내기</button>' +
       '</div>';
@@ -1593,10 +1595,11 @@
         else if (r.dup) { badge = '중복'; cls = 'dup'; }
         else { badge = '미발송'; }
         var nm = esc(it.caregiver || '') + (it.mother ? ' <small>· ' + esc(it.mother) + '</small>' : '');
+        var ptxt = (r.state === 'invalid') ? String(it.phone || '') : (r.phone ? smsFmtPhone_(r.phone) : '—');
         list += '<div class="smsrow' + (can ? '' : ' off') + '">' +
           '<input type="checkbox" class="smscb" data-smssel="' + r.idx + '"' + (SMS_SEL[r.idx] && can ? ' checked' : '') + (can ? '' : ' disabled') + '>' +
           '<span class="sn">' + nm + '</span>' +
-          '<span class="sp">' + (r.phone ? esc(smsFmtPhone_(r.phone)) : '—') + '</span>' +
+          '<span class="sp">' + esc(ptxt) + '</span>' +
           '<span class="smsbadge ' + cls + '">' + badge + '</span>' +
         '</div>';
       }
@@ -1615,7 +1618,7 @@
       box.innerHTML =
         '<h2>📮 문자 일괄 발송</h2>' +
         '<div class="meta">' + esc(smsKey_()) + ' · 발송 완료 ' + c.sent + ' · 미발송 ' + (c.unsent + c.failed) +
-          (c.none ? ' · 번호 없음 ' + c.none : '') + '</div>' +
+          (c.invalid ? ' · 번호 오류 ' + c.invalid : '') + (c.none ? ' · 번호 없음 ' + c.none : '') + '</div>' +
         '<div class="smactions">' + sf('all', '전체') + sf('unsent', '미발송') + sf('sent', '발송 완료') +
           '<button type="button" class="smsbtn" id="smsSelUnsent">미발송자만 선택</button>' +
           '<button type="button" class="smsbtn" id="smsSelNone">선택 해제</button>' +
