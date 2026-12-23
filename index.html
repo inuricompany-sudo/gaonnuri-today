@@ -1853,6 +1853,7 @@
       }
       if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
       if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
+      if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);   // v2.25: 단축 URL 스미싱 경고
       try {   // 문구 편집분을 오늘 탭 문구창과 함께 저장합니다
         if (msgEl) { msgEl.value = tpl; window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, tpl); }
       } catch (e) {}
@@ -1871,6 +1872,7 @@
       var body = smsBodyFor_({ caregiver: '테스트', mother: '' }, tpl);
       if (SMS_NAME_SWAP) body = smsApplyName_(body, { caregiver: '테스트' }, true);
       if (SMS_END_VAR) body = smsApplyEnding_(body, 0);
+      if (smsShortUrlWarn_(body)) toast(SMS_SHORT_URL_WARN);
       SMS_BUSY = true;
       smsSheetPaint_();
       try {
@@ -3959,6 +3961,7 @@
       }
       if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
       if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
+      if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);   // v2.25: 단축 URL 스미싱 경고
       try { eduSaveTpl_(tpl); } catch (e) {}   // 편집한 문구를 저장
       if (smsLimitOver_(items.length)) {
         SMS_WARN = { items: items, tpl: tpl, src: 'edu' };
@@ -3973,6 +3976,7 @@
       var body0 = eduSmsBodyFor_({ when: '', jisa: '' }, tpl);
       if (SMS_NAME_SWAP) body0 = smsApplyName_(body0, { name: '테스트' }, true);
       if (SMS_END_VAR) body0 = smsApplyEnding_(body0, 0);
+      if (smsShortUrlWarn_(body0)) toast(SMS_SHORT_URL_WARN);
       EDU_SMS_BUSY = true;
       eduSmsSheetPaint_();
       try {
