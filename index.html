@@ -85,6 +85,22 @@
          로 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송] → 결과 대화상자). 사진이 없으면 기존 LMS 테스트 발송 그대로.
        · 일반 다중 발송([선택한 N명에게 발송])은 사진이 붙어 있으면 안전 차단 —
          "사진 첨부(MMS)는 현재 010-7689-2779 테스트 발송 전용입니다. 사진을 제거하고 글자(LMS)로 보낼까요?" 확인 후에만 진행. -->
+  <!-- v79.6 (2026-12-23 순희 님 직접 지시): [종료] 탭 '👥 전체 관리사' 카테고리 + 전체 관리사 단체 문자
+       "오늘앱 종료탭에 우리 관리사 전체를 볼수 있는 카테고리를 만들어줘 / 목적은 단체문자발송이야"
+       "관리사는 매번 추가되니까 일회성으로 받아오면 안돼 / 시트에 직접 연결하는 방법을 찾아"
+       · 서버 loadAll(오늘현황_웹앱 v72) 루트의 allCaregivers[{name, phone, jisa, status, working}] 를 그대로 씁니다.
+         loadAll 호출마다 '관리사총인원리스트' 탭을 실시간 직결한 값이며 정적 배열·하드코딩이 없습니다.
+         관리자 응답에만 값이 내려오고 viewer·viewer_hold 응답은 [] 입니다. 이 명단은 기기 캐시(localStorage)에 저장하지 않습니다.
+       · [종료] 탭 종료 서류 아래·자동화 ON/OFF 위에 접이식 카드 '👥 전체 관리사 (N명) · 근무 N · 번호있음 N' +
+         [열기/닫기] + [📮 일괄 문자 보내기] (관리자 로그인에서만 보임, viewer 는 섹션 자체가 없음).
+       · 펼치면 검색창(이름·지역·전화번호 실시간) · 상태 칩(전체/근무/비근무·휴무/친정/교육/퇴사·미계약 · 개수 표시) ·
+         지사 칩(데이터에서 동적으로 뽑음 + 지역없음) · 줄마다 이름·지역 배지·상태 배지·전화번호(없으면 흐리게)·[📞]/[💬] 단건 버튼.
+       · [📮 일괄 문자 보내기] 시트: 기존 일괄 문자 시트의 스타일·안전장치·브리지(window.GaonnuriSms.confirmBatch)를 그대로 씁니다.
+         문구는 관리사 단체 문자 전용 localStorage(gn_cg_msg_v1)에 자동 저장 — [오늘]·교육 안내 문구와 섞이지 않습니다.
+         {이름} 치환 · 끝인사 변형(v79.4 \n\n) · 테스트 발송(010-7689-2779) · v79.5 MMS 사진 시험 가드 그대로.
+         번호 없음·번호 오류·중복 번호는 체크 불가, 퇴사·미계약·발송 완료는 기본 체크 해제(경고 배지) + 수동 체크 가능.
+         전체 선택/해제 · 근무자만 선택 · 미발송자만 선택 · 상태/지사 필터를 시트에서도 그대로 반영.
+         발송 키는 'cg:bulk:YYYY-MM-DD' (단건은 'cg:single') — edu:* 가 아니므로 markEduSmsSent(기타 탭 H열)를 부르지 않습니다. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -783,6 +799,38 @@
     .daynav .dbtn{transition:background .15s,color .15s,transform .12s}
     .daynav .dbtn:active{transform:scale(.96)}
     @keyframes gnFadeIn{from{opacity:0}to{opacity:1}}
+    /* ── v79.6 (2026-12-23 순희 님 지시): [종료] 탭 '👥 전체 관리사' 카테고리 + 전체 관리사 단체 문자 시트 ── */
+    .cgsec{margin:12px 10px 16px;background:#fff;border:1px solid #d9e6d3;border-radius:14px;padding:10px 12px 10px}
+    .cghead{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .cgttl{flex:1 1 auto;min-width:0;font-size:13px;font-weight:800;color:#1f3d18;letter-spacing:-.01em}
+    .cgttl b{font-weight:800;color:#2e6b2e;font-variant-numeric:tabular-nums}
+    .cgsub{flex-basis:100%;font-size:11px;color:#70757a;margin:0 0 2px}
+    .cgtoggle{border:1px solid #cfd8cb;background:#fff;border-radius:9px;padding:4px 9px;font-family:inherit;
+      font-size:11.5px;color:#33502a;line-height:1.3;white-space:nowrap}
+    .cgbody{margin:8px 0 0;border-top:1px solid #eef1ed;padding-top:8px}
+    .cgsearch{width:100%;box-sizing:border-box;border:1px solid #dfe3de;border-radius:10px;padding:8px 10px;
+      font-family:inherit;font-size:12.5px;color:#202124;background:#fff}
+    .cgchips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 0}
+    .cgcnt{margin:6px 0 2px;font-size:11px;color:#6a6f69;font-variant-numeric:tabular-nums}
+    .cglist{margin:2px 0 0;border-top:1px solid #eef1ed}
+    .cgrow{display:flex;align-items:center;gap:6px;padding:6px 2px;border-bottom:1px solid #f1f3f0}
+    .cgrow .cgmi{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+    .cgrow .cgnm{font-size:12.5px;font-weight:700;color:#202124;white-space:nowrap}
+    .cgrow .cgjisa{font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;line-height:1.5;
+      background:#E5ECF9;color:#2F4F8F;white-space:nowrap}
+    .cgrow .cgstag{font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;line-height:1.5;white-space:nowrap;
+      background:#f1f3f4;color:#5f6368}
+    .cgrow .cgstag.work{background:#E8F3E6;color:#2E6B2E}
+    .cgrow .cgstag.edu{background:#E8F0FE;color:#1F4B8F}
+    .cgrow .cgstag.wait{background:#FDF3E0;color:#8A5300}
+    .cgrow .cgstag.quit{background:#FDECEA;color:#B3261E}
+    .cgrow .cgph{font-size:11px;color:#5f6368;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .cgrow .cgph.none{color:#a5aaa4}
+    .cgrow .cgact{flex:0 0 auto;display:flex;gap:4px;align-items:center}
+    .cgrow .cgib{display:inline-flex;align-items:center;justify-content:center;width:28px;height:26px;border-radius:8px;
+      border:1px solid #dde1dc;background:#fff;text-decoration:none;font-size:13px;color:#2e6b2e;line-height:1}
+    .cgrow.quit .cgnm{color:#8a8f8a;font-weight:600}
+    .cgempty{padding:14px 2px;font-size:12px;color:#6a6f69}
     @keyframes gnRowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion: reduce){
       #list.sliding,.moreanim{transition:none !important}
@@ -896,6 +944,9 @@
     /* v30: 종료 · 오늘 · 예정 세 화면을 메모리에 두고 탭 전환은 서버 호출 없이 그립니다. */
     var ALL = { ended: null, today: null, upcoming: null };
     var INDEX = {};                            // 날짜('YYYY-MM-DD') → 그 날 화면 데이터
+    /* v79.6 (2026-12-23 순희 님 지시): loadAll 루트의 allCaregivers — 관리사총인원리스트 실시간 직결.
+       관리자 응답에만 값이 있고 viewer 는 [] 입니다. 기기 캐시에는 남기지 않습니다. */
+    var CG_ALL = [];
     /* v19: 체감 확인용 계측값 (화면에는 표시하지 않음) */
     var PERF = { cachePaint: -1, netPaint: -1, apiMs: -1 };
     try { window.__perf = PERF; } catch (e) {}
@@ -958,7 +1009,7 @@
         var payload = JSON.stringify({
           t: Date.now(), last: viewKey_(),
           all: { ended: ALL.ended, today: ALL.today, upcoming: ALL.upcoming }
-        });
+        }, function (k, v) { return k === 'allCaregivers' ? undefined : v; });   // v79.6: 관리사 명단·전화번호는 기기 캐시에 남기지 않습니다
         var l = store_('loc'), s = store_('sess');
         var remember = false;
         try { remember = !!(l && l.getItem(PIN_KEY)); } catch (e0) {}
@@ -1007,6 +1058,8 @@
        세 화면을 ALL 에 나눠 담고, 날짜로 바로 찾을 수 있게 INDEX 를 만듭니다. */
     function setAll(today, ended, up) {
       if (!today) return false;
+      /* v79.6: 전체 관리사 명단(실시간 시트 직결) — loadAll 루트에만 내려옵니다. viewer 응답은 []. */
+      CG_ALL = (today && Object.prototype.toString.call(today.allCaregivers) === '[object Array]') ? today.allCaregivers : [];
       ALL.today = today;
       ALL.ended = ended || null;
       ALL.upcoming = up || null;
@@ -1271,6 +1324,7 @@
 
     function lockNow(msg, keepStored) {
       MODAL = null;
+      CG_ALL = []; CG_SMS_SEL = {};   // v79.6: 관리사 명단(전화번호)은 잠그면 메모리에서도 지웁니다
       if (!keepStored) {          // v78: 잠금(locked) 안내로 들어올 때는 저장된 새 비밀번호를 지우지 않습니다
         clearStoredPin();
         clearCache();             // v19: 잠그면 이 기기의 화면 캐시도 비웁니다.
@@ -1562,6 +1616,7 @@
     function mmsSheetRepaint_() {
       if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
       else if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+      else if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();   // v79.6: 전체 관리사 단체 문자 시트
     }
     function mmsPick_() {
       if (!hasAppMms_()) { toast('앱에서만 사진을 첨부할 수 있어요.'); return; }
@@ -1758,7 +1813,7 @@
     function smsResumeService_() {
       var s = smsBatchState_();
       if (s && s.running) {
-        SMS_BUSY = true; EDU_SMS_BUSY = true;
+        SMS_BUSY = true; EDU_SMS_BUSY = true; CG_SMS_BUSY = true;   // v79.6: 전체 관리사 단체 문자 시트 포함
         toast('문자 발송이 계속 진행 중입니다 (' + (s.index || 0) + '/' + (s.total || 0) + ')');
       }
       SMS_LAST_RUN_LABEL = smsBatchLabel_();
@@ -2051,8 +2106,8 @@
         if (!ev || !ev.type) return 'ok';
         var key = ev.key || smsKey_();
         if (ev.type === 'state') {   // v2.25: 백그라운드 서비스 진행 상태(재진입 동기화 포함)
-          if (ev.running) { SMS_BUSY = true; EDU_SMS_BUSY = true; }
-          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; }
+          if (ev.running) { SMS_BUSY = true; EDU_SMS_BUSY = true; CG_SMS_BUSY = true; }
+          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; }
           var lb = smsBatchLabel_();
           if (lb !== SMS_LAST_RUN_LABEL) {
             SMS_LAST_RUN_LABEL = lb;
@@ -2061,6 +2116,7 @@
             else if (lb && VIEW && VIEW.isToday) smsRepaint_();
             if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
             if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+            if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();   // v79.6
             if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e3) {} }
           }
           return 'ok';
@@ -2075,13 +2131,14 @@
           if (ev.type === 'sent' && eduSyncIsEduKey_(key)) eduSyncSchedule_();   // v79.2: 기타 탭 H열 '문자발송' 기록(교육·문의만)
           if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
           if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+          if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();   // v79.6: 전체 관리사 단체 문자(cg: 키는 eduSync 대상 아님)
           if (VIEW && VIEW.isToday) smsRepaint_();
           if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e1) {} }
         } else if (ev.type === 'done' || ev.type === 'cancelled' || ev.type === 'permission') {
           if ((ev.type === 'done' || ev.type === 'cancelled') && eduSyncIsEduKey_(key)) eduSyncSchedule_(250);   // v79.2: 남은 기타 발송 기록 정리
-          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; }
+          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; }
           if (ev.type === 'done') {
-            SMS_BUSY = false; EDU_SMS_BUSY = false;
+            SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false;
             smsReloadStatus_(key);
             if (ev.failed > 0) toast('문자 발송 완료 ' + ev.sent + '명 · 실패 ' + ev.failed + '명');
             else if (ev.stopped) toast('문자 발송 중지됨 · 완료 ' + ev.sent + '명');
@@ -2089,12 +2146,437 @@
           }
           if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
           if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+          if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();   // v79.6
           if (VIEW && VIEW.isToday) smsRepaint_();
           if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e2) {} }
         }
       } catch (e) {}
       return 'ok';
     };
+
+    /* ══ v79.6 (2026-12-23 순희 님 직접 지시): [종료] 탭 '👥 전체 관리사' 카테고리 + 전체 관리사 단체 문자 ══════════
+       "오늘앱 종료탭에 우리 관리사 전체를 볼수 있는 카테고리를 만들어줘 / 목적은 단체문자발송이야"
+       "관리사는 매번 추가되니까 일회성으로 받아오면 안돼 / 시트에 직접 연결하는 방법을 찾아"
+       · 명단은 서버 loadAll(오늘현황_웹앱 v72) 루트의 allCaregivers[{name, phone, jisa, status, working}]를 그대로 씁니다.
+         (loadAll 마다 '관리사총인원리스트' 탭 실시간 직결 — 정적 배열·하드코딩 없음. 관리자 응답에만 값, viewer 는 [])
+       · 섹션은 관리자(isAdmin_)에게만 — [종료] 탭 종료 서류 아래, 자동화 ON/OFF 위.
+       · 기본은 접힌 카드 — 헤더에 인원·근무·번호있음 요약, [열기/닫기], [📮 일괄 문자 보내기].
+       · 펼치면 검색·상태 칩·지사 칩(동적)·줄마다 이름·지역·상태 배지·전화번호·[📞]/[💬].
+       · 단체 문자 시트는 기존 [오늘]/[기타] 시트의 안전장치·브리지(window.GaonnuriSms.confirmBatch)를 그대로 쓰고,
+         문구는 전용 localStorage 키(gn_cg_msg_v1)에만 저장합니다.
+       · 발송 키 'cg:bulk:YYYY-MM-DD'·단건 'cg:single' 은 edu:* 가 아니므로 markEduSmsSent 를 부르지 않습니다. */
+    var CG_OPEN = false;          // 기본 접힘
+    var CG_Q = '';                // 검색어
+    var CG_SF = 'all';            // 상태 필터
+    var CG_JF = 'all';            // 지사 필터
+    var CG_SMS_SEL = {};          // 단체 문자 시트 체크: { idx: true }
+    var CG_SMS_BUSY = false;
+    var CG_MSG_KEY = 'gn_cg_msg_v1';
+    var CG_DEFAULT_MSG = '안녕하세요 {이름}님, 가온누리입니다.';
+    var CG_TPL_TIMER = null;
+    var CG_GROUPS = [
+      { k: 'all', lbl: '전체' },
+      { k: 'work', lbl: '근무' },
+      { k: 'rest', lbl: '비근무·휴무', tip: '비근무 · 휴무 · 근무대기 · 상태 없음' },
+      { k: 'chung', lbl: '친정' },
+      { k: 'edu', lbl: '교육' },
+      { k: 'quit', lbl: '퇴사·미계약' }
+    ];
+    function cgStr_(v) { return String(v == null ? '' : v).trim(); }
+    function cgBulkKey_() { return 'cg:bulk:' + smsToday_(); }
+    function cgSingleKey_() { return 'cg:single'; }
+    function cgSmsStatusMap_() { return smsStatus_(cgBulkKey_()); }
+    function cgGroup_(st) {
+      st = cgStr_(st);
+      if (st === '근무') return 'work';
+      if (st === '친정') return 'chung';
+      if (st === '교육') return 'edu';
+      if (st === '퇴사' || st === '미계약') return 'quit';
+      return 'rest';    // 비근무 · 휴무 · 근무대기 · 빈칸
+    }
+    function cgCounts_() {
+      var list = CG_ALL || [], c = { all: list.length, work: 0, rest: 0, chung: 0, edu: 0, quit: 0, phone: 0 }, i, it;
+      for (i = 0; i < list.length; i++) {
+        it = list[i] || {};
+        c[cgGroup_(it.status)]++;
+        if (smsDigits_(it.phone)) c.phone++;
+      }
+      return c;
+    }
+    function cgJisas_() {
+      var list = CG_ALL || [], map = {}, order = [], out = [], i, j, noneN = 0;
+      for (i = 0; i < list.length; i++) {
+        j = cgStr_(list[i] && list[i].jisa);
+        if (!j) { noneN++; continue; }
+        if (!map[j]) { map[j] = 0; order.push(j); }
+        map[j]++;
+      }
+      order.sort(function (a, b) { try { return a.localeCompare(b, 'ko'); } catch (e) { return a < b ? -1 : (a > b ? 1 : 0); } });
+      for (i = 0; i < order.length; i++) out.push({ v: order[i], lbl: order[i], n: map[order[i]] });
+      if (noneN) out.push({ v: '__none__', lbl: '지역없음', n: noneN });
+      return out;
+    }
+    /* 명단 한 줄 정보 — 중복 번호는 명단 순서상 뒤에 나오는 사람을 dup 로 표시합니다. */
+    function cgCandidates_() {
+      var list = CG_ALL || [], seen = {}, out = [], map = cgSmsStatusMap_(), i, it, digits, st, r;
+      for (i = 0; i < list.length; i++) {
+        it = list[i] || {};
+        st = cgStr_(it.status);
+        digits = smsDigits_(it.phone);
+        r = {
+          idx: i, cg: it, name: cgStr_(it.name), jisa: cgStr_(it.jisa), status: st,
+          working: !!(it.working === true || st === '근무'),
+          group: cgGroup_(st), caution: (st === '퇴사' || st === '미계약'),
+          phoneRaw: (it.phone == null ? '' : String(it.phone)), phone: digits, dup: false, state: 'none'
+        };
+        if (digits) { if (seen[digits]) r.dup = true; else seen[digits] = true; }
+        r.state = digits ? smsStateOf_({ phone: r.phoneRaw }, map) : 'none';
+        out.push(r);
+      }
+      return out;
+    }
+    function cgSelectable_(r) {   // 번호 있고 형식 맞고 중복이 아닌 줄만 체크할 수 있습니다.
+      return !!(r && r.phone && smsValidPhone_(r.phoneRaw) && !r.dup);
+    }
+    function cgMatch_(r) {
+      if (CG_SF !== 'all' && r.group !== CG_SF) return false;
+      if (CG_JF !== 'all') {
+        if (CG_JF === '__none__') { if (r.jisa) return false; }
+        else if (r.jisa !== CG_JF) return false;
+      }
+      var q = cgStr_(CG_Q).toLowerCase();
+      if (!q) return true;
+      if ((r.name + ' ' + r.jisa + ' ' + r.phoneRaw).toLowerCase().indexOf(q) >= 0) return true;
+      var qd = smsDigits_(q);
+      return !!qd && qd.length >= 2 && r.phone.indexOf(qd) >= 0;
+    }
+    function cgViewRows_() {
+      var rows = cgCandidates_(), out = [], i;
+      for (i = 0; i < rows.length; i++) if (cgMatch_(rows[i])) out.push(rows[i]);
+      return out;
+    }
+    /* ── 문구(gn_cg_msg_v1) — [오늘]·[기타] 문구와 절대 섞이지 않는 전용 저장소 ── */
+    function cgTplLoad_() {
+      try {
+        var l = store_('loc'), v = l && l.getItem(CG_MSG_KEY);
+        if (v != null && String(v).trim()) return String(v);
+      } catch (e) {}
+      return CG_DEFAULT_MSG;
+    }
+    function cgTplSave_(v) {
+      try { var l = store_('loc'); if (l) l.setItem(CG_MSG_KEY, String(v == null ? '' : v)); } catch (e) {}
+    }
+    function cgSmsTplAutoSave_(now) {
+      if (CG_TPL_TIMER) { try { clearTimeout(CG_TPL_TIMER); } catch (e) {} CG_TPL_TIMER = null; }
+      var run = function () {
+        CG_TPL_TIMER = null;
+        var el = document.getElementById('cgSmsTpl');
+        if (!el) return;
+        cgTplSave_(el.value);
+      };
+      if (now) run(); else CG_TPL_TIMER = setTimeout(run, 400);
+    }
+    function cgSmsTpl_() {
+      var el = document.getElementById('cgSmsTpl');
+      if (el) return String(el.value || '');
+      return cgTplLoad_();
+    }
+    /* {이름} 치환 — 템플릿에 {이름} 토큰이 있으면 언제나 채우고,
+       토큰이 없을 때만 '이름 치환' 토글에 따라 인사말을 앞에 붙입니다. */
+    function cgBodyFor_(r, tpl) {
+      var t = String(tpl == null ? '' : tpl).trim() || CG_DEFAULT_MSG;
+      var nm = smsPersonName_({ name: (r && (r.name || r.caregiver)) || '' });
+      if (t.indexOf('{이름}') >= 0) {
+        t = t.split('{이름}님').join(nm ? (nm + '님') : '').split('{이름}').join(nm || '');
+        if (!nm) t = t.replace(/^\s*님,?\s*/, '').replace(/^\s+/, '');
+        return t;
+      }
+      return SMS_NAME_SWAP ? smsApplyName_(t, { name: nm }, true) : t;
+    }
+    function cgSmsHref_(r, tpl) {   // 단건 [💬] — 앱에서는 확인 모달을 거쳐 SmsManager 로 보냅니다(키 cg:single)
+      var body = cgBodyFor_(r, tpl);
+      if (SMS_END_VAR) body = smsApplyEnding_(body, r.idx);
+      var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      var href = 'sms:' + r.phone + (iOS ? '&body=' : '?body=') + encodeURIComponent(body);
+      if (hasAppSms_()) href += '&gnkey=' + encodeURIComponent(cgSingleKey_()) + '&gnname=' + encodeURIComponent(r.name || '');
+      return href;
+    }
+    function cgRowsHtml_(rows, tpl) {
+      var out = '', i, r, stCls, act, b;
+      if (!rows.length) return '<div class="cgempty">조건에 맞는 관리사가 없습니다.</div>';
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i];
+        stCls = r.group === 'work' ? 'work' : (r.group === 'edu' ? 'edu' : (r.group === 'quit' ? 'quit' : (r.group === 'chung' ? 'wait' : '')));
+        b = '<span class="cgnm">' + esc(r.name || '(이름 없음)') + '</span>' +
+          (r.jisa ? '<span class="cgjisa">' + esc(r.jisa) + '</span>' : '') +
+          (r.status ? '<span class="cgstag ' + stCls + '">' + esc(r.status) + '</span>' : '') +
+          (r.phone ? '<span class="cgph">' + esc(smsFmtPhone_(r.phoneRaw)) + '</span>'
+                   : '<span class="cgph none">번호 없음</span>');
+        act = '';
+        if (r.phone && smsValidPhone_(r.phoneRaw)) {
+          act = '<div class="cgact">' +
+            '<a class="cgib" href="tel:' + esc(r.phone) + '" title="' + esc(r.name) + ' 전화">📞</a>' +
+            '<a class="cgib" href="' + esc(cgSmsHref_(r, tpl)) + '" title="' + esc(r.name) + ' 문자">💬</a>' +
+          '</div>';
+        }
+        out += '<div class="cgrow' + (r.group === 'quit' ? ' quit' : '') + '" data-cgi="' + r.idx + '">' +
+          '<div class="cgmi">' + b + '</div>' + act + '</div>';
+      }
+      return out;
+    }
+    function cgStatusChipsHtml_(cur) {
+      var c = cgCounts_(), h = '', i, g;
+      for (i = 0; i < CG_GROUPS.length; i++) {
+        g = CG_GROUPS[i];
+        h += '<button type="button" class="smsfilter' + (cur === g.k ? ' on' : '') + '" data-cgsf="' + g.k + '"' +
+          (g.tip ? ' title="' + esc(g.tip) + '"' : '') + '>' + esc(g.lbl) + ' ' + c[g.k] + '</button>';
+      }
+      return h;
+    }
+    function cgJisaChipsHtml_(cur) {
+      var js = cgJisas_(), i;
+      var h = '<button type="button" class="smsfilter' + (cur === 'all' ? ' on' : '') + '" data-cgjf="all">지사 전체</button>';
+      for (i = 0; i < js.length; i++) {
+        h += '<button type="button" class="smsfilter' + (cur === js[i].v ? ' on' : '') + '" data-cgjf="' + esc(js[i].v) + '">' +
+          esc(js[i].lbl) + ' ' + js[i].n + '</button>';
+      }
+      return h;
+    }
+    function cgShownText_(n) { return '표시 ' + n + '명 / 전체 ' + ((CG_ALL || []).length) + '명'; }
+    function cgSectionHtml_() {
+      if (!isAdmin_()) return '';   // v79.6: 관리자 전용 — viewer·viewer_hold 에서는 섹션 자체가 없습니다.
+      var list = CG_ALL || [], c = cgCounts_();
+      var smsBtn = '<button type="button" class="smsbtn primary" id="cgSmsOpen">📮 일괄 문자 보내기</button>';
+      if (!list.length) {
+        return '<section class="cgsec" id="cgSec">' +
+          '<div class="cghead"><span class="cgttl">👥 전체 관리사</span>' + smsBtn + '</div>' +
+          '<div class="cgsub">' + (PIN ? '관리사 명단이 비어 있습니다.' : '관리사 명단을 불러오는 중…') + '</div>' +
+        '</section>';
+      }
+      var h = '<section class="cgsec" id="cgSec">' +
+        '<div class="cghead">' +
+          '<span class="cgttl">👥 전체 관리사 <b>(' + c.all + '명)</b></span>' +
+          '<button type="button" class="cgtoggle" id="cgToggle" aria-expanded="' + (CG_OPEN ? 'true' : 'false') + '">' + (CG_OPEN ? '닫기 ▴' : '열기 ▾') + '</button>' +
+          smsBtn +
+          '<div class="cgsub">근무 ' + c.work + ' · 번호있음 ' + c.phone + ' · 관리사총인원리스트 실시간</div>' +
+        '</div>';
+      if (!CG_OPEN) return h + '</section>';
+      var vr = cgViewRows_();
+      h += '<div class="cgbody" id="cgBody">' +
+        '<input type="search" class="cgsearch" id="cgSearch" placeholder="이름 · 지역 · 전화번호 검색" value="' + esc(CG_Q) + '">' +
+        '<div class="cgchips" id="cgStatusChips">' + cgStatusChipsHtml_(CG_SF) + '</div>' +
+        '<div class="cgchips" id="cgJisaChips">' + cgJisaChipsHtml_(CG_JF) + '</div>' +
+        '<div class="cgcnt" id="cgShown">' + esc(cgShownText_(vr.length)) + '</div>' +
+        '<div class="cglist" id="cgList">' + cgRowsHtml_(vr, cgTplLoad_()) + '</div>' +
+      '</div>';
+      return h + '</section>';
+    }
+    function cgPaintList_() {
+      var listEl = document.getElementById('cgList');
+      if (!listEl) return;
+      var vr = cgViewRows_();
+      listEl.innerHTML = cgRowsHtml_(vr, cgTplLoad_());
+      var cnt = document.getElementById('cgShown');
+      if (cnt) cnt.textContent = cgShownText_(vr.length);
+    }
+    function cgRepaint_() {
+      var el = document.getElementById('cgSec');
+      if (!el) return;
+      var y = 0; try { y = window.scrollY || window.pageYOffset || 0; } catch (e) {}
+      el.outerHTML = cgSectionHtml_();
+      try { window.scrollTo(0, y); } catch (e2) {}
+    }
+
+    /* ══ v79.6: 전체 관리사 일괄 문자 시트 (MODAL.kind === 'cgsms') ════════════════════════════ */
+    function cgSmsCandidates_() {
+      var all = cgCandidates_(), out = [], i;
+      for (i = 0; i < all.length; i++) if (cgMatch_(all[i])) out.push(all[i]);
+      return out;
+    }
+    function cgSmsSelCount_() {
+      var rows = cgCandidates_(), n = 0, i;
+      for (i = 0; i < rows.length; i++) if (CG_SMS_SEL[rows[i].idx] && cgSelectable_(rows[i])) n++;
+      return n;
+    }
+    function cgSmsBadge_(r) {
+      if (!r.phone) return { cls: '', text: '번호 없음' };
+      if (!smsValidPhone_(r.phoneRaw)) return { cls: 'failed', text: '번호 오류' };
+      if (r.dup) return { cls: 'dup', text: '중복' };
+      if (r.status === '퇴사' || r.status === '미계약') return { cls: 'excluded', text: r.status };
+      if (r.state === 'sent') return { cls: 'sent', text: '발송 완료' };
+      if (r.state === 'failed') return { cls: 'failed', text: '실패' };
+      return { cls: 'unsent', text: '미발송' };
+    }
+    /* 선택 버튼 — 화면에 보이는(필터 통과) 줄 안에서 고릅니다. */
+    function cgSmsSetSel_(mode) {
+      var rows = cgSmsCandidates_(), i, r;
+      CG_SMS_SEL = {};
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i];
+        if (!cgSelectable_(r)) continue;
+        if (mode === 'all') CG_SMS_SEL[r.idx] = true;
+        else if (mode === 'work') { if (r.working && r.state !== 'sent') CG_SMS_SEL[r.idx] = true; }
+        else if (mode === 'unsent') { if (r.state !== 'sent' && !r.caution) CG_SMS_SEL[r.idx] = true; }
+      }
+    }
+    function cgSmsSheetListHtml_() {
+      var rows = cgSmsCandidates_(), list = '', i, r, can, b, sub;
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i]; can = cgSelectable_(r); b = cgSmsBadge_(r);
+        sub = [r.jisa, r.status].filter(function (x) { return !!x; }).join(' · ');
+        list += '<div class="smsrow' + (can ? '' : ' off') + '">' +
+          '<input type="checkbox" class="smscb" data-cgsel="' + r.idx + '"' + (CG_SMS_SEL[r.idx] && can ? ' checked' : '') + (can ? '' : ' disabled') + '>' +
+          '<span class="sn">' + esc(r.name || '(이름 없음)') + (sub ? ' <small>· ' + esc(sub) + '</small>' : '') + '</span>' +
+          '<span class="sp">' + esc(r.phone ? smsFmtPhone_(r.phoneRaw) : '—') + '</span>' +
+          '<span class="smsbadge ' + b.cls + '">' + esc(b.text) + '</span>' +
+        '</div>';
+      }
+      if (!rows.length) list = '<div class="mnone">조건에 맞는 관리사가 없어요.</div>';
+      return list;
+    }
+    function cgSmsSheetCounts_() {
+      var rows = cgCandidates_(), c = { all: rows.length, sent: 0, unsent: 0, bad: 0, excl: 0, dup: 0 }, i, r;
+      for (i = 0; i < rows.length; i++) {
+        r = rows[i];
+        if (!r.phone || !smsValidPhone_(r.phoneRaw)) c.bad++;
+        else if (r.dup) c.dup++;
+        else if (r.status === '퇴사' || r.status === '미계약') c.excl++;
+        else if (r.state === 'sent') c.sent++;
+        else c.unsent++;
+      }
+      return c;
+    }
+    function cgSmsSheetPaint_() {
+      var box = document.getElementById('sheetbox');
+      if (!box) return;
+      var keep = box.scrollTop;
+      var c = cgSmsSheetCounts_(), vr = cgSmsCandidates_();
+      var selN = cgSmsSelCount_();
+      var tpl = cgSmsTpl_();
+      var testBody = cgBodyFor_({ name: '테스트' }, tpl);
+      if (SMS_END_VAR) testBody = smsApplyEnding_(testBody, 0);
+      box.innerHTML =
+        '<h2>📮 전체 관리사 일괄 문자 발송</h2>' +
+        '<div class="meta">[종료] 탭 전체 관리사 · 전체 ' + c.all + '명 · 미발송 ' + c.unsent +
+          ' · 발송 완료 ' + c.sent + (c.excl ? ' · 퇴사·미계약 ' + c.excl : '') +
+          (c.dup ? ' · 중복 ' + c.dup : '') + (c.bad ? ' · 번호 없음/오류 ' + c.bad : '') + '</div>' +
+        '<div class="smactions">' +
+          '<button type="button" class="smsbtn" id="cgSmsSelAll">전체 선택</button>' +
+          '<button type="button" class="smsbtn" id="cgSmsSelWork">근무자만 선택</button>' +
+          '<button type="button" class="smsbtn" id="cgSmsSelUnsent">미발송자만 선택</button>' +
+          '<button type="button" class="smsbtn" id="cgSmsSelNone">선택 해제</button>' +
+        '</div>' +
+        '<div class="cgchips" id="cgSmsStatusChips">' + cgStatusChipsHtml_(CG_SF) + '</div>' +
+        '<div class="cgchips" id="cgSmsJisaChips">' + cgJisaChipsHtml_(CG_JF) + '</div>' +
+        '<input type="search" class="cgsearch" id="cgSmsSearch" placeholder="이름 · 지역 · 전화번호 검색" value="' + esc(CG_Q) + '">' +
+        '<div class="cgcnt" id="cgSmsShown">' + esc(cgShownText_(vr.length)) + '</div>' +
+        '<div class="smslist" id="cgSmsList">' + cgSmsSheetListHtml_() + '</div>' +
+        '<div class="mlbl" style="margin-top:10px"><span>관리사 단체 문자 문구</span><span class="mhint">{이름} 치환 · 이 기기에 자동 저장</span></div>' +
+        '<textarea class="smtpl" id="cgSmsTpl">' + esc(tpl) + '</textarea>' +
+        '<div class="smsopts">' +
+          '<label><input type="checkbox" id="smsNameSwap"' + (SMS_NAME_SWAP ? ' checked' : '') + '><span>이름 치환 (토큰이 없을 때 인사말 추가)</span></label>' +
+          '<label><input type="checkbox" id="smsEndVar"' + (SMS_END_VAR ? ' checked' : '') + '><span>끝인사 변형</span></label>' +
+        '</div>' +
+        (SMS_WARN ? '<div class="smswarn">' + esc(smsLimitWarnText_(SMS_WARN.items.length)).replace(/\n/g, '<br>') +
+          '<div class="smactions"><button type="button" class="smsbtn primary" id="smsWarnGo">계속 발송</button>' +
+          '<button type="button" class="smsbtn" id="smsWarnNo">취소</button></div></div>' : '') +
+        '<div class="smactions">' +
+          '<button type="button" class="smsbtn primary" id="cgSmsSend"' + (selN && !CG_SMS_BUSY ? '' : ' disabled') + '>' +
+            (CG_SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
+          '<button type="button" class="smsbtn" id="cgSmsTest"' + (CG_SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
+          '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
+        '</div>' +
+        mmsImgBarHtml_() +
+        '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">번호 없음·번호 오류·중복 번호는 체크할 수 없고, 퇴사·미계약·발송 완료는 기본 체크 해제입니다(필요하면 직접 체크). ' +
+          '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 이미 발송 완료인 사람과 중복 번호는 앱에서 자동으로 빠지며, ' +
+          '성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. 장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
+        (smsShortUrlWarn_(testBody) ? '<div class="smswarn">' + esc(SMS_SHORT_URL_WARN) + '</div>' : '') +
+        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsModeText_(testBody)) +
+          ' · 스팸 방지: 6~10초 랜덤 간격, 15~20건마다 10분 휴식 · 예상 소요 시간 ' + smsEstimateText_(selN) +
+          ' · 오늘 발송 ' + smsDailyCount_() + '건 / 하루 권장 ' + SMS_DAILY_LIMIT + '건' +
+          (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
+      box.scrollTop = keep;
+    }
+    function cgSmsPaintList_() {
+      var el = document.getElementById('cgSmsList');
+      if (!el) return;
+      el.innerHTML = cgSmsSheetListHtml_();
+      var cnt = document.getElementById('cgSmsShown');
+      if (cnt) cnt.textContent = cgShownText_(cgSmsCandidates_().length);
+    }
+    function openCgSmsSheet_() {
+      if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
+      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      CG_SMS_BUSY = false; SMS_WARN = null;
+      try { delete SMS_STATUS[cgBulkKey_()]; } catch (e) {}
+      MODAL = { kind: 'cgsms', key: 'sheet' };
+      mmsImgLoad_();   // v79.5: MMS 사진 시험 상태
+      cgSmsSetSel_('unsent');   // 기본: 지금 필터에 보이는 발송 가능·미발송 대상(퇴사·미계약 제외) 자동 체크
+      cgSmsSheetPaint_();
+      document.getElementById('modal').classList.add('open');
+    }
+    function cgSmsConfirm_(items, tpl) {
+      CG_SMS_BUSY = true;
+      cgSmsSheetPaint_();
+      try {
+        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: cgBulkKey_(), template: tpl, items: items }));
+      } catch (e) {
+        CG_SMS_BUSY = false;
+        cgSmsSheetPaint_();
+        toast('앱에 문자 발송을 요청하지 못했어요.');
+      }
+    }
+    function cgSmsSendSelected_() {
+      if (CG_SMS_BUSY || !hasAppSms_()) return;
+      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단
+      var rows = cgCandidates_(), tplEl = document.getElementById('cgSmsTpl');
+      var tpl = tplEl ? (String(tplEl.value || '').trim() || CG_DEFAULT_MSG) : (String(cgTplLoad_()).trim() || CG_DEFAULT_MSG);
+      var items = [], longN = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var r = rows[i];
+        if (!CG_SMS_SEL[r.idx] || !cgSelectable_(r)) continue;
+        var body0 = cgBodyFor_(r, tpl);
+        if (SMS_END_VAR) body0 = smsApplyEnding_(body0, r.idx);   // v79.4: 끝인사는 빈 줄 하나 두고 \n\n
+        if (smsMode_(body0) === 'TOO_LONG') longN++;
+        items.push({ id: String(r.idx), name: r.name || '', mother: '', phone: r.phoneRaw || '', body: body0 });
+      }
+      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
+      if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
+      if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);
+      try { if (tplEl) cgTplSave_(tplEl.value); } catch (e) {}
+      if (smsLimitOver_(items.length)) {
+        SMS_WARN = { items: items, tpl: tpl, src: 'cg' };
+        cgSmsSheetPaint_();
+        return;
+      }
+      cgSmsConfirm_(items, tpl);
+    }
+    function cgSmsTest_() {
+      if (CG_SMS_BUSY || !hasAppSms_()) return;
+      var tplEl = document.getElementById('cgSmsTpl');
+      var tpl = tplEl ? (String(tplEl.value || '').trim() || CG_DEFAULT_MSG) : (String(cgTplLoad_()).trim() || CG_DEFAULT_MSG);
+      var body0 = cgBodyFor_({ name: '테스트' }, tpl);
+      if (SMS_END_VAR) body0 = smsApplyEnding_(body0, 0);
+      if (smsShortUrlWarn_(body0)) toast(SMS_SHORT_URL_WARN);
+      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험
+        var mmsAt = Date.now();
+        if (mmsAt - MMS_TEST_AT < 1200) return;
+        MMS_TEST_AT = mmsAt;
+        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body0); }
+        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
+        return;
+      }
+      CG_SMS_BUSY = true;
+      cgSmsSheetPaint_();
+      try {
+        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: 'test:' + smsToday_(), template: tpl, test: true,
+          items: [{ id: 'test', name: '테스트', mother: '', phone: SMS_TEST_PHONE, body: body0 }] }));
+      } catch (e) {
+        CG_SMS_BUSY = false;
+        cgSmsSheetPaint_();
+        toast('앱에 문자 발송을 요청하지 못했어요.');
+      }
+    }
 
     /* ── 화면 그리기 ── */
     /* v20: 체크박스 한 칸 — 보기 전용이면 같은 ☑/☐ 모양 그대로, 누를 수만 없게(disabled). */
@@ -2370,7 +2852,7 @@
       var html = '';
       if (VIEW.isPast) {
         // v30.1: 총 인원 요약 카드는 유지, 종료 서류는 v23~v26 상세 목록으로 복구 (예찬님 지시)
-        html = endSumHtml(data) + closeDocsHtml(data) + autoSectionHtml();   // v34: 맨 아래 자동화 ON/OFF (관리자만)
+        html = endSumHtml(data) + closeDocsHtml(data) + cgSectionHtml_() + autoSectionHtml();   // v34: 맨 아래 자동화 ON/OFF (관리자만) · v79.6: 그 위에 '👥 전체 관리사'(관리자만)
       } else if (VIEW.isFuture) {
         // v30.1: 시작 예정 · 계속 진행 인원 요약은 유지, 교육대기는 v29 상세 카드로 복구 (예찬님 지시)
         // v31: 요약 카드 아래에 폴라리스 통합시트 예정 산모 목록, 교육대기는 맨 뒤 (예찬님 지시)
@@ -4694,6 +5176,7 @@
       // v77: 문자 일괄 발송 시트는 발송 이벤트(__gnSmsEvent)로 따로 그립니다.
       if (MODAL.kind === 'sms') return;
       if (MODAL.kind === 'edusms') return;   // v79: 기타 일괄 문자 시트도 같은 이유로 유지
+      if (MODAL.kind === 'cgsms') return;    // v79.6: 전체 관리사 단체 문자 시트도 발송 이벤트로만 다시 그림
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -4823,9 +5306,17 @@
         if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
         return;
       }
-      if (el.id === 'smsNameSwap') { SMS_NAME_SWAP = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); }
-      else if (el.id === 'smsEndVar') { SMS_END_VAR = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); }
+      if (el.id === 'smsNameSwap') { SMS_NAME_SWAP = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); else if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_(); }
+      else if (el.id === 'smsEndVar') { SMS_END_VAR = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); else if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_(); }
       else if (el.id === 'eduSmsTpl') eduSmsTplAutoSave_(true);   // v79.3: 포커스를 벗어나면 바로 저장
+      else if (el.id === 'cgSmsTpl') cgSmsTplAutoSave_(true);     // v79.6: 전체 관리사 단체 문자 문구 저장
+    });
+    document.addEventListener('change', function (ev) {   // v79.6: [종료] 전체 관리사 일괄 문자 시트 대상 체크
+      var sc = ev.target;
+      if (!sc || !sc.getAttribute || !sc.getAttribute('data-cgsel')) return;
+      var ci = Number(sc.getAttribute('data-cgsel'));
+      if (sc.checked) CG_SMS_SEL[ci] = true; else delete CG_SMS_SEL[ci];
+      if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
     });
 
     document.addEventListener('change', function (ev) {
@@ -5089,6 +5580,31 @@
       // v77: 앱 내 문자 발송 — 목록 필터·일괄 문자 시트
       var smsOpen = ev.target.closest ? ev.target.closest('#smsOpen') : null;
       if (smsOpen) { openSmsSheet_(); return; }
+      // v79.6 (2026-12-23 순희 님 지시): [종료] 탭 '👥 전체 관리사' 카테고리 — 접기/펴기·필터·단체 문자 시트
+      var cgOpenBtn = ev.target.closest ? ev.target.closest('#cgSmsOpen') : null;
+      if (cgOpenBtn) { openCgSmsSheet_(); return; }
+      var cgTog = ev.target.closest ? ev.target.closest('#cgToggle') : null;
+      if (cgTog) { CG_OPEN = !CG_OPEN; cgRepaint_(); return; }
+      var cgstf = ev.target.closest ? ev.target.closest('[data-cgsf]') : null;
+      if (cgstf) {
+        CG_SF = cgstf.getAttribute('data-cgsf') || 'all';
+        if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
+        cgRepaint_();
+        return;
+      }
+      var cgjisf = ev.target.closest ? ev.target.closest('[data-cgjf]') : null;
+      if (cgjisf) {
+        CG_JF = cgjisf.getAttribute('data-cgjf') || 'all';
+        if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
+        cgRepaint_();
+        return;
+      }
+      if (ev.target.id === 'cgSmsSelAll') { cgSmsSetSel_('all'); cgSmsSheetPaint_(); return; }
+      if (ev.target.id === 'cgSmsSelWork') { cgSmsSetSel_('work'); cgSmsSheetPaint_(); return; }
+      if (ev.target.id === 'cgSmsSelUnsent') { cgSmsSetSel_('unsent'); cgSmsSheetPaint_(); return; }
+      if (ev.target.id === 'cgSmsSelNone') { CG_SMS_SEL = {}; cgSmsSheetPaint_(); return; }
+      if (ev.target.id === 'cgSmsSend') { cgSmsSendSelected_(); return; }
+      if (ev.target.id === 'cgSmsTest') { cgSmsTest_(); return; }
       var smsf = ev.target.closest ? ev.target.closest('[data-smsfilter]') : null;
       if (smsf) {
         SMS_FILTER = smsf.getAttribute('data-smsfilter') || 'all';
@@ -5116,12 +5632,12 @@
       if (ev.target.id === 'mmsClear') { mmsClear_(); return; }     // v79.5: MMS 시험 사진 제거
       if (ev.target.id === 'smsWarnGo') {
         var sw = SMS_WARN; SMS_WARN = null;
-        if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items); else smsConfirmBatch_(sw.items, sw.tpl); }
+        if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items); else if (sw.src === 'cg') cgSmsConfirm_(sw.items, sw.tpl); else smsConfirmBatch_(sw.items, sw.tpl); }
         return;
       }
       if (ev.target.id === 'smsWarnNo') {
         SMS_WARN = null;
-        if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
+        if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); else if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
         return;
       }
       if (ev.target.id === 'eduSmsOpen') { openEduSmsSheet_(); return; }
@@ -5601,6 +6117,13 @@
         try { if (msgEl) { msgEl.value = ev.target.value; window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, ev.target.value); } } catch (e) {}
       }
     });
+    /* v79.6: [종료] 전체 관리사 — 검색(목록만 다시 그려 입력 포커스 유지) · 단체 문자 시트 검색·문구 자동 저장 */
+    document.addEventListener('input', function (ev) {
+      if (!ev.target || !ev.target.id) return;
+      if (ev.target.id === 'cgSearch') { CG_Q = ev.target.value || ''; cgPaintList_(); return; }
+      if (ev.target.id === 'cgSmsSearch') { CG_Q = ev.target.value || ''; cgSmsPaintList_(); return; }
+      if (ev.target.id === 'cgSmsTpl') { cgSmsTplAutoSave_(false); return; }
+    });
 
     /* ── v61 (2026-12-08 예찬님 슬랙 지시): 산모를 눌러 열리는 상세 모달의 '유형' ──────
        "앱에서 산모를 클릭하면 유형을 확인할 수 있게 해줘"
@@ -5746,6 +6269,7 @@
 
     function closeModal() {
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
+      try { if (MODAL && MODAL.kind === 'cgsms') cgSmsTplAutoSave_(true); } catch (e1) {}   // v79.6: 전체 관리사 단체 문자 문구도 저장
       MODAL = null;
       SMS_WARN = null;
       document.getElementById('modal').classList.remove('open');
