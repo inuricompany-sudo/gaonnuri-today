@@ -1786,6 +1786,16 @@
         '<button type="button" class="smsbtn" id="' + kind + 'HistBtn">🕘 발송 이력' + (ui.hist ? ' 닫기' : '') + '</button>' +
       '</div>';
     }
+    function smsKitWhen_(iso) {   // createdAt(ISO) → 이 기기 시간대 'YYYY-MM-DD HH:MM'
+      try {
+        var d = new Date(iso);
+        if (!isNaN(d.getTime())) {
+          return d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate()) +
+            ' ' + pad2_(d.getHours()) + ':' + pad2_(d.getMinutes());
+        }
+      } catch (e) {}
+      return String(iso || '').replace('T', ' ').slice(0, 16);
+    }
     function smsRoundHistHtml_(kind) {
       kind = smsKitKind_(kind);
       if (!SMS_KIT_UI[kind].hist) return '';
@@ -1793,7 +1803,7 @@
       if (!hist.length) return h + '<div class="histnone">발송 이력이 없습니다.</div></div>';
       for (var i = 0; i < hist.length; i++) {
         var e = hist[i] || {};
-        var when = String(e.createdAt || '').replace('T', ' ').slice(0, 16);
+        var when = smsKitWhen_(e.createdAt);
         h += '<div class="histrow">' +
           '<span class="hdate">' + esc(when) + '</span>' +
           '<span class="htitle">' + esc(e.label || '(제목 없음)') + '</span>' +
