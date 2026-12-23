@@ -1,9 +1,9 @@
 {
-  "versionCode": 43,
-  "versionName": "2.27",
+  "versionCode": 44,
+  "versionName": "2.28",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.27 — ① 실패 사유 즉시 표시: 전송 실패 사유에 항상 코드 번호를 포함(전송 실패(일반 오류 · 코드 1) 등)하고 삼성 등 errorCode 상세 코드도 함께 표시, 예외는 클래스명+메시지로 기록. 진행 팝업('문자 발송 중') 본문과 상단 지속 알림에 '최근 실패: <사유>' 한 줄(실패 1건 이상일 때만), 완료/중지 팝업의 실패 목록에는 번호별 실패 사유 표시. ② 테스트 번호(010-7689-2779) 장문(LMS) 1건 전용 [멀티파트 시험]: 테스트 발송 확인 창에서만 [취소]/[단일 발송]/[멀티파트 시험] 3버튼이 보이며(010-7689-2779 장문 1건일 때만), [멀티파트 시험]은 divideMessage + sendMultipartTextMessage로 LMS 한 통만 시험 발송하고 조각별 결과(조각 n/N 실패 — 에러 코드)를 정확히 기록. 일반 다중 발송(edu:bulk:*·today:*)은 기존 정책 그대로 sendTextMessage 1회 호출(분할 금지)을 유지하며 다른 번호로는 절대 멀티파트를 타지 않음. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 207건 통과. versionCode 43.",
-  "size": 134460,
-  "sha256": "de6f1652acb33404ee2d24048289243c2a0435b1e1d7d344a8c22d3a239b1ba6",
+  "notes": "v2.28 — ① 장문(LMS) 기본 발송 경로를 sendMultipartTextMessage로 승격: SMS(90바이트 이하)는 기존대로 sendTextMessage 1회, LMS(91~2,000바이트)는 모든 발송 경로(일괄 edu:bulk:*·today:*, 단건 sms:, 테스트 발송)에서 divideMessage → parts.size() <= 1이면 sendTextMessage, > 1이면 sendMultipartTextMessage로 LMS 1통 전송. 2,000바이트 초과는 기존대로 발송 제외, 조각별 결과 수집(조각 i/N 실패 — 코드)과 실패 사유 표시(진행 팝업 '최근 실패', 상단 지속 알림, 완료/중지 팝업, lastError/lastFailError)는 v2.27 그대로. ② 확인 모달 단순화: '테스트 문자 발송 확인'·'sms:' 단건 확인 모달을 [취소] / [발송] 2버튼으로 정리하고 테스트 전용 [멀티파트 시험] 버튼·startMultipartTest 잠금 분기 제거. 안내 문구는 'LMS (장문 · N바이트 · 1통 전송)'. ③ 기존 기능 유지: 랜덤 6~10초 간격·15~20건마다 10분 휴식·1회 50건/일 150건 경고·단축 URL 경고·Foreground Service·알림/배터리 자동 확인·3단계 비밀번호 인증. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 217건 통과. versionCode 44.",
+  "size": 131924,
+  "sha256": "e6aa1a75cf1824a6ee5d4d9027dbd4e3c31919fcb2badd4e1b15065cd8484e0a",
   "updatedAt": "2026-12-23"
 }
