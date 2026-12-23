@@ -66,6 +66,11 @@
   <!-- v79.2 (2026-12-23): 기타 탭 H열(처리상태) 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent
        · 앱 내 문자 발송(GaonnuriSms) 성공 기록 중 기타 탭 대상(edu:·edu:bulk:)만 시트에 '문자발송'으로 기록합니다.
        · 테스트 발송(test:)·[오늘] 탭 산모(today:)는 보내지 않습니다. 관리자일 때만 호출하고, 실패·미배포면 큐를 유지해 나중에 재시도합니다. -->
+  <!-- v79.3 (2026-12-23): [교육·문의] [보낼 문자] 초기화·변형 버그 수정
+       · eduBaseTokens_/eduSwapDates_ 가 연도가 붙은 날짜('2027년 1월' · '2026년 12월' · '26년 1월')를 건드리지 않고 원형 그대로 보호합니다.
+       · 단독 'N월' 치환은 'N월 교육일정/교육 안내' 처럼 교육 일정 문맥일 때만 기준 달로 맞추고, 제목·모집월 같은 일반 N월은 그대로 둡니다.
+       · [일괄 문자 보내기] 시트 문구(#eduSmsTpl) 입력을 즉시(400ms 디바운스) EDU_TPL · localStorage(gn_edu_tpl_v1)에 자동 보관합니다.
+       · [원래대로] 는 확인 창에서 '확인'을 눌렀을 때만 초기화합니다. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -3707,13 +3712,32 @@
       var l = store_('loc');
       try { if (l) l.setItem(EDU_DATES_KEY, JSON.stringify(EDU_DATES || {})); } catch (e) {}
     }
+    /* v79.3: '2027년 1월' · '2026년 12월' · '26년 1월 15일 (금요일)' 처럼 연도가 앞에 붙은 날짜는
+       교육일 자동 치환 대상이 아닙니다. 그 구간은 원형 그대로 두고, 바깥 구간에만 fn 을 적용합니다. */
+    var EDU_YEAR_DATE_RE = /(\d{2,4})\s*년\s*\d{1,2}\s*월(?:\s*\d{1,2}\s*일(?:\s*\([일월화수목금토]요일\))?)?/g;
+    function eduMapOutsideYearDates_(text, fn) {
+      var t = String(text == null ? '' : text), out = '', last = 0, m;
+      var re = new RegExp(EDU_YEAR_DATE_RE.source, 'g');
+      while ((m = re.exec(t))) {
+        if (!m[0]) { re.lastIndex++; continue; }
+        if (m.index > last) out += fn(t.slice(last, m.index));
+        out += m[0];
+        last = m.index + m[0].length;
+      }
+      if (last < t.length) out += fn(t.slice(last));
+      return out;
+    }
     function eduBaseTokens_(txt) {
-      var b = eduTokens_(EDU_LETTER_BASE_DATE), t = String(txt == null ? '' : txt);
+      var b = eduTokens_(EDU_LETTER_BASE_DATE);
       var P1 = '\u0001D\u0001', P2 = '\u0001M\u0001', P3 = '\u0002M\u0002';
-      t = t.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*\([일월화수목금토]요일\)/g, P1);
-      t = t.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일/g, P2);
-      t = t.replace(/\d{1,2}\s*월/g, P3);
-      return t.split(P1).join(b.D).split(P2).join(b.MD).split(P3).join(b.M);
+      return eduMapOutsideYearDates_(txt, function (seg) {
+        seg = seg.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일\s*\([일월화수목금토]요일\)/g, P1);
+        seg = seg.replace(/\d{1,2}\s*월\s*\d{1,2}\s*일/g, P2);
+        /* v79.3: 단독 'N월' 은 'N월 교육일정/교육 안내' 처럼 교육 일정 문맥일 때만 기준 달로 맞춥니다.
+           제목·모집월 같은 일반 N월은 절대 덮어쓰지 않습니다. (연도가 붙은 표현은 위에서 이미 보호) */
+        seg = seg.replace(/\d{1,2}\s*월(?=\s*교육\s*(?:일정|안내|시작|진행))/g, P3);
+        return seg.split(P1).join(b.D).split(P2).join(b.MD).split(P3).join(b.M);
+      });
     }
     /* 목록에 있는 사람들의 '교육예정' 달 — 교육일 설정 줄로 보여 줄 달 목록 */
     function eduMonthKeys_(tr, ask) {
@@ -3804,6 +3828,7 @@
       toast('보낼 문자를 저장했어요');
     }
     function eduTplReset_() {
+      if (!confirm('수정한 보낼 문자를 원래 기본 안내문으로 되돌릴까요?')) return;   // v79.3: 확인 뒤에만 초기화
       EDU_DRAFT = null;
       eduSaveTpl_(EDU_LETTER);
       repaintEdu_();
@@ -3859,6 +3884,22 @@
       var el = document.getElementById('eduSmsTpl');
       if (el) return String(el.value || '');
       return EDU_TPL || EDU_LETTER;
+    }
+    /* v79.3: [일괄 문자 보내기] 시트의 문구(#eduSmsTpl)도 고치는 대로 보관합니다.
+       [보낼 문자 수정] 패널과 같은 저장본(EDU_TPL · gn_edu_tpl_v1)을 쓰고, 저장할 때 eduBaseTokens_ 가
+       연도가 붙은 날짜('2027년 1월' …)는 그대로 둡니다. 빈 값은 덮어쓰지 않습니다. */
+    var EDU_SMS_TPL_TIMER = null;
+    function eduSmsTplAutoSave_(now) {
+      if (EDU_SMS_TPL_TIMER) { try { clearTimeout(EDU_SMS_TPL_TIMER); } catch (e) {} EDU_SMS_TPL_TIMER = null; }
+      var run = function () {
+        EDU_SMS_TPL_TIMER = null;
+        var el = document.getElementById('eduSmsTpl');
+        if (!el) return;
+        var v = String(el.value == null ? '' : el.value);
+        if (!v.trim()) return;
+        try { eduSaveTpl_(v); } catch (e) {}
+      };
+      if (now) run(); else EDU_SMS_TPL_TIMER = setTimeout(run, 400);
     }
     function eduSmsBodyFor_(it, tpl) {
       var d = eduBaseDate_(it);
@@ -4624,6 +4665,7 @@
       }
       if (el.id === 'smsNameSwap') { SMS_NAME_SWAP = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); }
       else if (el.id === 'smsEndVar') { SMS_END_VAR = !!el.checked; smsOptsSave_(); if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); else if (MODAL && MODAL.kind === 'sms') smsSheetPaint_(); }
+      else if (el.id === 'eduSmsTpl') eduSmsTplAutoSave_(true);   // v79.3: 포커스를 벗어나면 바로 저장
     });
 
     document.addEventListener('change', function (ev) {
@@ -5256,14 +5298,18 @@
        월만 바뀔 때 새로 넣은 숫자까지 다시 바뀌는 일이 없게 합니다. */
     function eduSwapDates_(text, from, to) {
       if (!text || !from || !to) return text;
-      var t = text;
-      if (from.D !== to.D) t = t.split(from.D).join('\u0001D\u0001');
-      if (from.MD !== to.MD) t = t.split(from.MD).join('\u0001M\u0001');
-      if (from.M !== to.M) t = t.split(from.M).join('\u0002M\u0002');
-      t = t.split('\u0001D\u0001').join(to.D);
-      t = t.split('\u0001M\u0001').join(to.MD);
-      t = t.split('\u0002M\u0002').join(to.M);
-      return t;
+      if (from.D === to.D && from.MD === to.MD && from.M === to.M) return text;
+      /* v79.3: 보내는 시점에도 연도가 붙은 날짜('2027년 1월' 등)는 바꾸지 않습니다. */
+      return eduMapOutsideYearDates_(text, function (seg) {
+        var t = seg;
+        if (from.D !== to.D) t = t.split(from.D).join('\u0001D\u0001');
+        if (from.MD !== to.MD) t = t.split(from.MD).join('\u0001M\u0001');
+        if (from.M !== to.M) t = t.split(from.M).join('\u0002M\u0002');
+        t = t.split('\u0001D\u0001').join(to.D);
+        t = t.split('\u0001M\u0001').join(to.MD);
+        t = t.split('\u0002M\u0002').join(to.M);
+        return t;
+      });
     }
     /* 교육 시작일 기본값
        · '교육예정'에 적힌 달(12월 · 27년 1월 · 27.01 …)의 확정 교육일
@@ -5388,6 +5434,7 @@
     });
     document.addEventListener('input', function (ev) {
       if (ev.target && ev.target.id === 'eduTplMsg') EDU_DRAFT = ev.target.value;
+      if (ev.target && ev.target.id === 'eduSmsTpl') { eduSmsTplAutoSave_(false); return; }   // v79.3: 일괄 시트 문구 자동 보관
       if (ev.target && ev.target.id === 'smsTpl') {   // v77: 일괄 시트 문구 ↔ 오늘 탭 문구창
         try { if (msgEl) { msgEl.value = ev.target.value; window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, ev.target.value); } } catch (e) {}
       }
@@ -5536,6 +5583,7 @@
     }
 
     function closeModal() {
+      try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
       MODAL = null;
       SMS_WARN = null;
       document.getElementById('modal').classList.remove('open');
