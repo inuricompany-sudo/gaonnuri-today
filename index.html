@@ -71,6 +71,12 @@
        · 단독 'N월' 치환은 'N월 교육일정/교육 안내' 처럼 교육 일정 문맥일 때만 기준 달로 맞추고, 제목·모집월 같은 일반 N월은 그대로 둡니다.
        · [일괄 문자 보내기] 시트 문구(#eduSmsTpl) 입력을 즉시(400ms 디바운스) EDU_TPL · localStorage(gn_edu_tpl_v1)에 자동 보관합니다.
        · [원래대로] 는 확인 창에서 '확인'을 눌렀을 때만 초기화합니다. -->
+  <!-- v79.4 (2026-12-23): 끝인사 변형(smsApplyEnding_) 줄바꿈·여백 수정
+       · 끝인사를 새로 덧붙일 때는 본문 끝의 공백을 지우고 빈 줄 하나를 두고 두 줄 내려('\n\n') 붙입니다.
+         (기존에는 ' 늘 감사드립니다.' 를 앞 공백째 한 줄에 그대로 붙여 '- 관련 자격증 보유 여부: 늘 감사드립니다.' 가 됨)
+       · 이미 붙어 있는 끝인사(빈 줄 뒤의 끝인사 줄, 같은 줄 끝에 붙은 끝인사)는 떼어 내고 다시 붙여
+         여러 번 적용해도 빈 줄이 늘지 않고, 문항 줄과는 반드시 '\n\n' 으로 분리됩니다.
+       · 끝의 '■ … :' 서식 칸(교육 안내문 회신 양식)은 기존대로 끝인사 뒤에 그대로 둡니다. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -1601,8 +1607,22 @@
       return t;
     }
     /* 끝인사 미세 변형 — 뜻을 해치지 않는 끝맺음 후보를 순환합니다(차수가 바뀌어도 계속 다음 문구로).
-       끝이 '■ … :' 서식 칸이면(교육 안내문) 서식 앞에 넣어 회신 양식을 유지합니다. */
+       끝이 '■ … :' 서식 칸이면(교육 안내문) 서식 앞에 넣어 회신 양식을 유지합니다.
+       v79.4 (2026-12-23): 새로 덧붙이는 끝인사는 빈 줄 하나를 두고 두 줄 내려( '\n\n' ) 붙입니다.
+       이미 붙어 있는 끝인사(빈 줄 뒤의 끝인사 줄, '- … 여부: 늘 감사드립니다.' 처럼 같은 줄 끝)는 떼어 내고 다시 붙여
+       여러 번 적용해도 빈 줄이 늘지 않고 문항 줄에 한 줄로 붙지 않습니다. */
     var SMS_ENDINGS = ['', ' 감사합니다.', ' 좋은 하루 보내세요.', ' 늘 감사드립니다.', ' 부탁드립니다 :)', ' 감사합니다 :)'];
+    var SMS_ENDING_TEXTS = SMS_ENDINGS.map(function (s) { return String(s).trim(); })
+      .filter(function (s) { return !!s; }).sort(function (a, b) { return b.length - a.length; });
+    function smsEndingInLine_(line) {   // 이미 붙어 있는 끝인사 — 줄 전체(whole) 또는 줄 끝(rest = 떼고 남은 본문)
+      var s = String(line == null ? '' : line).replace(/\s+$/, '');
+      for (var i = 0; i < SMS_ENDING_TEXTS.length; i++) {
+        var e = SMS_ENDING_TEXTS[i];
+        if (s === e) return { whole: true, rest: '' };
+        if (s.length > e.length && s.slice(-e.length) === e) return { whole: false, rest: s.slice(0, -e.length).replace(/\s+$/, '') };
+      }
+      return null;
+    }
     /* v2.25: 단축 URL — 스미싱 오인 차단 경고(앱 확인 모달과 같은 문구) */
     var SMS_SHORT_URL_RX = /(?:https?:\/\/)?(?:www\.)?(?:bit\.ly|bitly\.com|tinyurl\.com|han\.gl|me2\.do|t\.co|goo\.gl|url\.kr|shorturl\.at|vo\.la|is\.gd|rebrand\.ly|cutt\.ly|buly\.kr|hanurl\.com|naver\.me|kturl\.kr|doo\.it|adf\.ly|ow\.ly|tiny\.cc)\b/i;
     var SMS_SHORT_URL_WARN = '⚠️ 단축 URL이 포함되어 있습니다. 스미싱 오인으로 차단될 수 있으니 가능하면 공식 전체 주소로 바꿔 주세요.';
@@ -1645,12 +1665,30 @@
     }
     function smsApplyEnding_(body, idx) {
       var v = SMS_ENDINGS[Math.abs(Number(idx) || 0) % SMS_ENDINGS.length];
-      var t = String(body == null ? '' : body);
-      if (!v) return t;
-      var lines = t.split('\n'), pos = lines.length;
-      while (pos > 0 && /^\s*■.*[:：]\s*$/.test(lines[pos - 1])) pos--;
-      if (pos < lines.length) { lines.splice(pos, 0, v.trim()); return lines.join('\n'); }
-      return t.replace(/\s+$/, '') + v;
+      var ending = String(v == null ? '' : v).trim();
+      var t = String(body == null ? '' : body).replace(/\r\n?/g, '\n');
+      if (!ending) return t;
+      var lines = t.split('\n');
+      /* 끝의 '■ … :' 서식 칸(회신 양식)은 끝인사 뒤에 그대로 둡니다. */
+      var form = null, end = lines.length;
+      while (end > 0 && /^\s*■.*[:：]\s*$/.test(lines[end - 1])) end--;
+      if (end < lines.length) form = lines.splice(end);
+      /* 이미 붙어 있는 끝인사(줄 전체든 줄 끝이든)와 그 앞의 빈 줄을 모두 떼어 냅니다. */
+      var peeled = true;
+      while (peeled && lines.length) {
+        peeled = false;
+        var last = lines[lines.length - 1];
+        if (!last.trim()) { lines.pop(); peeled = true; continue; }
+        var hit = smsEndingInLine_(last);
+        if (hit) {
+          if (hit.whole) lines.pop(); else lines[lines.length - 1] = hit.rest;
+          peeled = true;
+        }
+      }
+      var head = lines.join('\n').replace(/\s+$/, '');
+      var out = head ? (head + '\n\n' + ending) : ending;   // v79.4: 빈 줄 하나를 두고 두 줄 내려 붙입니다
+      if (form) out += '\n\n' + form.join('\n').replace(/\s+$/, '');
+      return out;
     }
     function smsOptsLoad_() {
       try {
