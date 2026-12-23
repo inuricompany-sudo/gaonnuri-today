@@ -77,6 +77,14 @@
        · 이미 붙어 있는 끝인사(빈 줄 뒤의 끝인사 줄, 같은 줄 끝에 붙은 끝인사)는 떼어 내고 다시 붙여
          여러 번 적용해도 빈 줄이 늘지 않고, 문항 줄과는 반드시 '\n\n' 으로 분리됩니다.
        · 끝의 '■ … :' 서식 칸(교육 안내문 회신 양식)은 기존대로 끝인사 뒤에 그대로 둡니다. -->
+  <!-- v79.5 (2026-12-23 순희 님 선택 · 위젯 앱 v2.29): MMS 사진 시험 — 010-7689-2779 전용 1통
+       · 앱 v2.29+ 의 window.GaonnuriSms.pickMmsImage 가 있을 때만 켜집니다(일반 브라우저·옛 앱은 그대로).
+       · [일괄 문자 보내기] 시트(오늘·기타)의 [테스트 발송 (010-7689-2779)] 근처에 [🖼 사진 첨부 (MMS 시험)] 버튼 +
+         썸네일/용량 표시 + [제거] 버튼을 보여 줍니다(사진은 앱이 긴 변 1280px 이하 · 300KB 이하 JPEG 로 줄여 보관).
+       · 사진이 첨부된 상태에서 [테스트 발송 (010-7689-2779)]을 누르면 window.GaonnuriSms.sendMmsTest('010-7689-2779', body)
+         로 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송] → 결과 대화상자). 사진이 없으면 기존 LMS 테스트 발송 그대로.
+       · 일반 다중 발송([선택한 N명에게 발송])은 사진이 붙어 있으면 안전 차단 —
+         "사진 첨부(MMS)는 현재 010-7689-2779 테스트 발송 전용입니다. 사진을 제거하고 글자(LMS)로 보낼까요?" 확인 후에만 진행. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -191,6 +199,13 @@
     .smscard .msgbox{padding:0}
     .smscard .msgbox textarea{margin-bottom:0}
     .smactions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0 0}
+    /* ── v79.5 (2026-12-23 순희 님 선택): MMS 사진 시험 — 사진 첨부 바(버튼·썸네일·용량·제거) ── */
+    .mmsbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:8px 0 0;padding:7px 8px;
+      border:1px dashed #a5c8a0;border-radius:10px;background:#f6fbf4}
+    .mmsbar .mmsinfo{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:#33502a;min-width:0}
+    .mmsbar .mmsinfo.mmssmall{color:#70757a;font-size:11px;flex:1 1 auto}
+    .mmsbar .mmsthumb{width:40px;height:40px;object-fit:cover;border-radius:7px;border:1px solid #cfd8cb;flex:0 0 auto}
+    .mmsbar .mmstxt{font-size:11.5px;color:#202124;word-break:break-all}
     .smtpl{width:100%;box-sizing:border-box;border:1px solid #dfe3de;border-radius:10px;padding:8px;font-size:12px;
       line-height:1.5;min-height:64px;resize:vertical;background:#fff;font-family:inherit;color:#202124}
     .chk{position:relative;width:var(--chk);height:26px;display:block}
@@ -1501,6 +1516,91 @@
       try { return !!(window.GaonnuriSms && typeof window.GaonnuriSms.confirmBatch === 'function'); }
       catch (e) { return false; }
     }
+    /* ── v79.5 (2026-12-23 순희 님 선택): MMS 사진 시험 — 앱 v2.29+ GaonnuriSms.pickMmsImage 가 있을 때만 ──
+       · 사진이 붙어 있으면 [테스트 발송 (010-7689-2779)] → window.GaonnuriSms.sendMmsTest('010-7689-2779', body) (MMS 1통)
+       · 일반 다중 발송([선택한 N명에게 발송])은 사진 첨부 상태에서 안전 차단 — 제거 확인 후에만 글자(LMS)로 보냅니다. */
+    var MMS_IMG = null;          // 앱이 보관 중인 시험 사진 { name, bytes, thumb }
+    var MMS_PICKING = false;     // 사진 고르기 창이 떠 있는 동안 중복 요청 방지
+    var MMS_TEST_AT = 0;         // MMS 시험 버튼 연타 방지(ms)
+    var MMS_BLOCK_MSG = '사진 첨부(MMS)는 현재 010-7689-2779 테스트 발송 전용입니다. 사진을 제거하고 글자(LMS)로 보낼까요?';
+    function hasAppMms_() {
+      try { return !!(window.GaonnuriSms && typeof window.GaonnuriSms.pickMmsImage === 'function'); }
+      catch (e) { return false; }
+    }
+    function mmsImgLoad_() {     // 앱이 보관 중인 시험 사진 정보를 다시 읽습니다
+      if (!hasAppMms_()) { MMS_IMG = null; return null; }
+      try {
+        var raw = (typeof window.GaonnuriSms.getMmsImageInfo === 'function') ? window.GaonnuriSms.getMmsImageInfo() : '';
+        var o = raw ? JSON.parse(raw) : {};
+        if (o && o.has) MMS_IMG = { name: o.name || '사진', bytes: Number(o.bytes) || 0, thumb: o.thumb || '' };
+        else MMS_IMG = null;
+      } catch (e) { MMS_IMG = null; }
+      return MMS_IMG;
+    }
+    function mmsImgKb_(bytes) {
+      var b = Number(bytes) || 0;
+      if (b <= 0) return '0KB';
+      if (b >= 1048576) return (b / 1048576).toFixed(1) + 'MB';
+      return Math.max(1, Math.round(b / 1024)) + 'KB';
+    }
+    function smsHasMmsImg_() { return !!(hasAppMms_() && MMS_IMG && Number(MMS_IMG.bytes) > 0); }
+    function mmsImgBarHtml_() {  // [🖼 사진 첨부 (MMS 시험)] 버튼 + 썸네일/용량 + [제거]
+      if (!hasAppMms_()) return '';
+      if (!MMS_IMG) mmsImgLoad_();
+      var h = '<div class="mmsbar" id="mmsBar">' +
+        '<button type="button" class="smsbtn" id="mmsPick">🖼 사진 첨부 (MMS 시험)</button>';
+      if (smsHasMmsImg_()) {
+        h += '<span class="mmsinfo">' +
+          (MMS_IMG.thumb ? '<img class="mmsthumb" alt="MMS 시험 사진" src="' + MMS_IMG.thumb + '">' : '') +
+          '<span class="mmstxt">' + esc(MMS_IMG.name) + ' · ' + mmsImgKb_(MMS_IMG.bytes) + '</span></span>' +
+          '<button type="button" class="smsbtn" id="mmsClear">제거</button>';
+      } else {
+        h += '<span class="mmsinfo mmssmall">사진을 붙이면 [테스트 발송]이 MMS 1통으로 나갑니다 · 010-7689-2779 전용</span>';
+      }
+      return h + '</div>';
+    }
+    function mmsSheetRepaint_() {
+      if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
+      else if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+    }
+    function mmsPick_() {
+      if (!hasAppMms_()) { toast('앱에서만 사진을 첨부할 수 있어요.'); return; }
+      if (MMS_PICKING) return;
+      MMS_PICKING = true;
+      try { window.GaonnuriSms.pickMmsImage(); }
+      catch (e) { MMS_PICKING = false; toast('사진을 고를 수 없어요.'); }
+    }
+    function mmsClear_() {
+      MMS_IMG = null;
+      try { if (window.GaonnuriSms && typeof window.GaonnuriSms.clearMmsImage === 'function') window.GaonnuriSms.clearMmsImage(); } catch (e) {}
+      mmsSheetRepaint_();
+      toast('첨부한 사진을 제거했습니다.');
+    }
+    /* 사진 첨부(MMS) 상태에서 일반 다중 발송을 누르면 — 사진 제거 후 글자(LMS)로 보낼지 확인(안전 차단) */
+    function mmsBlockBatchSend_() {
+      if (!smsHasMmsImg_()) return true;
+      var ok = false;
+      try { ok = window.confirm(MMS_BLOCK_MSG); } catch (e) { ok = false; }
+      if (!ok) return false;
+      MMS_IMG = null;
+      try { if (typeof window.GaonnuriSms.clearMmsImage === 'function') window.GaonnuriSms.clearMmsImage(); } catch (e0) {}
+      return true;
+    }
+    /* 앱(v2.29+)이 사진 준비를 마치면 window.__gnMmsPicked({ok,name,bytes,thumb[,error]}) 로 알려 줍니다 */
+    window.__gnMmsPicked = function (o) {
+      MMS_PICKING = false;
+      try {
+        if (typeof o === 'string') o = JSON.parse(o);
+        if (o && o.ok) {
+          MMS_IMG = { name: o.name || '사진', bytes: Number(o.bytes) || 0, thumb: o.thumb || '' };
+          toast('사진 첨부됨 · ' + MMS_IMG.name + ' (' + mmsImgKb_(MMS_IMG.bytes) + ')');
+        } else if (o && o.error && o.error !== 'cancelled') {
+          toast('사진을 준비하지 못했어요: ' + o.error);
+        }
+      } catch (e) {}
+      mmsSheetRepaint_();
+      return 'ok';
+    };
     function smsDigits_(phone) { return String(phone == null ? '' : phone).replace(/[^0-9]/g, ''); }
     function smsFmtPhone_(phone) {
       var n = smsDigits_(phone);
@@ -1778,6 +1878,7 @@
       SMS_BUSY = false;
       MODAL = { kind: 'sms', key: 'sheet' };
       smsReloadStatus_();
+      mmsImgLoad_();   // v79.5: MMS 시험 사진 상태(앱이 보관 중인 사진)
       smsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
@@ -1863,6 +1964,7 @@
           '<button type="button" class="smsbtn" id="smsTest"' + (SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
+        mmsImgBarHtml_() +   // v79.5: MMS 사진 시험 — [🖼 사진 첨부 (MMS 시험)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. ' +
           '이미 발송 완료인 사람과 중복 번호는 자동으로 빠지며, 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
           '장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
@@ -1886,6 +1988,7 @@
     }
     function smsSendSelected_() {
       if (SMS_BUSY || !hasAppSms_()) return;
+      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단 — 제거 확인 후 글자(LMS)로
       var rows = smsCandidates_();
       var tplEl = document.getElementById('smsTpl');
       var tpl = tplEl ? String(tplEl.value || '').trim() || DEFAULT_MSG : smsBodyTpl_();
@@ -1922,6 +2025,14 @@
       if (SMS_NAME_SWAP) body = smsApplyName_(body, { caregiver: '테스트' }, true);
       if (SMS_END_VAR) body = smsApplyEnding_(body, 0);
       if (smsShortUrlWarn_(body)) toast(SMS_SHORT_URL_WARN);
+      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송])
+        var mmsAt = Date.now();
+        if (mmsAt - MMS_TEST_AT < 1200) return;
+        MMS_TEST_AT = mmsAt;
+        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body); }
+        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
+        return;
+      }
       SMS_BUSY = true;
       smsSheetPaint_();
       try {
@@ -3950,6 +4061,7 @@
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
       EDU_SMS_SEL = {}; EDU_SMS_SF = 'all'; EDU_SMS_BUSY = false; SMS_WARN = null;
       MODAL = { kind: 'edusms', key: 'sheet' };
+      mmsImgLoad_();   // v79.5: MMS 시험 사진 상태(앱이 보관 중인 사진)
       eduSmsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
@@ -4018,6 +4130,7 @@
           '<button type="button" class="smsbtn" id="eduSmsTest"' + (EDU_SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
+        mmsImgBarHtml_() +   // v79.5: MMS 사진 시험 — [🖼 사진 첨부 (MMS 시험)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">문자발송·발송제외·예정 상태인 사람은 기본 제외이며 미발송인 사람만 체크할 수 있습니다. ' +
           '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
           '장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
@@ -4041,6 +4154,7 @@
     }
     function eduSmsSendSelected_() {
       if (EDU_SMS_BUSY || !hasAppSms_()) return;
+      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단 — 제거 확인 후 글자(LMS)로
       var rows = eduSmsCandidates_(), tpl = eduSmsTpl_(), items = [], longN = 0;
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -4069,6 +4183,14 @@
       if (SMS_NAME_SWAP) body0 = smsApplyName_(body0, { name: '테스트' }, true);
       if (SMS_END_VAR) body0 = smsApplyEnding_(body0, 0);
       if (smsShortUrlWarn_(body0)) toast(SMS_SHORT_URL_WARN);
+      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송])
+        var mmsAt0 = Date.now();
+        if (mmsAt0 - MMS_TEST_AT < 1200) return;
+        MMS_TEST_AT = mmsAt0;
+        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body0); }
+        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
+        return;
+      }
       EDU_SMS_BUSY = true;
       eduSmsSheetPaint_();
       try {
@@ -4990,6 +5112,8 @@
       if (ev.target.id === 'smsSend') { smsSendSelected_(); return; }
       // v79: 테스트 발송 · 대량 경고 확인 · 기타(교육·문의) 일괄 문자
       if (ev.target.id === 'smsTest') { smsSendTest_(); return; }
+      if (ev.target.id === 'mmsPick') { mmsPick_(); return; }       // v79.5: MMS 시험 사진 첨부
+      if (ev.target.id === 'mmsClear') { mmsClear_(); return; }     // v79.5: MMS 시험 사진 제거
       if (ev.target.id === 'smsWarnGo') {
         var sw = SMS_WARN; SMS_WARN = null;
         if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items); else smsConfirmBatch_(sw.items, sw.tpl); }
