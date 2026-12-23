@@ -1,9 +1,9 @@
 {
-  "versionCode": 44,
-  "versionName": "2.28",
+  "versionCode": 45,
+  "versionName": "2.29",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.28 — ① 장문(LMS) 기본 발송 경로를 sendMultipartTextMessage로 승격: SMS(90바이트 이하)는 기존대로 sendTextMessage 1회, LMS(91~2,000바이트)는 모든 발송 경로(일괄 edu:bulk:*·today:*, 단건 sms:, 테스트 발송)에서 divideMessage → parts.size() <= 1이면 sendTextMessage, > 1이면 sendMultipartTextMessage로 LMS 1통 전송. 2,000바이트 초과는 기존대로 발송 제외, 조각별 결과 수집(조각 i/N 실패 — 코드)과 실패 사유 표시(진행 팝업 '최근 실패', 상단 지속 알림, 완료/중지 팝업, lastError/lastFailError)는 v2.27 그대로. ② 확인 모달 단순화: '테스트 문자 발송 확인'·'sms:' 단건 확인 모달을 [취소] / [발송] 2버튼으로 정리하고 테스트 전용 [멀티파트 시험] 버튼·startMultipartTest 잠금 분기 제거. 안내 문구는 'LMS (장문 · N바이트 · 1통 전송)'. ③ 기존 기능 유지: 랜덤 6~10초 간격·15~20건마다 10분 휴식·1회 50건/일 150건 경고·단축 URL 경고·Foreground Service·알림/배터리 자동 확인·3단계 비밀번호 인증. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 217건 통과. versionCode 44.",
-  "size": 131924,
-  "sha256": "e6aa1a75cf1824a6ee5d4d9027dbd4e3c31919fcb2badd4e1b15065cd8484e0a",
+  "notes": "v2.29 — ① MMS 사진 시험(010-7689-2779 전용 1통): MmsPduBuilder(순수 자바)로 OMA MMS Encapsulation m-send-req PDU 직접 인코딩 — X-Mms-Message-Type=m-send-req(0x80), X-Mms-Transaction-Id, X-Mms-MMS-Version 1.0(0x90), Date, From=insert-address-token(0x81), To=<번호>/TYPE=PLMN, Content-Type=application/vnd.wap.multipart.related(0xB3) + start=\"<smil>\" + type=\"application/smil\"; 본문 3파트(SMIL smil.xml + image/jpeg image.jpg + text/plain UTF-8 charset 106 text.txt). ② MmsImageHelper: 고른 사진 EXIF 회전 보정 → 긴 변 1280px 이하 → JPEG 품질 단계 압축으로 300KB 이하 → cacheDir/mms/mms_image.jpg + 썸네일(240px Base64 data URL). ③ MmsFileProvider(content://com.gaonnuri.todaywidget.mmsprovider/pdu.dat, exported=false·grantUriPermissions=true) + MmsSender.sendMultimediaMessage 결과 방송(resultCode + EXTRA_MMS_HTTP_STATUS + errorCode) → MMS_ERROR_* 1~11 코드·HTTP 상태·사유 표시, 60초 타임아웃. 안전 잠금 mmsTestAllowed(01076892779)일 때만 발송 — 다른 번호는 즉시 거부(\"MMS 시험은 010-7689-2779 번호로만 가능합니다\"). ④ 확인 모달 [취소]/[MMS 시험 발송] → 결과 대화상자(MMS 시험 결과 — 성공/실패). ⑤ GaonnuriSms 브리지 pickMmsImage/clearMmsImage/getMmsImageInfo/sendMmsTest + window.__gnMmsPicked. 기존 일반 문자 발송(SmsSender·SmsBatchService·v2.28 LMS 1통·스팸 방지·알림/배터리 자동 확인·3단계 비밀번호)은 변경 없음. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 232건 통과. versionCode 45.",
+  "size": 144252,
+  "sha256": "5e2c173064c6ec37d31bdba16119f6cadadcec540e8d8dc6f6ca205e31b4c613",
   "updatedAt": "2026-12-23"
 }
