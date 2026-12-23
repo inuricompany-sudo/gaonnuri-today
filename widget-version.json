@@ -1,9 +1,9 @@
 {
-  "versionCode": 45,
-  "versionName": "2.29",
+  "versionCode": 46,
+  "versionName": "2.30",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.29 — ① MMS 사진 시험(010-7689-2779 전용 1통): MmsPduBuilder(순수 자바)로 OMA MMS Encapsulation m-send-req PDU 직접 인코딩 — X-Mms-Message-Type=m-send-req(0x80), X-Mms-Transaction-Id, X-Mms-MMS-Version 1.0(0x90), Date, From=insert-address-token(0x81), To=<번호>/TYPE=PLMN, Content-Type=application/vnd.wap.multipart.related(0xB3) + start=\"<smil>\" + type=\"application/smil\"; 본문 3파트(SMIL smil.xml + image/jpeg image.jpg + text/plain UTF-8 charset 106 text.txt). ② MmsImageHelper: 고른 사진 EXIF 회전 보정 → 긴 변 1280px 이하 → JPEG 품질 단계 압축으로 300KB 이하 → cacheDir/mms/mms_image.jpg + 썸네일(240px Base64 data URL). ③ MmsFileProvider(content://com.gaonnuri.todaywidget.mmsprovider/pdu.dat, exported=false·grantUriPermissions=true) + MmsSender.sendMultimediaMessage 결과 방송(resultCode + EXTRA_MMS_HTTP_STATUS + errorCode) → MMS_ERROR_* 1~11 코드·HTTP 상태·사유 표시, 60초 타임아웃. 안전 잠금 mmsTestAllowed(01076892779)일 때만 발송 — 다른 번호는 즉시 거부(\"MMS 시험은 010-7689-2779 번호로만 가능합니다\"). ④ 확인 모달 [취소]/[MMS 시험 발송] → 결과 대화상자(MMS 시험 결과 — 성공/실패). ⑤ GaonnuriSms 브리지 pickMmsImage/clearMmsImage/getMmsImageInfo/sendMmsTest + window.__gnMmsPicked. 기존 일반 문자 발송(SmsSender·SmsBatchService·v2.28 LMS 1통·스팸 방지·알림/배터리 자동 확인·3단계 비밀번호)은 변경 없음. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트. 단위시험 232건 통과. versionCode 45.",
-  "size": 144252,
-  "sha256": "5e2c173064c6ec37d31bdba16119f6cadadcec540e8d8dc6f6ca205e31b4c613",
+  "notes": "v2.30 — ① MMS(사진 + 글) 본발송 승격: MmsSender 의 010-7689-2779 전용 잠금(mmsTestAllowed)을 없애고 일반 일괄 발송의 각 수신자에게 MmsPduBuilder + sendMultimediaMessage 로 MMS 1통을 보냅니다. ② SmsSender 일괄 루프 통합 — 배치 시작 시 1회만 MmsImageHelper.readImage() 로 압축 JPEG 바이트를 읽어 수신자별 To: 헤더 PDU 생성, 사진 첨부 + useMms: true 면 MMS(사진 + 글), 사진이 없으면 기존 SMS(90B 이하)/LMS 멀티파트 1통(91~2,000B). MMS 건별 결과(성공/실패 · MMS_ERROR_* 1~11 코드 · HTTP 상태 · 60초 타임아웃)를 기존 sent/done 이벤트·진행 팝업·상단 알림·완료 창에 표시. 랜덤 6~10초 간격 · 15~20건마다 10분 휴식 · 1회 50건/일 150건 경고 · 단축 URL 경고 · Foreground Service(SmsBatchService) 100% 유지. ③ SmsBatchService EXTRA_USE_MMS(\"useMms\") 전달·상태 JSON useMms·상단 알림 제목 MMS/문자 구분. ④ MainActivity confirmBatch 가 useMms(또는 attachMmsImage) 지원 — 확인 모달에 \"사진 첨부 (파일명 · NNNKB)\" + \"MMS 포함 발송\" 안내, 테스트 전용 sendMmsTest·MMS 시험 대화상자·테스트 발송 문구·010-7689-2779 하드코딩 제거. ⑤ 버전: versionCode 46 / versionName 2.30, UA 3곳 GaonnuriTodayWidget/2.30 (Android). 단위시험 239건 0 failures. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 143624,
+  "sha256": "d7c3478cd83a13d0004f3ad36c4331f63f180aee6c8436e2da067c60af467bd0",
   "updatedAt": "2026-12-23"
 }

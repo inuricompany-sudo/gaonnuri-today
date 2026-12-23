@@ -58,14 +58,14 @@
        ① [🎓 교육·문의] 섹션(기타 탭)에 [📮 일괄 문자 보내기] 버튼·시트 추가 — H열 처리상태(state) 문자발송/발송제외/예정은 기본 제외,
           미발송만 체크 가능(서버 state 가 없으면 기존처럼 미발송으로 표시) + 각 줄 발송 상태 배지·필터(전체/미발송/발송완료)
        ② 장문 분할 발송 금지 — 앱 v2.25 가 SMS(≤90B)/LMS(≤2,000B) 1건으로만 전송, 확인 모달·시트에 예상 전송 방식 표시
-       ③ [테스트 발송 (010-7689-2779)] 버튼 — 1건 테스트 발송(확인 모달 거침), 번호는 010-7689-2779 로 통일
+       ③ (v79.7 제거) 옛 1건 확인 버튼 — v79.7 부터 없음
        ④ 스팸 차단 방지 — 랜덤 6~10초 간격·15~20건마다 10분 자동 휴식(앱 Foreground Service SmsBatchService 로 앱을 닫아도 계속),
           이름 치환·끝인사 변형 토글, 1회 50건/하루 150건 초과 경고 확인 모달, 단축 URL 스미싱 경고
        ⑤ [오늘] 탭 '📮 문자 발송' 막대를 목록 맨 아래(최하단)로 이동하고 '문자 안내 문구'와 한 카드로 묶음
        ⑥ 백그라운드 발송 재진입 동기화 — GaonnuriSms.batchState() 로 진행률·휴식 남은 시간·성공/실패를 이어 표시 -->
   <!-- v79.2 (2026-12-23): 기타 탭 H열(처리상태) 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent
        · 앱 내 문자 발송(GaonnuriSms) 성공 기록 중 기타 탭 대상(edu:·edu:bulk:)만 시트에 '문자발송'으로 기록합니다.
-       · 테스트 발송(test:)·[오늘] 탭 산모(today:)는 보내지 않습니다. 관리자일 때만 호출하고, 실패·미배포면 큐를 유지해 나중에 재시도합니다. -->
+       · [오늘] 탭 산모(today:)는 보내지 않습니다. 관리자일 때만 호출하고, 실패·미배포면 큐를 유지해 나중에 재시도합니다. -->
   <!-- v79.3 (2026-12-23): [교육·문의] [보낼 문자] 초기화·변형 버그 수정
        · eduBaseTokens_/eduSwapDates_ 가 연도가 붙은 날짜('2027년 1월' · '2026년 12월' · '26년 1월')를 건드리지 않고 원형 그대로 보호합니다.
        · 단독 'N월' 치환은 'N월 교육일정/교육 안내' 처럼 교육 일정 문맥일 때만 기준 달로 맞추고, 제목·모집월 같은 일반 N월은 그대로 둡니다.
@@ -77,14 +77,10 @@
        · 이미 붙어 있는 끝인사(빈 줄 뒤의 끝인사 줄, 같은 줄 끝에 붙은 끝인사)는 떼어 내고 다시 붙여
          여러 번 적용해도 빈 줄이 늘지 않고, 문항 줄과는 반드시 '\n\n' 으로 분리됩니다.
        · 끝의 '■ … :' 서식 칸(교육 안내문 회신 양식)은 기존대로 끝인사 뒤에 그대로 둡니다. -->
-  <!-- v79.5 (2026-12-23 순희 님 선택 · 위젯 앱 v2.29): MMS 사진 시험 — 010-7689-2779 전용 1통
+  <!-- v79.5 (2026-12-23 순희 님 선택 · 위젯 앱 v2.29): MMS 사진 첨부 기반 마련 (v79.7 에서 본발송으로 승격)
        · 앱 v2.29+ 의 window.GaonnuriSms.pickMmsImage 가 있을 때만 켜집니다(일반 브라우저·옛 앱은 그대로).
-       · [일괄 문자 보내기] 시트(오늘·기타)의 [테스트 발송 (010-7689-2779)] 근처에 [🖼 사진 첨부 (MMS 시험)] 버튼 +
-         썸네일/용량 표시 + [제거] 버튼을 보여 줍니다(사진은 앱이 긴 변 1280px 이하 · 300KB 이하 JPEG 로 줄여 보관).
-       · 사진이 첨부된 상태에서 [테스트 발송 (010-7689-2779)]을 누르면 window.GaonnuriSms.sendMmsTest('010-7689-2779', body)
-         로 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송] → 결과 대화상자). 사진이 없으면 기존 LMS 테스트 발송 그대로.
-       · 일반 다중 발송([선택한 N명에게 발송])은 사진이 붙어 있으면 안전 차단 —
-         "사진 첨부(MMS)는 현재 010-7689-2779 테스트 발송 전용입니다. 사진을 제거하고 글자(LMS)로 보낼까요?" 확인 후에만 진행. -->
+       · 사진은 앱이 긴 변 1280px 이하 · 300KB 이하 JPEG 로 줄여 보관하고, 웹은 썸네일·용량·[제거]를 보여 줍니다.
+       · v79.7 부터: 사진을 붙인 상태에서 [선택한 N명에게 발송]을 누르면 confirmBatch의 useMms: true 로 단체 MMS 발송. -->
   <!-- v79.6 (2026-12-23 순희 님 직접 지시): [종료] 탭 '👥 전체 관리사' 카테고리 + 전체 관리사 단체 문자
        "오늘앱 종료탭에 우리 관리사 전체를 볼수 있는 카테고리를 만들어줘 / 목적은 단체문자발송이야"
        "관리사는 매번 추가되니까 일회성으로 받아오면 안돼 / 시트에 직접 연결하는 방법을 찾아"
@@ -97,10 +93,22 @@
          지사 칩(데이터에서 동적으로 뽑음 + 지역없음) · 줄마다 이름·지역 배지·상태 배지·전화번호(없으면 흐리게)·[📞]/[💬] 단건 버튼.
        · [📮 일괄 문자 보내기] 시트: 기존 일괄 문자 시트의 스타일·안전장치·브리지(window.GaonnuriSms.confirmBatch)를 그대로 씁니다.
          문구는 관리사 단체 문자 전용 localStorage(gn_cg_msg_v1)에 자동 저장 — [오늘]·교육 안내 문구와 섞이지 않습니다.
-         {이름} 치환 · 끝인사 변형(v79.4 \n\n) · 테스트 발송(010-7689-2779) · v79.5 MMS 사진 시험 가드 그대로.
+         {이름} 치환 · 끝인사 변형(v79.4 \n\n) · v79.7 MMS 사진 첨부(useMms) · 새 발송 회차·문구 보관함·발송 이력.
          번호 없음·번호 오류·중복 번호는 체크 불가, 퇴사·미계약·발송 완료는 기본 체크 해제(경고 배지) + 수동 체크 가능.
          전체 선택/해제 · 근무자만 선택 · 미발송자만 선택 · 상태/지사 필터를 시트에서도 그대로 반영.
-         발송 키는 'cg:bulk:YYYY-MM-DD' (단건은 'cg:single') — edu:* 가 아니므로 markEduSmsSent(기타 탭 H열)를 부르지 않습니다. -->
+         v79.7: 발송 키는 'cg:bulk:<roundId>' (단건은 'cg:single') — edu:* 가 아니므로 markEduSmsSent(기타 탭 H열)를 부르지 않습니다. -->
+  <!-- v79.7 (2026-12-23 순희 님 직접 지시): "관리사 단체 문구에 이미지도 넣을 수 있게 해주고 이제 테스트발송 관련된건 지워도 될것 같아"
+       + 순희 님 선택 카드: "✨ '새 발송 회차' 나누기 + 문구 보관함 + 발송 이력 보기 (추천)" · 추가 지시: "교육생 발송도 마찬가지야"
+       · MMS(사진 + 글) 본발송 — 앱 v2.30(confirmBatch useMms: true)과 함께, 사진을 붙이면 [선택한 N명에게 발송]이 그대로
+         단체 MMS 로 나갑니다(사진 첨부 상태의 차단 경고 제거). 버튼 라벨 [🖼 사진 첨부 (MMS)], 전송 방식에 'MMS (사진 + 글 · 장문 포함)' 표시.
+       · 옛 1건 확인 버튼·번호 안내·옛 키 분기·앱의 옛 1건 MMS 호출을 세 시트([오늘]·[기타]·[종료] 전체 관리사) 모두에서 제거.
+       · 새 발송 회차 — 관리사 단체 문자(cgsms)는 gn_cg_round_v1 → 키 'cg:bulk:<roundId>',
+         기타 교육·문의(edusms)는 gn_edu_round_v1 → 키 'edu:bulk:<roundId>' (edu: 접두사라 markEduSmsSent 그대로 동작).
+         시트 상단에 '현재 회차: <제목> (발송완료 N명)' + [새 발송 시작](제목 prompt → 새 roundId → 전원 미발송으로 리셋, 이전 기록은 이력에 보존).
+       · 문구 보관함 — gn_cg_tpls_v1 / gn_edu_tpls_v1 (최대 20개): [📚 보관함] 칩·[+ 현재 문구 저장](같은 제목 덮어쓰기)·불러온 문구 [삭제].
+       · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
+         __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
+       · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -831,6 +839,32 @@
       border:1px solid #dde1dc;background:#fff;text-decoration:none;font-size:13px;color:#2e6b2e;line-height:1}
     .cgrow.quit .cgnm{color:#8a8f8a;font-weight:600}
     .cgempty{padding:14px 2px;font-size:12px;color:#6a6f69}
+    /* ── v79.7 (2026-12-23): 발송 회차 바 · 문구 보관함 · 발송 이력 (cgsms·edusms 공용) ── */
+    .rmtbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 8px;padding:7px 9px;
+      border:1px solid #cfe0c9;border-radius:10px;background:#f4faf2}
+    .rmtinfo{flex:1 1 auto;min-width:0;font-size:11.5px;color:#1f3d18;line-height:1.45;word-break:break-all}
+    .rmtinfo b{font-weight:800;color:#2e6b2e}
+    .histbox{margin:6px 0 2px;padding:7px 8px;border:1px solid #e3e8e2;border-radius:10px;background:#fbfcfb}
+    .histrow{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;padding:4px 0;border-bottom:1px dashed #eef1ed;
+      font-size:11px;color:#3c4043;line-height:1.45}
+    .histrow:last-child{border-bottom:0}
+    .histrow .hdate{flex:0 0 auto;color:#70757a;font-variant-numeric:tabular-nums}
+    .histrow .htitle{font-weight:700;color:#1f3d18}
+    .histrow .hmode{font-size:10px;font-weight:800;border-radius:6px;padding:1px 5px;background:#e8f0fe;color:#1f4b8f}
+    .histrow .hmode.sms{background:#eef0ed;color:#5f6368}
+    .histrow .hcnt{font-variant-numeric:tabular-nums}
+    .histrow .hprev{flex:1 1 100%;color:#70757a;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .histnone{font-size:11px;color:#8a8f8a;padding:2px 0}
+    .tpllib{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:6px 0 5px}
+    .tplnone{font-size:11px;color:#8a8f8a}
+    .tplchips{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+    .tplchipwrap{display:inline-flex;align-items:center;gap:0;border:1px solid #d7e1d4;border-radius:8px;
+      background:#fff;overflow:hidden}
+    .tplchipwrap.on{border-color:#2e7d32;background:#eef7ec}
+    .tplchip{border:0;background:transparent;font-family:inherit;font-size:11px;color:#33502a;padding:4px 7px;line-height:1.3;
+      max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .tpldel{border:0;border-left:1px solid #e3c9c9;background:#fdf1f1;font-family:inherit;font-size:10.5px;color:#a33030;
+      padding:4px 6px;line-height:1.3}
     @keyframes gnRowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion: reduce){
       #list.sliding,.moreanim{transition:none !important}
@@ -1555,7 +1589,6 @@
     var SMS_STATUS = {};              // 키별 발송 상태 캐시: { key: { phone: {s,t,n,e} } }
     var SMS_BUSY = false;             // 더블탭 방지 — 앱 확인/발송 진행 중
     /* ── v79 (2026-12-23 이예찬 님 추가 지시 · 탄야깐 전달) ── */
-    var SMS_TEST_PHONE = '010-7689-2779';     // 테스트 발송 번호
     var SMS_DAILY_KEY = 'gn_sms_daily_v1';
     var SMS_OPTS_KEY = 'gn_sms_opts_v1';
     var SMS_BATCH_LIMIT = 50, SMS_DAILY_LIMIT = 150;
@@ -1570,18 +1603,16 @@
       try { return !!(window.GaonnuriSms && typeof window.GaonnuriSms.confirmBatch === 'function'); }
       catch (e) { return false; }
     }
-    /* ── v79.5 (2026-12-23 순희 님 선택): MMS 사진 시험 — 앱 v2.29+ GaonnuriSms.pickMmsImage 가 있을 때만 ──
-       · 사진이 붙어 있으면 [테스트 발송 (010-7689-2779)] → window.GaonnuriSms.sendMmsTest('010-7689-2779', body) (MMS 1통)
-       · 일반 다중 발송([선택한 N명에게 발송])은 사진 첨부 상태에서 안전 차단 — 제거 확인 후에만 글자(LMS)로 보냅니다. */
-    var MMS_IMG = null;          // 앱이 보관 중인 시험 사진 { name, bytes, thumb }
+    /* ── v79.5~v79.7 (2026-12-23 순희 님 지시): MMS 사진 첨부 — 앱 v2.30+ GaonnuriSms.pickMmsImage 가 있을 때만 ──
+       · 사진을 붙인 상태에서 [선택한 N명에게 발송]을 누르면 confirmBatch 의 useMms: true 로 단체 MMS(사진 + 글) 발송.
+       · 사진이 없으면 useMms: false — 기존대로 SMS(단문) / LMS(장편 1통). 차단 경고 없음(v79.5 안전 차단은 v79.7 에서 제거). */
+    var MMS_IMG = null;          // 앱이 보관 중인 첨부 사진 { name, bytes, thumb }
     var MMS_PICKING = false;     // 사진 고르기 창이 떠 있는 동안 중복 요청 방지
-    var MMS_TEST_AT = 0;         // MMS 시험 버튼 연타 방지(ms)
-    var MMS_BLOCK_MSG = '사진 첨부(MMS)는 현재 010-7689-2779 테스트 발송 전용입니다. 사진을 제거하고 글자(LMS)로 보낼까요?';
     function hasAppMms_() {
       try { return !!(window.GaonnuriSms && typeof window.GaonnuriSms.pickMmsImage === 'function'); }
       catch (e) { return false; }
     }
-    function mmsImgLoad_() {     // 앱이 보관 중인 시험 사진 정보를 다시 읽습니다
+    function mmsImgLoad_() {     // 앱이 보관 중인 첨부 사진 정보를 다시 읽습니다
       if (!hasAppMms_()) { MMS_IMG = null; return null; }
       try {
         var raw = (typeof window.GaonnuriSms.getMmsImageInfo === 'function') ? window.GaonnuriSms.getMmsImageInfo() : '';
@@ -1598,18 +1629,18 @@
       return Math.max(1, Math.round(b / 1024)) + 'KB';
     }
     function smsHasMmsImg_() { return !!(hasAppMms_() && MMS_IMG && Number(MMS_IMG.bytes) > 0); }
-    function mmsImgBarHtml_() {  // [🖼 사진 첨부 (MMS 시험)] 버튼 + 썸네일/용량 + [제거]
+    function mmsImgBarHtml_() {  // [🖼 사진 첨부 (MMS)] 버튼 + 썸네일/용량 + [제거]
       if (!hasAppMms_()) return '';
       if (!MMS_IMG) mmsImgLoad_();
       var h = '<div class="mmsbar" id="mmsBar">' +
-        '<button type="button" class="smsbtn" id="mmsPick">🖼 사진 첨부 (MMS 시험)</button>';
+        '<button type="button" class="smsbtn" id="mmsPick">🖼 사진 첨부 (MMS)</button>';
       if (smsHasMmsImg_()) {
         h += '<span class="mmsinfo">' +
-          (MMS_IMG.thumb ? '<img class="mmsthumb" alt="MMS 시험 사진" src="' + MMS_IMG.thumb + '">' : '') +
+          (MMS_IMG.thumb ? '<img class="mmsthumb" alt="MMS 첨부 사진" src="' + MMS_IMG.thumb + '">' : '') +
           '<span class="mmstxt">' + esc(MMS_IMG.name) + ' · ' + mmsImgKb_(MMS_IMG.bytes) + '</span></span>' +
           '<button type="button" class="smsbtn" id="mmsClear">제거</button>';
       } else {
-        h += '<span class="mmsinfo mmssmall">사진을 붙이면 [테스트 발송]이 MMS 1통으로 나갑니다 · 010-7689-2779 전용</span>';
+        h += '<span class="mmsinfo mmssmall">사진을 붙이면 선택한 사람에게 MMS(사진 + 글)로 나갑니다</span>';
       }
       return h + '</div>';
     }
@@ -1631,17 +1662,12 @@
       mmsSheetRepaint_();
       toast('첨부한 사진을 제거했습니다.');
     }
-    /* 사진 첨부(MMS) 상태에서 일반 다중 발송을 누르면 — 사진 제거 후 글자(LMS)로 보낼지 확인(안전 차단) */
-    function mmsBlockBatchSend_() {
-      if (!smsHasMmsImg_()) return true;
-      var ok = false;
-      try { ok = window.confirm(MMS_BLOCK_MSG); } catch (e) { ok = false; }
-      if (!ok) return false;
-      MMS_IMG = null;
-      try { if (typeof window.GaonnuriSms.clearMmsImage === 'function') window.GaonnuriSms.clearMmsImage(); } catch (e0) {}
-      return true;
+    /* v79.7: 전송 방식 표시 — 사진이 붙어 있으면 MMS(사진 + 글 · 장문 포함) */
+    function smsSendModeText_(body) {
+      if (smsHasMmsImg_()) return 'MMS (사진 + 글 · 장문 포함)';
+      return smsModeText_(body);
     }
-    /* 앱(v2.29+)이 사진 준비를 마치면 window.__gnMmsPicked({ok,name,bytes,thumb[,error]}) 로 알려 줍니다 */
+    /* 앱(v2.30+)이 사진 준비를 마치면 window.__gnMmsPicked({ok,name,bytes,thumb[,error]}) 로 알려 줍니다 */
     window.__gnMmsPicked = function (o) {
       MMS_PICKING = false;
       try {
@@ -1656,6 +1682,299 @@
       mmsSheetRepaint_();
       return 'ok';
     };
+
+    /* ══ v79.7 (2026-12-23 순희 님 선택 · 직접 지시): 새 발송 회차 · 문구 보관함 · 발송 이력 — cgsms·edusms 공용 ══
+       · 저장 키는 관리사(cg) gn_cg_round_v1 · gn_cg_tpls_v1 · gn_cg_hist_v1 / 교육(edu) gn_edu_round_v1 · gn_edu_tpls_v1 · gn_edu_hist_v1 로 격리합니다.
+       · 회차 키: cg → 'cg:bulk:<roundId>' · edu → 'edu:bulk:<roundId>' (edu: 접두사라 markEduSmsSent 그대로 동작).
+       · 발송 이력에는 전화번호·이름 원문을 절대 저장하지 않습니다 — 회차명·일시·인원수·성공/실패 수·MMS 여부·문구 미리보기(40자)만. */
+    var SMS_KIT_KEYS = {
+      cg:  { round: 'gn_cg_round_v1',  tpls: 'gn_cg_tpls_v1',  hist: 'gn_cg_hist_v1' },
+      edu: { round: 'gn_edu_round_v1', tpls: 'gn_edu_tpls_v1', hist: 'gn_edu_hist_v1' }
+    };
+    var SMS_KIT_UI = { cg: { lib: false, hist: false, loaded: '' }, edu: { lib: false, hist: false, loaded: '' } };
+    var SMS_KIT_MAX_TPLS = 20, SMS_KIT_MAX_HIST = 30, SMS_KIT_PREVIEW = 40;
+    function smsKitKind_(kind) { return kind === 'edu' ? 'edu' : 'cg'; }
+    function smsKitKey_(kind, what) { return SMS_KIT_KEYS[smsKitKind_(kind)][what]; }
+    function smsKitRead_(key, dflt) {
+      try { var l = store_('loc'), v = l && l.getItem(key); if (v) { var o = JSON.parse(v); if (o != null) return o; } } catch (e) {}
+      return dflt;
+    }
+    function smsKitWrite_(key, val) {
+      try { var l = store_('loc'); if (l) l.setItem(key, JSON.stringify(val)); } catch (e) {}
+    }
+    function smsKitNowIso_() { try { return new Date().toISOString(); } catch (e) { return ''; } }
+    function smsKitStamp_() {   // 예: 20261223_1718
+      var d = new Date();
+      return d.getFullYear() + pad2_(d.getMonth() + 1) + pad2_(d.getDate()) + '_' + pad2_(d.getHours()) + pad2_(d.getMinutes());
+    }
+    function smsRoundDefaultLabel_() {
+      var tp = todayParts();
+      if (tp) return tp.y + '-' + pad2_(tp.m) + '-' + pad2_(tp.d) + ' 발송';
+      return (smsToday_() || '') + ' 발송';
+    }
+    function smsRoundNewId_(kind) {
+      var hist = smsKitRead_(smsKitKey_(kind, 'hist'), []), used = {}, i;
+      if (hist && hist.length) for (i = 0; i < hist.length; i++) if (hist[i] && hist[i].id) used[hist[i].id] = true;
+      var base = 'r' + smsKitStamp_(), n = 1, id;
+      do { id = base + '_a' + (n++); } while (used[id]);
+      return id;
+    }
+    function smsRoundCreate_(kind, label) {
+      kind = smsKitKind_(kind);
+      var r = {
+        id: smsRoundNewId_(kind),
+        label: String(label == null ? '' : label).trim() || smsRoundDefaultLabel_(),
+        createdAt: smsKitNowIso_()
+      };
+      smsKitWrite_(smsKitKey_(kind, 'round'), r);
+      return r;
+    }
+    function smsRoundLoad_(kind) {
+      kind = smsKitKind_(kind);
+      var r = smsKitRead_(smsKitKey_(kind, 'round'), null);
+      if (!r || !r.id) { r = smsRoundCreate_(kind, ''); return r; }
+      if (!r.label) r.label = smsRoundDefaultLabel_();
+      return r;
+    }
+    function smsBulkKey_(kind) {
+      kind = smsKitKind_(kind);
+      return (kind === 'edu' ? 'edu:bulk:' : 'cg:bulk:') + smsRoundLoad_(kind).id;
+    }
+    function smsRoundKeyKind_(key) {   // 'cg:bulk:<id>' · 'edu:bulk:<id>' → { kind, id }, 아니면 null
+      var m = /^(cg|edu):bulk:(.+)$/.exec(String(key == null ? '' : key));
+      return m ? { kind: m[1], id: m[2] } : null;
+    }
+    function smsKitModalKind_() {
+      if (MODAL && MODAL.kind === 'edusms') return 'edu';
+      if (MODAL && MODAL.kind === 'cgsms') return 'cg';
+      return '';
+    }
+    function smsKitRepaint_(kind) {
+      kind = smsKitKind_(kind);
+      if (kind === 'edu') { if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); }
+      else { if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_(); }
+    }
+    /* ── 새 발송 회차 ── */
+    function smsRoundStartNew_(kind) {
+      kind = smsKitKind_(kind);
+      var title = null;
+      try { title = window.prompt('새 발송 회차 제목을 입력하세요 (예: 1월 급여 안내)', smsRoundDefaultLabel_()); }
+      catch (e) { title = null; }
+      if (title == null) return false;   // 취소 — 회차를 바꾸지 않습니다
+      var r = smsRoundCreate_(kind, title);
+      SMS_WARN = null;
+      try { delete SMS_STATUS[smsBulkKey_(kind)]; } catch (e1) {}
+      if (kind === 'cg') {
+        CG_SMS_SEL = {};
+        SMS_KIT_UI.cg.hist = false;
+        cgSmsSetSel_('unsent');   // 새 회차 — 전원 미발송으로 리셋되어 다시 고를 수 있습니다
+        cgSmsSheetPaint_();
+      } else {
+        EDU_SMS_SEL = {};
+        SMS_KIT_UI.edu.hist = false;
+        eduSmsSheetPaint_();
+      }
+      toast('새 발송 회차: ' + r.label + ' — 이전 회차 기록은 발송 이력에 남습니다.');
+      return true;
+    }
+    function smsRoundBarHtml_(kind, sentN) {
+      kind = smsKitKind_(kind);
+      var r = smsRoundLoad_(kind), ui = SMS_KIT_UI[kind];
+      return '<div class="rmtbar" id="' + kind + 'RoundBar">' +
+        '<span class="rmtinfo">현재 회차: <b>' + esc(r.label) + '</b> (발송완료 ' + (Number(sentN) || 0) + '명)</span>' +
+        '<button type="button" class="smsbtn" id="' + kind + 'RoundNew">새 발송 시작</button>' +
+        '<button type="button" class="smsbtn" id="' + kind + 'HistBtn">🕘 발송 이력' + (ui.hist ? ' 닫기' : '') + '</button>' +
+      '</div>';
+    }
+    function smsRoundHistHtml_(kind) {
+      kind = smsKitKind_(kind);
+      if (!SMS_KIT_UI[kind].hist) return '';
+      var hist = smsHistLoad_(kind), h = '<div class="histbox" id="' + kind + 'HistBox">';
+      if (!hist.length) return h + '<div class="histnone">발송 이력이 없습니다.</div></div>';
+      for (var i = 0; i < hist.length; i++) {
+        var e = hist[i] || {};
+        var when = String(e.createdAt || '').replace('T', ' ').slice(0, 16);
+        h += '<div class="histrow">' +
+          '<span class="hdate">' + esc(when) + '</span>' +
+          '<span class="htitle">' + esc(e.label || '(제목 없음)') + '</span>' +
+          '<span class="hmode' + (e.useMms ? '' : ' sms') + '">' + (e.useMms ? 'MMS' : 'SMS') + '</span>' +
+          '<span class="hcnt">성공 ' + (Number(e.ok) || 0) + ' · 실패 ' + (Number(e.fail) || 0) +
+            (Number(e.total) ? ' / ' + (Number(e.total) || 0) + '명' : '') + '</span>' +
+          (e.preview ? '<span class="hprev">' + esc(e.preview) + '</span>' : '') +
+        '</div>';
+      }
+      return h + '</div>';
+    }
+    /* ── 문구 보관함 (최대 20개 · 같은 제목이면 덮어쓰기) ── */
+    function smsTplLibLoad_(kind) {
+      var arr = smsKitRead_(smsKitKey_(kind, 'tpls'), []);
+      return (arr && typeof arr.length === 'number') ? arr : [];
+    }
+    function smsTplLibWrite_(kind, arr) {
+      if (arr.length > SMS_KIT_MAX_TPLS) arr = arr.slice(arr.length - SMS_KIT_MAX_TPLS);
+      smsKitWrite_(smsKitKey_(kind, 'tpls'), arr);
+    }
+    function smsTplLibAdd_(kind, title, body) {
+      kind = smsKitKind_(kind);
+      title = String(title == null ? '' : title).trim();
+      body = String(body == null ? '' : body);
+      if (!title) return null;
+      var arr = smsTplLibLoad_(kind), now = smsKitNowIso_(), found = -1, i;
+      for (i = 0; i < arr.length; i++) if (String(arr[i].title || '').trim() === title) { found = i; break; }
+      if (found >= 0) {
+        arr[found].body = body;
+        arr[found].updatedAt = now;
+        smsTplLibWrite_(kind, arr);
+        return arr[found];
+      }
+      var rec = { id: 't' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36), title: title, body: body, updatedAt: now };
+      arr.push(rec);
+      smsTplLibWrite_(kind, arr);
+      return rec;
+    }
+    function smsTplLibDelete_(kind, id) {
+      kind = smsKitKind_(kind);
+      var arr = smsTplLibLoad_(kind), out = [], i;
+      for (i = 0; i < arr.length; i++) if (String(arr[i].id) !== String(id)) out.push(arr[i]);
+      smsTplLibWrite_(kind, out);
+      if (SMS_KIT_UI[kind].loaded === String(id)) SMS_KIT_UI[kind].loaded = '';
+      return out;
+    }
+    function smsKitTplEl_(kind) { return document.getElementById(kind === 'edu' ? 'eduSmsTpl' : 'cgSmsTpl'); }
+    function smsKitTplCurrent_(kind) {
+      var el = smsKitTplEl_(kind);
+      if (el) return String(el.value || '');
+      return kind === 'edu' ? String(eduSmsTpl_()) : String(cgTplLoad_());
+    }
+    function smsKitTplSaveMain_(kind, body) {
+      if (kind === 'edu') { try { eduSaveTpl_(body); } catch (e) {} }
+      else { try { cgTplSave_(body); } catch (e) {} }
+    }
+    function smsTplLibHtml_(kind) {
+      kind = smsKitKind_(kind);
+      var arr = smsTplLibLoad_(kind), ui = SMS_KIT_UI[kind], loaded = String(ui.loaded || ''), i;
+      var h = '<div class="tpllib" id="' + kind + 'TplLib">' +
+        '<button type="button" class="smsbtn" id="' + kind + 'TplLibBtn">📚 보관함' + (arr.length ? ' (' + arr.length + ')' : '') + '</button>' +
+        '<button type="button" class="smsbtn" id="' + kind + 'TplSaveBtn">+ 현재 문구 저장</button>';
+      if (ui.lib) {
+        if (!arr.length) {
+          h += '<span class="tplnone">저장된 문구가 없습니다. [+ 현재 문구 저장]으로 보관해 보세요.</span>';
+        } else {
+          h += '<div class="tplchips" id="' + kind + 'TplChips">';
+          for (i = 0; i < arr.length; i++) {
+            var t = arr[i] || {}, on = loaded && String(t.id) === loaded;
+            h += '<span class="tplchipwrap' + (on ? ' on' : '') + '">' +
+              '<button type="button" class="tplchip" data-tplpick="' + esc(t.id) + '" title="' + esc(t.title) + '">' + esc(t.title) + '</button>' +
+              (on ? '<button type="button" class="tpldel" data-tpldel="' + esc(t.id) + '" title="이 문구 삭제">삭제</button>' : '') +
+            '</span>';
+          }
+          h += '</div>';
+        }
+      }
+      return h + '</div>';
+    }
+    function smsTplLibToggle_(kind) { kind = smsKitKind_(kind); SMS_KIT_UI[kind].lib = !SMS_KIT_UI[kind].lib; smsKitRepaint_(kind); }
+    function smsTplLibSaveCurrent_(kind) {
+      kind = smsKitKind_(kind);
+      var body = smsKitTplCurrent_(kind);
+      if (!String(body).trim()) { toast('저장할 문구가 비어 있습니다.'); return; }
+      var title = null;
+      try { title = window.prompt('보관함에 저장할 문구 제목을 입력하세요 (예: 12월 급여 안내)', ''); } catch (e) { title = null; }
+      if (title == null) return;
+      title = String(title).trim();
+      if (!title) { toast('제목을 입력해 주세요.'); return; }
+      var rec = smsTplLibAdd_(kind, title, body);
+      if (rec) { SMS_KIT_UI[kind].loaded = String(rec.id); SMS_KIT_UI[kind].lib = true; }
+      smsKitRepaint_(kind);
+      toast('보관함에 저장했습니다: ' + title);
+    }
+    function smsTplLibPick_(kind, id) {
+      kind = smsKitKind_(kind);
+      var arr = smsTplLibLoad_(kind), t = null, i;
+      for (i = 0; i < arr.length; i++) if (String(arr[i].id) === String(id)) { t = arr[i]; break; }
+      if (!t) return;
+      var el = smsKitTplEl_(kind);
+      if (el) el.value = t.body;
+      smsKitTplSaveMain_(kind, t.body);   // gn_cg_msg_v1 / gn_edu_tpl_v1 에도 바로 반영
+      SMS_KIT_UI[kind].loaded = String(t.id);
+      smsKitRepaint_(kind);
+      toast('보관함 문구를 불러왔습니다: ' + t.title);
+    }
+    function smsTplLibDeleteAsk_(kind, id) {
+      kind = smsKitKind_(kind);
+      var arr = smsTplLibLoad_(kind), t = null, i;
+      for (i = 0; i < arr.length; i++) if (String(arr[i].id) === String(id)) { t = arr[i]; break; }
+      if (!t) return;
+      var ok = false;
+      try { ok = window.confirm('보관함에서 "' + t.title + '" 문구를 삭제할까요?'); } catch (e) { ok = false; }
+      if (!ok) return;
+      smsTplLibDelete_(kind, id);
+      smsKitRepaint_(kind);
+      toast('보관함 문구를 삭제했습니다.');
+    }
+    /* ── 발송 이력 (최근 30회차 · 집계만 — 전화번호·이름 원문 없음) ── */
+    function smsHistLoad_(kind) {
+      var arr = smsKitRead_(smsKitKey_(kind, 'hist'), []);
+      return (arr && typeof arr.length === 'number') ? arr : [];
+    }
+    function smsHistWrite_(kind, arr) {
+      if (arr.length > SMS_KIT_MAX_HIST) arr = arr.slice(0, SMS_KIT_MAX_HIST);   // 최신이 앞
+      smsKitWrite_(smsKitKey_(kind, 'hist'), arr);
+    }
+    function smsHistPreview_(text) {
+      var line = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n')[0].trim();
+      return line.slice(0, SMS_KIT_PREVIEW);
+    }
+    function smsHistUpsert_(kind, item) {   // confirmBatch 직전에 회차 항목 생성/갱신
+      kind = smsKitKind_(kind);
+      var id = String((item && item.id) || ''), arr = smsHistLoad_(kind), i, e = null;
+      if (!id) return null;
+      for (i = 0; i < arr.length; i++) if (arr[i] && String(arr[i].id) === id) { e = arr[i]; break; }
+      if (!e) {
+        e = { id: id, label: '', createdAt: smsKitNowIso_(), total: 0, ok: 0, fail: 0, useMms: false, preview: '' };
+        arr.unshift(e);
+      }
+      if (item.label) e.label = String(item.label);
+      e.total = Number(item.total) || 0;
+      e.useMms = !!item.useMms;
+      e.preview = smsHistPreview_(item.preview || '');
+      if (item.createdAt) e.createdAt = item.createdAt;
+      smsHistWrite_(kind, arr);
+      return e;
+    }
+    function smsHistSyncKey_(kind, key) {   // 발송 상태 맵에서 ok/fail 집계를 다시 셉니다 (전화번호는 저장하지 않음)
+      var rk = smsRoundKeyKind_(key);
+      if (!rk || rk.kind !== smsKitKind_(kind)) return;
+      var map = SMS_STATUS[key] || {}, ok = 0, fail = 0, p;
+      for (p in map) {
+        if (!Object.prototype.hasOwnProperty.call(map, p)) continue;
+        var r = map[p];
+        if (r && r.s === 'sent') ok++; else if (r && r.s === 'failed') fail++;
+      }
+      var arr = smsHistLoad_(kind), hit = false, i;
+      for (i = 0; i < arr.length; i++) {
+        if (arr[i] && String(arr[i].id) === rk.id) { arr[i].ok = ok; arr[i].fail = fail; hit = true; break; }
+      }
+      if (hit) smsHistWrite_(kind, arr);
+    }
+    function smsHistToggle_(kind) { kind = smsKitKind_(kind); SMS_KIT_UI[kind].hist = !SMS_KIT_UI[kind].hist; smsKitRepaint_(kind); }
+    function smsKitRoundOfKind_(kind) { return smsRoundLoad_(smsKitKind_(kind)); }
+    function smsTplLibEvent_(ev) {
+      var t = ev.target;
+      if (!t || !t.getAttribute) return false;
+      var kind = smsKitModalKind_();
+      if (!kind) return false;
+      var id;
+      if (t.id === kind + 'RoundNew') { smsRoundStartNew_(kind); return true; }
+      if (t.id === kind + 'HistBtn') { smsHistToggle_(kind); return true; }
+      if (t.id === kind + 'TplLibBtn') { smsTplLibToggle_(kind); return true; }
+      if (t.id === kind + 'TplSaveBtn') { smsTplLibSaveCurrent_(kind); return true; }
+      id = t.getAttribute('data-tplpick');
+      if (id) { smsTplLibPick_(kind, id); return true; }
+      id = t.getAttribute('data-tpldel');
+      if (id) { smsTplLibDeleteAsk_(kind, id); return true; }
+      return false;
+    }
     function smsDigits_(phone) { return String(phone == null ? '' : phone).replace(/[^0-9]/g, ''); }
     function smsFmtPhone_(phone) {
       var n = smsDigits_(phone);
@@ -1933,7 +2252,7 @@
       SMS_BUSY = false;
       MODAL = { kind: 'sms', key: 'sheet' };
       smsReloadStatus_();
-      mmsImgLoad_();   // v79.5: MMS 시험 사진 상태(앱이 보관 중인 사진)
+      mmsImgLoad_();   // v79.5: MMS 첨부 사진 상태(앱이 보관 중인 사진)
       smsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
@@ -2016,15 +2335,14 @@
         '<div class="smactions">' +
           '<button type="button" class="smsbtn primary" id="smsSend"' + (selN && !SMS_BUSY ? '' : ' disabled') + '>' +
             (SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
-          '<button type="button" class="smsbtn" id="smsTest"' + (SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
-        mmsImgBarHtml_() +   // v79.5: MMS 사진 시험 — [🖼 사진 첨부 (MMS 시험)] + 썸네일/용량 + [제거]
+        mmsImgBarHtml_() +   // v79.7: MMS 사진 첨부 — [🖼 사진 첨부 (MMS)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. ' +
           '이미 발송 완료인 사람과 중복 번호는 자동으로 빠지며, 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
           '장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
         (smsShortUrlWarn_(smsBodyTpl_()) ? '<div class="smswarn">' + esc(SMS_SHORT_URL_WARN) + '</div>' : '') +
-        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsModeText_(smsBodyFor_({ caregiver: '테스트' }, smsBodyTpl_()))) +
+        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsSendModeText_(smsBodyFor_({ caregiver: '테스트' }, smsBodyTpl_()))) +
           ' · 스팸 방지: 6~10초 랜덤 간격, 15~20건마다 10분 휴식 · 예상 소요 시간 ' + smsEstimateText_(selN) +
           ' · 오늘 발송 ' + smsDailyCount_() + '건 / 하루 권장 ' + SMS_DAILY_LIMIT + '건' +
           (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
@@ -2034,7 +2352,8 @@
       SMS_BUSY = true;
       smsSheetPaint_();   // 버튼 즉시 비활성화(더블탭 방지)
       try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: smsKey_(), template: tpl, items: items }));
+        // v79.7: 사진이 붙어 있으면 useMms: true (단체 MMS), 없으면 useMms: false (SMS/LMS 1통)
+        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: smsKey_(), template: tpl, items: items, useMms: smsHasMmsImg_() }));
       } catch (e) {
         SMS_BUSY = false;
         smsSheetPaint_();
@@ -2043,7 +2362,6 @@
     }
     function smsSendSelected_() {
       if (SMS_BUSY || !hasAppSms_()) return;
-      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단 — 제거 확인 후 글자(LMS)로
       var rows = smsCandidates_();
       var tplEl = document.getElementById('smsTpl');
       var tpl = tplEl ? String(tplEl.value || '').trim() || DEFAULT_MSG : smsBodyTpl_();
@@ -2054,7 +2372,7 @@
         var body0 = smsBodyFor_(r.it, tpl);
         if (SMS_NAME_SWAP) body0 = smsApplyName_(body0, r.it, true);          // v79: 이름 치환(선택)
         if (SMS_END_VAR) body0 = smsApplyEnding_(body0, r.idx);             // v79: 끝인사 변형(선택)
-        if (smsMode_(body0) === 'TOO_LONG') longN++;
+        if (!smsHasMmsImg_() && smsMode_(body0) === 'TOO_LONG') longN++;    // v79.7: MMS 는 장문 포함
         items.push({ id: String(r.idx), name: r.it.caregiver || '', mother: r.it.mother || '',
                      phone: r.it.phone || '', body: body0 });
       }
@@ -2070,34 +2388,6 @@
         return;
       }
       smsConfirmBatch_(items, tpl);
-    }
-    /* v79: 테스트 발송 — 010-7689-2779 로 1건(확인 모달 거침, 이미 발송 완료여도 다시 시험 가능) */
-    function smsSendTest_() {
-      if (SMS_BUSY || !hasAppSms_()) return;
-      var tplEl = document.getElementById('smsTpl');
-      var tpl = tplEl ? String(tplEl.value || '').trim() || DEFAULT_MSG : smsBodyTpl_();
-      var body = smsBodyFor_({ caregiver: '테스트', mother: '' }, tpl);
-      if (SMS_NAME_SWAP) body = smsApplyName_(body, { caregiver: '테스트' }, true);
-      if (SMS_END_VAR) body = smsApplyEnding_(body, 0);
-      if (smsShortUrlWarn_(body)) toast(SMS_SHORT_URL_WARN);
-      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송])
-        var mmsAt = Date.now();
-        if (mmsAt - MMS_TEST_AT < 1200) return;
-        MMS_TEST_AT = mmsAt;
-        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body); }
-        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
-        return;
-      }
-      SMS_BUSY = true;
-      smsSheetPaint_();
-      try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: 'test:' + smsToday_(), template: tpl, test: true,
-          items: [{ id: 'test', name: '테스트', mother: '', phone: SMS_TEST_PHONE, body: body }] }));
-      } catch (e) {
-        SMS_BUSY = false;
-        smsSheetPaint_();
-        toast('앱에 문자 발송을 요청하지 못했어요.');
-      }
     }
     /* 앱이 보내는 발송 진행·결과 이벤트(window.__gnSmsEvent) */
     window.__gnSmsEvent = function (ev) {
@@ -2127,8 +2417,9 @@
           if (ev.phone) {
             SMS_STATUS[key][smsDigits_(ev.phone)] = { s: ev.type === 'sent' ? 'sent' : 'failed', t: Date.now(), n: ev.name || '', e: ev.error || '' };
           }
-          if (ev.type === 'sent' && String(key).indexOf('test:') !== 0) smsDailyAdd_(1);   // v79: 하루 발송 건수
+          if (ev.type === 'sent') smsDailyAdd_(1);   // v79: 하루 발송 건수
           if (ev.type === 'sent' && eduSyncIsEduKey_(key)) eduSyncSchedule_();   // v79.2: 기타 탭 H열 '문자발송' 기록(교육·문의만)
+          var rkEv = smsRoundKeyKind_(key); if (rkEv) smsHistSyncKey_(rkEv.kind, key);   // v79.7: 발송 이력 ok/fail 자동 갱신
           if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
           if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
           if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();   // v79.6: 전체 관리사 단체 문자(cg: 키는 eduSync 대상 아님)
@@ -2140,6 +2431,7 @@
           if (ev.type === 'done') {
             SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false;
             smsReloadStatus_(key);
+            var rkDone = smsRoundKeyKind_(key); if (rkDone) smsHistSyncKey_(rkDone.kind, key);   // v79.7: 완료 시 이력 집계 확정
             if (ev.failed > 0) toast('문자 발송 완료 ' + ev.sent + '명 · 실패 ' + ev.failed + '명');
             else if (ev.stopped) toast('문자 발송 중지됨 · 완료 ' + ev.sent + '명');
             else if (ev.sent > 0) toast('문자 발송 완료 ' + ev.sent + '명');
@@ -2183,7 +2475,7 @@
       { k: 'quit', lbl: '퇴사·미계약' }
     ];
     function cgStr_(v) { return String(v == null ? '' : v).trim(); }
-    function cgBulkKey_() { return 'cg:bulk:' + smsToday_(); }
+    function cgBulkKey_() { return smsBulkKey_('cg'); }   // v79.7: cg:bulk:<roundId> — 새 발송 회차마다 따로 기록
     function cgSingleKey_() { return 'cg:single'; }
     function cgSmsStatusMap_() { return smsStatus_(cgBulkKey_()); }
     function cgGroup_(st) {
@@ -2457,6 +2749,8 @@
       if (SMS_END_VAR) testBody = smsApplyEnding_(testBody, 0);
       box.innerHTML =
         '<h2>📮 전체 관리사 일괄 문자 발송</h2>' +
+        smsRoundBarHtml_('cg', c.sent) +   // v79.7: 현재 회차 바 + [새 발송 시작] + [🕘 발송 이력]
+        smsRoundHistHtml_('cg') +          // v79.7: 최근 발송 회차 목록(집계만)
         '<div class="meta">[종료] 탭 전체 관리사 · 전체 ' + c.all + '명 · 미발송 ' + c.unsent +
           ' · 발송 완료 ' + c.sent + (c.excl ? ' · 퇴사·미계약 ' + c.excl : '') +
           (c.dup ? ' · 중복 ' + c.dup : '') + (c.bad ? ' · 번호 없음/오류 ' + c.bad : '') + '</div>' +
@@ -2472,6 +2766,7 @@
         '<div class="cgcnt" id="cgSmsShown">' + esc(cgShownText_(vr.length)) + '</div>' +
         '<div class="smslist" id="cgSmsList">' + cgSmsSheetListHtml_() + '</div>' +
         '<div class="mlbl" style="margin-top:10px"><span>관리사 단체 문자 문구</span><span class="mhint">{이름} 치환 · 이 기기에 자동 저장</span></div>' +
+        smsTplLibHtml_('cg') +   // v79.7: [📚 보관함] · [+ 현재 문구 저장] · 보관 문구 칩
         '<textarea class="smtpl" id="cgSmsTpl">' + esc(tpl) + '</textarea>' +
         '<div class="smsopts">' +
           '<label><input type="checkbox" id="smsNameSwap"' + (SMS_NAME_SWAP ? ' checked' : '') + '><span>이름 치환 (토큰이 없을 때 인사말 추가)</span></label>' +
@@ -2483,15 +2778,14 @@
         '<div class="smactions">' +
           '<button type="button" class="smsbtn primary" id="cgSmsSend"' + (selN && !CG_SMS_BUSY ? '' : ' disabled') + '>' +
             (CG_SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
-          '<button type="button" class="smsbtn" id="cgSmsTest"' + (CG_SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
         mmsImgBarHtml_() +
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">번호 없음·번호 오류·중복 번호는 체크할 수 없고, 퇴사·미계약·발송 완료는 기본 체크 해제입니다(필요하면 직접 체크). ' +
           '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 이미 발송 완료인 사람과 중복 번호는 앱에서 자동으로 빠지며, ' +
-          '성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. 장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
+          '성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. 장문은 나누지 않고 LMS 1건으로만 보냅니다(사진 첨부 시 MMS).</p>' +
         (smsShortUrlWarn_(testBody) ? '<div class="smswarn">' + esc(SMS_SHORT_URL_WARN) + '</div>' : '') +
-        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsModeText_(testBody)) +
+        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsSendModeText_(testBody)) +
           ' · 스팸 방지: 6~10초 랜덤 간격, 15~20건마다 10분 휴식 · 예상 소요 시간 ' + smsEstimateText_(selN) +
           ' · 오늘 발송 ' + smsDailyCount_() + '건 / 하루 권장 ' + SMS_DAILY_LIMIT + '건' +
           (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
@@ -2508,18 +2802,24 @@
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
       CG_SMS_BUSY = false; SMS_WARN = null;
+      SMS_KIT_UI.cg.lib = false; SMS_KIT_UI.cg.hist = false; SMS_KIT_UI.cg.loaded = '';
+      smsRoundLoad_('cg');   // v79.7: 활성 회차가 없으면 지금 만듭니다
       try { delete SMS_STATUS[cgBulkKey_()]; } catch (e) {}
       MODAL = { kind: 'cgsms', key: 'sheet' };
-      mmsImgLoad_();   // v79.5: MMS 사진 시험 상태
+      mmsImgLoad_();   // v79.5: MMS 사진 첨부 상태
       cgSmsSetSel_('unsent');   // 기본: 지금 필터에 보이는 발송 가능·미발송 대상(퇴사·미계약 제외) 자동 체크
       cgSmsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
     function cgSmsConfirm_(items, tpl) {
       CG_SMS_BUSY = true;
+      var round = smsRoundLoad_('cg');   // v79.7: 현재 회차를 발송 이력에 생성/갱신 (전화번호·이름은 저장하지 않음)
+      smsHistUpsert_('cg', { id: round.id, label: round.label, createdAt: round.createdAt,
+        total: items.length, useMms: smsHasMmsImg_(), preview: tpl || '' });
       cgSmsSheetPaint_();
       try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: cgBulkKey_(), template: tpl, items: items }));
+        // v79.7: 사진이 붙어 있으면 useMms: true (단체 MMS · 사진 + 글), 없으면 useMms: false (SMS/LMS 1통)
+        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: cgBulkKey_(), template: tpl, items: items, useMms: smsHasMmsImg_() }));
       } catch (e) {
         CG_SMS_BUSY = false;
         cgSmsSheetPaint_();
@@ -2528,7 +2828,6 @@
     }
     function cgSmsSendSelected_() {
       if (CG_SMS_BUSY || !hasAppSms_()) return;
-      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단
       var rows = cgCandidates_(), tplEl = document.getElementById('cgSmsTpl');
       var tpl = tplEl ? (String(tplEl.value || '').trim() || CG_DEFAULT_MSG) : (String(cgTplLoad_()).trim() || CG_DEFAULT_MSG);
       var items = [], longN = 0;
@@ -2537,7 +2836,7 @@
         if (!CG_SMS_SEL[r.idx] || !cgSelectable_(r)) continue;
         var body0 = cgBodyFor_(r, tpl);
         if (SMS_END_VAR) body0 = smsApplyEnding_(body0, r.idx);   // v79.4: 끝인사는 빈 줄 하나 두고 \n\n
-        if (smsMode_(body0) === 'TOO_LONG') longN++;
+        if (!smsHasMmsImg_() && smsMode_(body0) === 'TOO_LONG') longN++;   // v79.7: MMS 는 장문 포함
         items.push({ id: String(r.idx), name: r.name || '', mother: '', phone: r.phoneRaw || '', body: body0 });
       }
       if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
@@ -2551,33 +2850,6 @@
       }
       cgSmsConfirm_(items, tpl);
     }
-    function cgSmsTest_() {
-      if (CG_SMS_BUSY || !hasAppSms_()) return;
-      var tplEl = document.getElementById('cgSmsTpl');
-      var tpl = tplEl ? (String(tplEl.value || '').trim() || CG_DEFAULT_MSG) : (String(cgTplLoad_()).trim() || CG_DEFAULT_MSG);
-      var body0 = cgBodyFor_({ name: '테스트' }, tpl);
-      if (SMS_END_VAR) body0 = smsApplyEnding_(body0, 0);
-      if (smsShortUrlWarn_(body0)) toast(SMS_SHORT_URL_WARN);
-      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험
-        var mmsAt = Date.now();
-        if (mmsAt - MMS_TEST_AT < 1200) return;
-        MMS_TEST_AT = mmsAt;
-        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body0); }
-        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
-        return;
-      }
-      CG_SMS_BUSY = true;
-      cgSmsSheetPaint_();
-      try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: 'test:' + smsToday_(), template: tpl, test: true,
-          items: [{ id: 'test', name: '테스트', mother: '', phone: SMS_TEST_PHONE, body: body0 }] }));
-      } catch (e) {
-        CG_SMS_BUSY = false;
-        cgSmsSheetPaint_();
-        toast('앱에 문자 발송을 요청하지 못했어요.');
-      }
-    }
-
     /* ── 화면 그리기 ── */
     /* v20: 체크박스 한 칸 — 보기 전용이면 같은 ☑/☐ 모양 그대로, 누를 수만 없게(disabled). */
     function chkHtml(it, idx) {
@@ -4186,11 +4458,12 @@
       var d = eduBaseDate_(it);
       return 'edu:' + d.getFullYear() + '-' + eduPad_(d.getMonth() + 1);
     }
+    function eduBulkKey_() { return smsBulkKey_('edu'); }   // v79.7: edu:bulk:<roundId> — edu: 접두사라 markEduSmsSent 대상
     function eduLocalSent_(it) {
       try {
         var n = String((it && it.phone) || '').replace(/[^0-9]/g, '');
         if (!n) return false;
-        var keys = [eduKeyOf_(it), 'edu:bulk:' + smsToday_()];
+        var keys = [eduKeyOf_(it), eduBulkKey_()];   // v79.7: 현재 회차(edu:bulk:<roundId>) 기준
         for (var i = 0; i < keys.length; i++) {
           var m = smsStatus_(keys[i]);
           if (m && m[n] && m[n].s === 'sent') return true;
@@ -4542,8 +4815,10 @@
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
       EDU_SMS_SEL = {}; EDU_SMS_SF = 'all'; EDU_SMS_BUSY = false; SMS_WARN = null;
+      SMS_KIT_UI.edu.lib = false; SMS_KIT_UI.edu.hist = false; SMS_KIT_UI.edu.loaded = '';
+      smsRoundLoad_('edu');   // v79.7: 활성 회차가 없으면 지금 만듭니다 (gn_edu_round_v1)
       MODAL = { kind: 'edusms', key: 'sheet' };
-      mmsImgLoad_();   // v79.5: MMS 시험 사진 상태(앱이 보관 중인 사진)
+      mmsImgLoad_();   // v79.5: MMS 사진 첨부 상태(앱이 보관 중인 사진)
       eduSmsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
@@ -4589,6 +4864,8 @@
       if (SMS_END_VAR) testBody = smsApplyEnding_(testBody, 0);
       box.innerHTML =
         '<h2>📮 교육·문의 일괄 문자 발송</h2>' +
+        smsRoundBarHtml_('edu', c.sent) +   // v79.7: 현재 회차(gn_edu_round_v1) + [새 발송 시작] + [🕘 발송 이력]
+        smsRoundHistHtml_('edu') +          // v79.7: 최근 발송 회차 목록(집계만 · 전화번호/이름 미저장)
         '<div class="meta">기타 탭(교육생·교육문의) · 전체 ' + c.all + '명 · 미발송 ' + c.unsent + ' · 발송완료 ' + c.sent +
           (c.scheduled ? ' · 예정 ' + c.scheduled : '') + (c.excluded ? ' · 발송제외 ' + c.excluded : '') +
           (c.bad ? ' · 번호 오류/없음 ' + c.bad : '') + '</div>' +
@@ -4601,6 +4878,7 @@
           '<button type="button" class="smsbtn" id="smsWarnNo">취소</button></div></div>' : '') +
         '<div class="smslist">' + eduSmsSheetListHtml_() + '</div>' +
         '<div class="mlbl" style="margin-top:10px"><span>교육 안내 문구</span><span class="mhint">날짜는 사람마다 교육일로 자동 치환 · {이름} 사용 가능</span></div>' +
+        smsTplLibHtml_('edu') +   // v79.7: [📚 보관함] · [+ 현재 문구 저장] · 보관 문구 칩 (gn_edu_tpls_v1)
         '<textarea class="smtpl" id="eduSmsTpl" style="min-height:120px">' + esc(tpl) + '</textarea>' +
         '<div class="smsopts">' +
           '<label><input type="checkbox" id="smsNameSwap"' + (SMS_NAME_SWAP ? ' checked' : '') + '><span>이름 치환 ({이름}님 · 미상은 이름 없이)</span></label>' +
@@ -4609,15 +4887,14 @@
         '<div class="smactions">' +
           '<button type="button" class="smsbtn primary" id="eduSmsSend"' + (selN && !EDU_SMS_BUSY ? '' : ' disabled') + '>' +
             (EDU_SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
-          '<button type="button" class="smsbtn" id="eduSmsTest"' + (EDU_SMS_BUSY ? ' disabled' : '') + '>테스트 발송 (' + SMS_TEST_PHONE + ')</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
-        mmsImgBarHtml_() +   // v79.5: MMS 사진 시험 — [🖼 사진 첨부 (MMS 시험)] + 썸네일/용량 + [제거]
+        mmsImgBarHtml_() +   // v79.7: MMS 사진 첨부 — [🖼 사진 첨부 (MMS)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">문자발송·발송제외·예정 상태인 사람은 기본 제외이며 미발송인 사람만 체크할 수 있습니다. ' +
           '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
-          '장문은 나누지 않고 LMS 1건으로만 보냅니다.</p>' +
+          '장문은 나누지 않고 LMS 1건으로만 보냅니다(사진 첨부 시 MMS).</p>' +
         (smsShortUrlWarn_(testBody) ? '<div class="smswarn">' + esc(SMS_SHORT_URL_WARN) + '</div>' : '') +
-        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsModeText_(testBody)) +
+        '<div class="meta" style="margin-top:6px">전송 방식: ' + esc(smsSendModeText_(testBody)) +
           ' · 스팸 방지: 6~10초 랜덤 간격, 15~20건마다 10분 휴식 · 예상 소요 시간 ' + smsEstimateText_(selN) +
           ' · 오늘 발송 ' + smsDailyCount_() + '건 / 하루 권장 ' + SMS_DAILY_LIMIT + '건' +
           (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
@@ -4625,9 +4902,13 @@
     }
     function eduSmsConfirm_(items) {
       EDU_SMS_BUSY = true;
+      var round = smsRoundLoad_('edu');   // v79.7: 현재 회차(edu:bulk:<roundId>)를 발송 이력에 생성/갱신 (전화번호·이름은 저장하지 않음)
+      smsHistUpsert_('edu', { id: round.id, label: round.label, createdAt: round.createdAt,
+        total: items.length, useMms: smsHasMmsImg_(), preview: eduSmsTpl_() || '' });
       eduSmsSheetPaint_();
       try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: 'edu:bulk:' + smsToday_(), template: '', items: items }));
+        // v79.7: edu:bulk:<roundId> — edu: 접두사라 markEduSmsSent(기타 탭 H열) 그대로 동작. 사진이 붙으면 useMms: true
+        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: eduBulkKey_(), template: '', items: items, useMms: smsHasMmsImg_() }));
       } catch (e) {
         EDU_SMS_BUSY = false;
         eduSmsSheetPaint_();
@@ -4636,7 +4917,6 @@
     }
     function eduSmsSendSelected_() {
       if (EDU_SMS_BUSY || !hasAppSms_()) return;
-      if (!mmsBlockBatchSend_()) return;   // v79.5: 사진 첨부(MMS) 상태면 안전 차단 — 제거 확인 후 글자(LMS)로
       var rows = eduSmsCandidates_(), tpl = eduSmsTpl_(), items = [], longN = 0;
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -4644,7 +4924,7 @@
         var body0 = eduSmsBodyFor_(r.it, tpl);
         if (SMS_NAME_SWAP) body0 = smsApplyName_(body0, r.it, true);
         if (SMS_END_VAR) body0 = smsApplyEnding_(body0, i);
-        if (smsMode_(body0) === 'TOO_LONG') longN++;
+        if (!smsHasMmsImg_() && smsMode_(body0) === 'TOO_LONG') longN++;   // v79.7: MMS 는 장문 포함
         items.push({ id: r.key, name: r.it.name || '', mother: '', phone: r.it.phone || '', body: body0 });
       }
       if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
@@ -4658,39 +4938,11 @@
       }
       eduSmsConfirm_(items);
     }
-    function eduSmsTest_() {
-      if (EDU_SMS_BUSY || !hasAppSms_()) return;
-      var tpl = eduSmsTpl_();
-      var body0 = eduSmsBodyFor_({ when: '', jisa: '' }, tpl);
-      if (SMS_NAME_SWAP) body0 = smsApplyName_(body0, { name: '테스트' }, true);
-      if (SMS_END_VAR) body0 = smsApplyEnding_(body0, 0);
-      if (smsShortUrlWarn_(body0)) toast(SMS_SHORT_URL_WARN);
-      if (smsHasMmsImg_()) {   // v79.5: 사진이 붙어 있으면 MMS 1통 시험(앱 확인 모달 [취소]/[MMS 시험 발송])
-        var mmsAt0 = Date.now();
-        if (mmsAt0 - MMS_TEST_AT < 1200) return;
-        MMS_TEST_AT = mmsAt0;
-        try { window.GaonnuriSms.sendMmsTest(SMS_TEST_PHONE, body0); }
-        catch (e) { toast('앱에 MMS 시험을 요청하지 못했어요.'); }
-        return;
-      }
-      EDU_SMS_BUSY = true;
-      eduSmsSheetPaint_();
-      try {
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: 'test:' + smsToday_(), template: '', test: true,
-          items: [{ id: 'test', name: '테스트', mother: '', phone: SMS_TEST_PHONE, body: body0 }] }));
-      } catch (e) {
-        EDU_SMS_BUSY = false;
-        eduSmsSheetPaint_();
-        toast('앱에 문자 발송을 요청하지 못했어요.');
-      }
-    }
-
-
     /* ══ v79.2 (2026-12-23): 기타 탭 H열 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent ══════════
        · 앱(GaonnuriSms)의 미동기화 발송 기록(unsyncedRecords) 가운데 '기타' 탭 대상(교육·문의)의
          발송 성공 건만 오늘현황 웹앱 v71 의 markEduSmsSent 로 보내 기타 탭 H열에 '문자발송'을 기록합니다.
        · 기타 탭 대상 키 = 'edu:YYYY-MM'(교육·문의 단건) · 'edu:bulk:YYYY-MM-DD'(교육·문의 일괄)
-         제외 = 'test:*'(테스트 발송) · 'today:*'([오늘] 탭 산모)
+         제외 = 'today:*'([오늘] 탭 산모) — v79.7 부터 'edu:bulk:<roundId>' 도 edu: 접두사라 포함
        · 관리자(isAdmin_)가 아니면 서버를 부르지 않고 큐도 건드리지 않습니다(로컬 기록 유지).
        · 서버 v71 이전('unknown action')·네트워크 오류면 조용히 실패하고 큐를 유지(다음에 재시도).
        · 앱이 돌려준 결과(results[])에서 updated·already_sent·skipped 로 확인된 기록만 ackUnsynced. */
@@ -4704,8 +4956,8 @@
     var EDU_SYNC_DELAY_MS = 1500;     // 발송 성공 이벤트 뒤 모아서 보낼 지연
     function eduSyncIsEduKey_(key) {
       key = String(key == null ? '' : key);
-      if (key.indexOf('test:') === 0 || key.indexOf('today:') === 0 || key === 'today') return false;
-      return key.indexOf('edu:') === 0;
+      if (key.indexOf('today:') === 0 || key === 'today') return false;
+      return key.indexOf('edu:') === 0;   // 'edu:YYYY-MM' · 'edu:bulk:<roundId>' 모두 true (v79.7)
     }
     function eduSyncPhone_(p) {        // 숫자만 · +82(82…) → 0… 정규화
       var n = String(p == null ? '' : p).replace(/[^0-9]/g, '');
@@ -5522,6 +5774,8 @@
     }
 
     document.addEventListener('click', function (ev) {
+      // v79.7: cgsms·edusms — 새 발송 회차 · 발송 이력 · 문구 보관함 버튼/칩
+      if (smsTplLibEvent_(ev)) return;
       // v31.2: 예정 산모 정렬 방향 전환
       var sbtn = ev.target.closest ? ev.target.closest('#polarisSort') : null;
       if (sbtn) { togglePolarisSort(); return; }
@@ -5604,7 +5858,6 @@
       if (ev.target.id === 'cgSmsSelUnsent') { cgSmsSetSel_('unsent'); cgSmsSheetPaint_(); return; }
       if (ev.target.id === 'cgSmsSelNone') { CG_SMS_SEL = {}; cgSmsSheetPaint_(); return; }
       if (ev.target.id === 'cgSmsSend') { cgSmsSendSelected_(); return; }
-      if (ev.target.id === 'cgSmsTest') { cgSmsTest_(); return; }
       var smsf = ev.target.closest ? ev.target.closest('[data-smsfilter]') : null;
       if (smsf) {
         SMS_FILTER = smsf.getAttribute('data-smsfilter') || 'all';
@@ -5626,10 +5879,9 @@
       }
       if (ev.target.id === 'smsSelNone') { SMS_SEL = {}; smsSheetPaint_(); return; }
       if (ev.target.id === 'smsSend') { smsSendSelected_(); return; }
-      // v79: 테스트 발송 · 대량 경고 확인 · 기타(교육·문의) 일괄 문자
-      if (ev.target.id === 'smsTest') { smsSendTest_(); return; }
-      if (ev.target.id === 'mmsPick') { mmsPick_(); return; }       // v79.5: MMS 시험 사진 첨부
-      if (ev.target.id === 'mmsClear') { mmsClear_(); return; }     // v79.5: MMS 시험 사진 제거
+      // v79: 대량 경고 확인 · 기타(교육·문의) 일괄 문자
+      if (ev.target.id === 'mmsPick') { mmsPick_(); return; }       // v79.5: MMS 사진 첨부
+      if (ev.target.id === 'mmsClear') { mmsClear_(); return; }     // v79.5: MMS 사진 제거
       if (ev.target.id === 'smsWarnGo') {
         var sw = SMS_WARN; SMS_WARN = null;
         if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items); else if (sw.src === 'cg') cgSmsConfirm_(sw.items, sw.tpl); else smsConfirmBatch_(sw.items, sw.tpl); }
@@ -5652,7 +5904,6 @@
       }
       if (ev.target.id === 'eduSmsSelNone') { EDU_SMS_SEL = {}; eduSmsSheetPaint_(); return; }
       if (ev.target.id === 'eduSmsSend') { eduSmsSendSelected_(); return; }
-      if (ev.target.id === 'eduSmsTest') { eduSmsTest_(); return; }
       var mom = ev.target.closest ? ev.target.closest('.mother[data-mom]') : null;
       if (mom) { syncQuiet(false); openMother(Number(mom.getAttribute('data-mom'))); return; }
       // v49.4: 목록 오른쪽 [문자] [전화] — 모달을 열지 않고 바로 보냅니다. (행 클릭으로 번지지 않게 막음)
