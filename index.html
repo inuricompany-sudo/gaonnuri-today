@@ -63,6 +63,9 @@
           이름 치환·끝인사 변형 토글, 1회 50건/하루 150건 초과 경고 확인 모달, 단축 URL 스미싱 경고
        ⑤ [오늘] 탭 '📮 문자 발송' 막대를 목록 맨 아래(최하단)로 이동하고 '문자 안내 문구'와 한 카드로 묶음
        ⑥ 백그라운드 발송 재진입 동기화 — GaonnuriSms.batchState() 로 진행률·휴식 남은 시간·성공/실패를 이어 표시 -->
+  <!-- v79.2 (2026-12-23): 기타 탭 H열(처리상태) 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent
+       · 앱 내 문자 발송(GaonnuriSms) 성공 기록 중 기타 탭 대상(edu:·edu:bulk:)만 시트에 '문자발송'으로 기록합니다.
+       · 테스트 발송(test:)·[오늘] 탭 산모(today:)는 보내지 않습니다. 관리자일 때만 호출하고, 실패·미배포면 큐를 유지해 나중에 재시도합니다. -->
   <!-- v78 (2026-12-22 이예찬 님 확정): 시트의 '(소급)' 은 카드를 늦게 찍었을 뿐 실제 근무 —
        "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야" → 급여 일수(급여명세서·종료 칩·모달)에 포함합니다.
        '(카드)'·'(실근무X)' 등 실제 미근무 표기는 기존대로 급여에서 빠지고, 바우처 일수와 급여 일수가 다를 때만 노란 줄이 뜹니다.
@@ -993,6 +996,9 @@
     }
     function applyResponse(r) {
       if (!r || r.ok === false || !r.days) return false;
+      /* v79.2: loadAll 재조회(앱 다시 열기·새로고침·조용한 동기화) 시 미동기화 edu 기록은 한 번 더 재시도 */
+      var rl = r.role || (r.days && ((r.days.upcoming || {}).role || (r.days.ended || {}).role)) || '';
+      EDU_SYNC_PENDING_FORCE = (rl === 'admin');
       return setAll(r, r.days.ended, r.days.upcoming);
     }
     function callAll(pin) { return callApi({ action: 'loadAll', pin: pin }); }
@@ -1912,11 +1918,13 @@
             SMS_STATUS[key][smsDigits_(ev.phone)] = { s: ev.type === 'sent' ? 'sent' : 'failed', t: Date.now(), n: ev.name || '', e: ev.error || '' };
           }
           if (ev.type === 'sent' && String(key).indexOf('test:') !== 0) smsDailyAdd_(1);   // v79: 하루 발송 건수
+          if (ev.type === 'sent' && eduSyncIsEduKey_(key)) eduSyncSchedule_();   // v79.2: 기타 탭 H열 '문자발송' 기록(교육·문의만)
           if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
           if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
           if (VIEW && VIEW.isToday) smsRepaint_();
           if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e1) {} }
         } else if (ev.type === 'done' || ev.type === 'cancelled' || ev.type === 'permission') {
+          if ((ev.type === 'done' || ev.type === 'cancelled') && eduSyncIsEduKey_(key)) eduSyncSchedule_(250);   // v79.2: 남은 기타 발송 기록 정리
           if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; }
           if (ev.type === 'done') {
             SMS_BUSY = false; EDU_SMS_BUSY = false;
@@ -2272,6 +2280,11 @@
       var mbox = document.querySelector('.msgbox');
       if (mbox) mbox.style.display = VIEW.isToday ? '' : 'none';
       saveCache();   // v30: 세 탭을 이 기기에 저장 (잠그면 지움)
+      // v79.2: 관리자면 기타 탭 H열에 아직 못 올린 발송 기록(unsynced edu)을 조용히 재시도
+      //        (loadAll 재조회 직후 한 번은 실패 간격을 건너뛰고 바로 재시도)
+      if (isAdmin_() && PIN) {
+        try { var ef = EDU_SYNC_PENDING_FORCE; EDU_SYNC_PENDING_FORCE = false; eduSyncSchedule_(400, ef); } catch (e4) {}
+      }
       if (VIEW.isToday && !data.hasTodayColumn) toast(data.sheetName + '에 오늘 날짜 열이 없습니다.');
       else if (VIEW.isPast && data.hasDateColumn === false) toast(data.sheetName + '에 ' + VIEW.short + ' 열이 없습니다.');
       if (!window.__smsResumed) { window.__smsResumed = 1; try { smsResumeService_(); } catch (e3) {} }   // v2.25: 재진입 시 서비스 상태 조회
@@ -3989,6 +4002,210 @@
       }
     }
 
+
+    /* ══ v79.2 (2026-12-23): 기타 탭 H열 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent ══════════
+       · 앱(GaonnuriSms)의 미동기화 발송 기록(unsyncedRecords) 가운데 '기타' 탭 대상(교육·문의)의
+         발송 성공 건만 오늘현황 웹앱 v71 의 markEduSmsSent 로 보내 기타 탭 H열에 '문자발송'을 기록합니다.
+       · 기타 탭 대상 키 = 'edu:YYYY-MM'(교육·문의 단건) · 'edu:bulk:YYYY-MM-DD'(교육·문의 일괄)
+         제외 = 'test:*'(테스트 발송) · 'today:*'([오늘] 탭 산모)
+       · 관리자(isAdmin_)가 아니면 서버를 부르지 않고 큐도 건드리지 않습니다(로컬 기록 유지).
+       · 서버 v71 이전('unknown action')·네트워크 오류면 조용히 실패하고 큐를 유지(다음에 재시도).
+       · 앱이 돌려준 결과(results[])에서 updated·already_sent·skipped 로 확인된 기록만 ackUnsynced. */
+    var EDU_SYNC_BUSY = false;
+    var EDU_SYNC_TIMER = null;
+    var EDU_SYNC_FAIL_AT = 0;
+    var EDU_SYNC_WARNED = 0;
+    var EDU_SYNC_FORCE = false;
+    var EDU_SYNC_PENDING_FORCE = false;
+    var EDU_SYNC_GAP_MS = 20000;      // 실패·일부 미확인 뒤 재시도 간격
+    var EDU_SYNC_DELAY_MS = 1500;     // 발송 성공 이벤트 뒤 모아서 보낼 지연
+    function eduSyncIsEduKey_(key) {
+      key = String(key == null ? '' : key);
+      if (key.indexOf('test:') === 0 || key.indexOf('today:') === 0 || key === 'today') return false;
+      return key.indexOf('edu:') === 0;
+    }
+    function eduSyncPhone_(p) {        // 숫자만 · +82(82…) → 0… 정규화
+      var n = String(p == null ? '' : p).replace(/[^0-9]/g, '');
+      if (n.indexOf('82') === 0 && n.length >= 12) n = '0' + n.slice(2);
+      return n;
+    }
+    function eduSyncHasBridge_() {
+      try {
+        return !!(window.GaonnuriSms && typeof window.GaonnuriSms.unsyncedRecords === 'function'
+          && typeof window.GaonnuriSms.ackUnsynced === 'function');
+      } catch (e) { return false; }
+    }
+    function eduSyncQueue_() {
+      var arr = null;
+      try { if (eduSyncHasBridge_()) { var raw = window.GaonnuriSms.unsyncedRecords(); arr = raw ? JSON.parse(raw) : []; } }
+      catch (e) { arr = null; }
+      if (!arr || typeof arr.length !== 'number') return [];
+      var out = [];
+      for (var i = 0; i < arr.length; i++) if (arr[i] && typeof arr[i] === 'object') out.push(arr[i]);
+      return out;
+    }
+    function eduSyncNeed_(r) {
+      return !!(r && eduSyncIsEduKey_(r.key) && r.state === 'sent' && eduSyncPhone_(r.phone));
+    }
+    /* 전화번호로 기타 탭 행번호가 적힌 항목 찾기 — 지금 받아 둔 세 화면(trainees·eduAsks)에서 */
+    function eduSyncFindItem_(phone, name) {
+      var want = eduSyncPhone_(phone), nm = String(name == null ? '' : name).trim();
+      var keys = ['today', 'ended', 'upcoming'], best = null, k, li, j, p, list, arr, it;
+      for (k = 0; k < keys.length; k++) {
+        p = ALL && ALL[keys[k]];
+        if (!p) continue;
+        list = [p.trainees || [], p.eduAsks || []];
+        for (li = 0; li < list.length; li++) {
+          arr = list[li];
+          for (j = 0; j < arr.length; j++) {
+            it = arr[j];
+            if (!it || eduSyncPhone_(it.phone) !== want) continue;
+            if (!(Number(it.row) > 0)) continue;
+            if (nm && String(it.name || '').trim() === nm) return it;
+            if (!best) best = it;
+            else if (/발송\s*제외/.test(String(best.state || '')) && !/발송\s*제외/.test(String(it.state || ''))) best = it;
+          }
+        }
+      }
+      return best;
+    }
+    /* 서버가 확인해 준 행 결과를 화면 데이터의 state 에도 반영 (배지 즉시 갱신) */
+    function eduSyncApplyState_(row, result) {
+      row = Number(row);
+      if (!(row > 0)) return;
+      var st = (result === 'updated' || result === 'already_sent') ? '문자발송' : (result === 'skipped' ? '발송제외' : '');
+      if (!st) return;
+      var keys = ['today', 'ended', 'upcoming'], k, li, j, p, list, arr, it;
+      for (k = 0; k < keys.length; k++) {
+        p = ALL && ALL[keys[k]];
+        if (!p) continue;
+        list = [p.trainees || [], p.eduAsks || []];
+        for (li = 0; li < list.length; li++) {
+          arr = list[li];
+          for (j = 0; j < arr.length; j++) {
+            it = arr[j];
+            if (it && Number(it.row) === row) it.state = st;
+          }
+        }
+      }
+    }
+    function eduSyncRepaint_() {
+      try { if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) repaintEdu_(); } catch (e) {}
+      try { if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); } catch (e2) {}
+    }
+    function eduSyncSchedule_(delay, force) {
+      if (!eduSyncHasBridge_() || !isAdmin_() || !PIN) return;
+      if (force) EDU_SYNC_FORCE = true;
+      if (EDU_SYNC_TIMER) { clearTimeout(EDU_SYNC_TIMER); EDU_SYNC_TIMER = null; }
+      EDU_SYNC_TIMER = setTimeout(function () {
+        EDU_SYNC_TIMER = null;
+        var f = EDU_SYNC_FORCE; EDU_SYNC_FORCE = false;
+        eduSyncFlush_(f);
+      }, delay == null ? EDU_SYNC_DELAY_MS : delay);
+    }
+    /* ack 경계 — at 오름차순에서 '확인된 기록'이 연달아 이어지는 마지막 시각까지.
+       ackUnsynced(upToAt) 는 at <= upToAt 를 한꺼번에 지우므로, 미확인 기록 앞에서 멈춥니다. */
+    function eduSyncAckBoundary_(rows, isRes) {
+      var last = -1, i = 0;
+      while (i < rows.length) {
+        var at = rows[i].at, j = i, allOk = true;
+        while (j < rows.length && rows[j].at === at) { if (!isRes(rows[j].r)) allOk = false; j++; }
+        if (!allOk) break;
+        last = at; i = j;
+      }
+      return last;
+    }
+    function eduSyncFlush_(force) {
+      if (!eduSyncHasBridge_()) return;              // 앱 밖(일반 브라우저)에서는 할 일 없음
+      if (!PIN || !isAdmin_()) return;               // 관리자만 — 보기전용은 거부 방지 + 로컬 기록 유지
+      if (EDU_SYNC_BUSY) return;
+      var q = eduSyncQueue_();
+      if (!q.length) return;
+      var now = Date.now();
+      if (!force && EDU_SYNC_FAIL_AT && now - EDU_SYNC_FAIL_AT < EDU_SYNC_GAP_MS) return;
+      var rows = [], i;
+      for (i = 0; i < q.length; i++) rows.push({ r: q[i], at: Number(q[i].at) || 0 });
+      rows.sort(function (a, b) { return a.at - b.at; });
+      /* 보낼 대상 — 기타 탭 대상 성공 기록 (같은 번호·행 중복은 한 번만) */
+      var items = [], seen = {}, need = 0;
+      for (i = 0; i < rows.length; i++) {
+        if (!eduSyncNeed_(rows[i].r)) continue;
+        need++;
+        if (items.length >= 200) continue;           // 서버 한도 200건
+        var r = rows[i].r, ph = eduSyncPhone_(r.phone);
+        var it = eduSyncFindItem_(ph, r.name);
+        var rowNo = it ? Number(it.row) : 0;
+        var dk = ph + '|' + rowNo;
+        if (seen[dk]) continue;
+        seen[dk] = 1;
+        var one = {};
+        if (rowNo > 0) one.row = rowNo;              // row 우선, 없으면 phone 만
+        one.phone = String(r.phone || '');
+        items.push(one);
+      }
+      if (!items.length) {
+        /* 보낼 건 없음(테스트·[오늘] 탭·실패 기록뿐) → 앞쪽 정리 가능한 기록만 ack */
+        var b0 = eduSyncAckBoundary_(rows, function (rec) { return !eduSyncNeed_(rec); });
+        if (b0 >= 0) { try { window.GaonnuriSms.ackUnsynced(b0); } catch (e0) {} }
+        return;
+      }
+      var warnOnce_ = function () {
+        EDU_SYNC_FAIL_AT = Date.now();
+        if (!EDU_SYNC_WARNED) {
+          EDU_SYNC_WARNED = 1;
+          toast('시트에 발송 기록을 아직 올리지 못했어요. 나중에 자동으로 다시 시도합니다.');
+        }
+      };
+      EDU_SYNC_BUSY = true;
+      var done_ = function (res) {
+        EDU_SYNC_BUSY = false;
+        if (!res || res.ok === false) {              // unknown action(v71 미배포)·권한 거부·잠금 등
+          try { if (window.console && console.warn) console.warn('markEduSmsSent 미반영:', (res && res.message) || '응답 없음'); } catch (eC) {}
+          warnOnce_();
+          return;
+        }
+        EDU_SYNC_FAIL_AT = 0;
+        EDU_SYNC_WARNED = 0;
+        /* results[] → 행별 결과. 없으면 *_rows 배열로 대신 읽습니다(구서버 호환). */
+        var results = [], j;
+        if (res.results && res.results.length) results = res.results;
+        else {
+          var addRows = function (arrR, kind) { for (var x = 0; x < (arrR || []).length; x++) results.push({ result: kind, row: arrR[x] }); };
+          addRows(res.updated_rows, 'updated'); addRows(res.already_sent_rows, 'already_sent'); addRows(res.skipped_rows, 'skipped');
+        }
+        var okRow = {}, okPhone = {}, applied = 0;
+        for (j = 0; j < results.length; j++) {
+          var rr = results[j] || {}, stt = rr.result || '';
+          if (stt !== 'updated' && stt !== 'already_sent' && stt !== 'skipped') continue;
+          var rNo = Number(rr.row) || 0;
+          var ph2 = eduSyncPhone_(rr.phone);
+          if (!ph2 && rr.index != null && items[rr.index]) ph2 = eduSyncPhone_(items[rr.index].phone);
+          if (!rNo && rr.index != null && items[rr.index]) rNo = Number(items[rr.index].row) || 0;
+          if (rNo > 0) { okRow[rNo] = stt; eduSyncApplyState_(rNo, stt); }
+          if (ph2) okPhone[ph2] = stt;
+          applied++;
+        }
+        /* 확인된 기록만 ack — not_found 같은 미확인 기록 앞에서 경계를 멈춥니다 */
+        var b = eduSyncAckBoundary_(rows, function (rec) {
+          if (!eduSyncNeed_(rec)) return true;       // 테스트·오늘 탭·실패 등은 정리 대상
+          var ph3 = eduSyncPhone_(rec.phone);
+          var it2 = eduSyncFindItem_(ph3, rec.name);
+          var rNo2 = it2 ? Number(it2.row) : 0;
+          return !!(okPhone[ph3] || (rNo2 > 0 && okRow[rNo2]));
+        });
+        if (b >= 0) { try { window.GaonnuriSms.ackUnsynced(b); } catch (e1) {} }
+        if (applied) eduSyncRepaint_();
+        if (need > items.length) eduSyncSchedule_(50);            // 200건 넘게 남았으면 이어서
+        else if (b < rows[rows.length - 1].at) EDU_SYNC_FAIL_AT = Date.now();   // 미확인 기록 남음 → 잠시 뒤 재시도
+      };
+      var fail_ = function () {
+        EDU_SYNC_BUSY = false;
+        warnOnce_();
+      };
+      try {
+        callApi({ action: 'markEduSmsSent', pin: PIN, items: items, dryRun: false }).then(done_, fail_);
+      } catch (e2) { fail_(); }
+    }
 
     /* v23: 발송 상태 문구 — 산모 모달에서 씁니다. */
     function sendText_(st) {
