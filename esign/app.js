@@ -335,6 +335,64 @@ function api(payload) {
     });
   });
 }
+/* ---------------- v83: 수신자 계약서 불러오기(get) 전용 — 15초 타임아웃 + 자동 재시도(최대 2회) ----------------
+   · 12-24 문서현 산모 링크 첫 접속: Apps Script POST가 38초 멈췄다가 status 0으로 실패(직후 재접속은 2초에 정상).
+   · get은 읽기만 하므로 다시 보내도 안전하다. submit(서명 제출)·create 같은 쓰기는 중복 위험이 있어 api() 그대로 재시도하지 않는다.
+   · 15초 타임아웃 → 실패/타임아웃 시 1.5초·3초 간격으로 최대 2회 재시도(총 3회).
+   · not_found 같은 확정 오류는 재시도하지 않고 바로 돌려준다. */
+var GET_TIMEOUT_MS = 15000;
+var GET_RETRY_WAITS = [1500, 3000];
+var GET_DEFINITE_ERRORS = { not_found: 1, unauthorized: 1, forbidden: 1, bad_token: 1, expired: 1 };
+function apiWithTimeout(payload, timeoutMs) {
+  var ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  var timer = null;
+  var opts = {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify(payload),
+    redirect: 'follow'
+  };
+  if (ctl) {
+    opts.signal = ctl.signal;
+    timer = setTimeout(function () { try { ctl.abort(); } catch (e) { } }, timeoutMs);
+  }
+  function done() { if (timer) { clearTimeout(timer); timer = null; } }
+  return fetch(API, opts).then(function (r) {
+    return r.text().then(function (t) {
+      try { return JSON.parse(t); }
+      catch (e) {
+        var msg = String(t || '').replace(/<script[\s\S]*?<\/script>/gi, ' ')
+          .replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+        var perr = new Error('HTTP ' + r.status + (msg ? ' · ' + msg : '응답을 읽지 못했습니다'));
+        perr.httpStatus = r.status;
+        throw perr;
+      }
+    });
+  }).then(function (v) { done(); return v; }, function (e) {
+    done();
+    if (e && e.name === 'AbortError') { var te = new Error('timeout'); te.timeout = true; throw te; }
+    throw e;
+  });
+}
+function apiGetWithRetry(payload, onRetry) {
+  var maxRetry = GET_RETRY_WAITS.length;
+  var attempt = 0;
+  function run() {
+    attempt++;
+    return apiWithTimeout(payload, GET_TIMEOUT_MS).then(function (r) {
+      if (r && r.ok === false) {
+        if (GET_DEFINITE_ERRORS[r.error] || attempt > maxRetry) return r;   // 확정 오류·마지막 시도는 그대로 안내
+        throw new Error(r.error || 'server_error');
+      }
+      return r;
+    }).catch(function (err) {
+      if (attempt > maxRetry) throw err;
+      if (typeof onRetry === 'function') onRetry(attempt, maxRetry);
+      return new Promise(function (resolve) { setTimeout(resolve, GET_RETRY_WAITS[attempt - 1]); }).then(run);
+    });
+  }
+  return run();
+}
 function toast(msg) {
   var t = el('<div style="position:fixed;left:50%;bottom:calc(var(--bar) + 22px);transform:translateX(-50%);' +
     'background:rgba(23,24,26,.9);color:#fff;font-size:13.5px;padding:9px 14px;border-radius:20px;z-index:90;' +
@@ -772,8 +830,11 @@ function applyDoc(d) {                 // 현재 문서를 CT/CO/FIELDS/PAGES에
 function showRecipient(token) {
   var t2 = qs('t2');
   app.innerHTML = '<div class="notice">계약서를 불러오는 중입니다…</div>';
-  var jobs = [api({ action: 'get', token: token })];
-  if (t2) jobs.push(api({ action: 'get', token: t2 }).catch(function () { return { ok: false }; }));
+  function onRetry(n, max) {
+    app.innerHTML = '<div class="notice">서버 응답이 늦어 다시 불러오는 중입니다… (' + n + '/' + max + ')</div>';
+  }
+  var jobs = [apiGetWithRetry({ action: 'get', token: token }, onRetry)];
+  if (t2) jobs.push(apiGetWithRetry({ action: 'get', token: t2 }).catch(function () { return { ok: false }; }));
   Promise.all(jobs).then(function (res) {
     var r = res[0];
     if (!r || !r.ok) {
@@ -805,7 +866,10 @@ function showRecipient(token) {
     if (CT.status === '완료') { showAlreadyDone(); return; }
     showIntro();
   }).catch(function () {
-    app.innerHTML = '<div class="notice err">네트워크 오류로 계약서를 불러오지 못했습니다. 새로고침해 주세요.</div>';
+    app.innerHTML = '<div class="notice err">네트워크 오류로 계약서를 불러오지 못했습니다. 새로고침해 주세요.' +
+      '<div style="margin-top:14px"><button class="btn" id="retry">다시 시도</button></div></div>';
+    var rb = $('#retry');
+    if (rb) rb.addEventListener('click', function () { showRecipient(token); });
   });
 }
 function showDoneBoth(docs) {            // 두 건 모두 완료
