@@ -1,9 +1,9 @@
 {
-  "versionCode": 46,
-  "versionName": "2.30",
+  "versionCode": 47,
+  "versionName": "2.31",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.30 — ① MMS(사진 + 글) 본발송 승격: MmsSender 의 010-7689-2779 전용 잠금(mmsTestAllowed)을 없애고 일반 일괄 발송의 각 수신자에게 MmsPduBuilder + sendMultimediaMessage 로 MMS 1통을 보냅니다. ② SmsSender 일괄 루프 통합 — 배치 시작 시 1회만 MmsImageHelper.readImage() 로 압축 JPEG 바이트를 읽어 수신자별 To: 헤더 PDU 생성, 사진 첨부 + useMms: true 면 MMS(사진 + 글), 사진이 없으면 기존 SMS(90B 이하)/LMS 멀티파트 1통(91~2,000B). MMS 건별 결과(성공/실패 · MMS_ERROR_* 1~11 코드 · HTTP 상태 · 60초 타임아웃)를 기존 sent/done 이벤트·진행 팝업·상단 알림·완료 창에 표시. 랜덤 6~10초 간격 · 15~20건마다 10분 휴식 · 1회 50건/일 150건 경고 · 단축 URL 경고 · Foreground Service(SmsBatchService) 100% 유지. ③ SmsBatchService EXTRA_USE_MMS(\"useMms\") 전달·상태 JSON useMms·상단 알림 제목 MMS/문자 구분. ④ MainActivity confirmBatch 가 useMms(또는 attachMmsImage) 지원 — 확인 모달에 \"사진 첨부 (파일명 · NNNKB)\" + \"MMS 포함 발송\" 안내, 테스트 전용 sendMmsTest·MMS 시험 대화상자·테스트 발송 문구·010-7689-2779 하드코딩 제거. ⑤ 버전: versionCode 46 / versionName 2.30, UA 3곳 GaonnuriTodayWidget/2.30 (Android). 단위시험 239건 0 failures. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
-  "size": 143624,
-  "sha256": "d7c3478cd83a13d0004f3ad36c4331f63f180aee6c8436e2da067c60af467bd0",
-  "updatedAt": "2026-12-23"
+  "notes": "v2.31 — 이예찬 님 지시(탄야깐 전달): 위젯 '오늘' 열 — ① 일반 산모 줄의 초록색 카드체크 박스(✓) 자체를 없애고, 체크박스(+일수) 영역과 같은 폭(44dp)의 꽉 찬 회색 스퀘어 안에 종료일 MM/DD(예 01/05·01/18, 종료일이 없으면 '-')만 표시(WidgetRows.CHECK_END·Line.end·WidgetViews tvEnd, 다크/라이트 end_chip 도형). ② 오늘 목록 정렬 — 바우처 산모 위, 일반 산모 아래로 모음(그룹 안 기존 순서 유지). ③ 바우처 산모(대기·논산·계룡 등)의 체크박스·일수(NN/NN) 표시는 기존 그대로. ④ 버전: versionCode 47 / versionName 2.31, UA 3곳 GaonnuriTodayWidget/2.31 (Android). 단위시험 249건 0 failures. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 145356,
+  "sha256": "e0ff260c1e64360c6ee3b95e57e6bd3637804a8e3598f8bccc911e501e0ec8bd",
+  "updatedAt": "2026-12-25"
 }
