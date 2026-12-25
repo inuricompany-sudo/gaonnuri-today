@@ -109,6 +109,12 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.9 (2026-12-25 이예찬 님 지시 · 탄야깐 전달): 오늘현황 앱 [오늘] 탭 일반 산모 줄 UI —
+       ① 일반 산모(일반 배지) 줄 우측의 초록 카드체크 박스(✓)를 없애고, 그 자리(체크박스+일수 영역 폭)에
+          종료일 MM/DD(예 01/05)만 적은 회색 스퀘어(.enddate)를 둡니다. 종료일은 items[].endDate → [배정정보] end,
+          없으면 '-'. 체크박스·클릭/토글 핸들러는 일반 산모 줄에서 그리지 않습니다.
+       ② [오늘] 목록은 바우처 산모를 위, 일반 산모를 아래로 모읍니다(그룹 안 기존 순서 유지).
+       ③ 바우처 산모(대기·논산·계룡 등)의 체크박스·일수 표시(NN/NN)는 기존 그대로입니다. -->
   <!-- v79.8 (2026-12-25 탄야깐 요청 · 오늘현황_웹앱 v73 closeDocs[].start): [종료] 종료 서류 목록에 같은 산모의
        이전 바우처 행이 복원되며 closeDocs[] 항목마다 그 행의 시작일 start(YYYY-MM-DD)가 실려 옵니다.
        carePeriod_(mother, endDate, startDate)·endCareRows_(mother, endDate, startDate) 가 startDate 를 우선 쓰고,
@@ -253,6 +259,13 @@
     /* v16: '일반' 신청 산모 — 처음부터 완료(☑) 상태로 고정 */
     .chk.fixed{cursor:default}
     .chk.fixed .mark{background:#2e7d32;border-color:#2e7d32;color:#fff}
+    /* ── v79.9 (2026-12-25 이예찬 님 지시 · 탄야깐 전달): [오늘] 일반 산모 줄 —
+       초록 카드체크 박스(✓) 자리를 체크박스+일수 영역과 같은 폭의 회색 스퀘어(종료일 MM/DD)로 바꿉니다.
+       바우처 산모 줄은 기존 체크박스·일수(NN/NN) 그대로입니다. */
+    .enddate{grid-column:span 2;display:flex;align-items:center;justify-content:center;
+      height:26px;border-radius:8px;background:#eceff1;border:1.5px solid #cfd8dc;
+      color:#607d8b;font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums;
+      letter-spacing:-.01em;white-space:nowrap;min-width:0}
     /* ── v54 (REQ-040): [오늘] 줄 이름 옆 바우처 배지 — [예정] 탭 pBadge_ 와 같은 색 규칙
        (v55: 계룡·논산·세종·OO예정·일반·대기 모두 초록 / 없음·빈칸만 주황)
        값만 짧게 쓰고 전체 표기는 툴팁에.
@@ -1186,7 +1199,8 @@
       var all = boxes.length, on = 0;
       for (var i = 0; i < boxes.length; i++) if (boxes[i].checked) on++;
       // v65 (2026-12-11 이예찬 님 지시): 종료 탭 '카드체크 8/10 +3' 처럼 오늘 탭도 일반 산모를 '+N' 으로.
-      var normal = document.querySelectorAll('.chk input[data-normal]').length;
+      // v79.9: 일반 산모는 체크박스 대신 종료일 칩(.enddate[data-normal])으로 그려집니다.
+      var normal = document.querySelectorAll('.chk input[data-normal], .row .enddate[data-normal]').length;
       // v28: 주말에 근무표 기록이 없으면 카드체크 0/0 대신 '주말 휴무'로 보여 줍니다.
       document.getElementById('count').textContent = (IS_WEEKEND && !all && !normal) ? '주말 휴무'
         : '카드체크 ' + on + '/' + all + (normal ? ' +' + normal : '');
@@ -1269,6 +1283,28 @@
       if (!m) return '<span class="days"></span>';
       return '<span class="days" title="바우처(카드체크) 기준 근무일수/총일수" data-m="' + esc(m) + '" data-n="' + esc(it.note || '') + '"' +
         (it.isNormal ? ' data-x="1"' : '') + '></span>';
+    }
+    /* ── v79.9 (2026-12-25 이예찬 님 지시 · 탄야깐 전달): [오늘] 일반 산모 줄 종료일 칩 ──
+       일반 산모는 카드체크 대상이 아니므로 초록 체크박스(✓)를 그리지 않고,
+       그 자리(체크박스+일수 영역 폭)에 종료일 'MM/DD' 만 적은 회색 스퀘어를 둡니다.
+       종료일은 그 줄의 endDate(서버) → [배정정보] end 순으로 읽습니다. 값이 없으면 '-'. */
+    function endMd_(it) {
+      var e = (it && it.endDate) || '';
+      if (!e && it && it.mother) {
+        var a = (DATA.motherAssign || {})[it.mother];
+        if (a && a.end) e = a.end;
+      }
+      var m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(String(e));
+      return m ? (pad2_(Number(m[2])) + '/' + pad2_(Number(m[3]))) : '';
+    }
+    function endChipHtml_(it) {
+      var md = endMd_(it), e = (it && it.endDate) || '';
+      if (!e && it && it.mother) {
+        var a = (DATA.motherAssign || {})[it.mother];
+        if (a && a.end) e = String(a.end);
+      }
+      return '<span class="enddate" data-normal="1"' +
+        ' title="' + esc(md ? ('종료일 ' + e) : '종료일 정보 없음') + '">' + esc(md || '-') + '</span>';
     }
 
     /* ── 잠금 화면 (v76: 일반 비밀번호 입력창 + 보기/숨기기 눈 토글 + 확인 버튼 + Enter) ──
@@ -3055,8 +3091,8 @@
             '<span class="cktag"></span>' + badge + '</button>' +
         '</div>' +
         '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
-        chkHtml(it, idx) +
-        daysHtml_(it) +
+        /* v79.9: 일반 산모는 체크박스·일수 대신 종료일만 적은 회색 스퀘어 */
+        (fixed ? endChipHtml_(it) : (chkHtml(it, idx) + daysHtml_(it))) +
       '</div>';
     }
 
@@ -3155,28 +3191,36 @@
         html += tomorrowSection(data);
       } else {
         var items = data.items;
+        /* v79.9 (2026-12-25 이예찬 님 지시 · 탄야깐 전달): [오늘] 목록 정렬 —
+           바우처 산모 위 · 일반 산모 아래로 모읍니다. 각 그룹 안의 기존 순서는 그대로입니다.
+           (rowHtml 에 넘기는 idx 는 DATA.items 의 원래 번호를 유지해 탭·모달·일수 참조가 어긋나지 않습니다) */
+        var ord = [], oi;
+        for (oi = 0; oi < items.length; oi++) if (!items[oi].isNormal) ord.push(oi);
+        for (oi = 0; oi < items.length; oi++) if (items[oi].isNormal) ord.push(oi);
         html += todayTagBar();   // v67: 관리자에게만 — 기본은 실근무(그대로 체크 한 번)
         var smsApp = hasAppSms_();
         var smsDrawn = 0;
         var i = 0;
-        while (i < items.length) {
-          var it = items[i];
+        while (i < ord.length) {
+          var it = items[ord[i]];
           if (it.twin && it.groupSize > 1) {
-            var group = [it];
+            var group = [{ it: it, idx: ord[i] }];
             var j = i + 1;
-            while (j < items.length && items[j].twin && items[j].groupSize > 1 && items[j].mother === it.mother) {
-              group.push(items[j]);
+            while (j < ord.length) {
+              var jt = items[ord[j]];
+              if (!(jt.twin && jt.groupSize > 1 && jt.mother === it.mother)) break;
+              group.push({ it: jt, idx: ord[j] });
               j++;
             }
             if (group.length > 1) {
               for (var gi = 0; gi < group.length; gi++) {
-                if (!smsApp || smsFilterPass_(group[gi], SMS_FILTER)) { html += rowHtml(group[gi], i + gi); smsDrawn++; }
+                if (!smsApp || smsFilterPass_(group[gi].it, SMS_FILTER)) { html += rowHtml(group[gi].it, group[gi].idx); smsDrawn++; }
               }
               i = j;
               continue;
             }
           }
-          if (!smsApp || smsFilterPass_(it, SMS_FILTER)) { html += rowHtml(it, i); smsDrawn++; }
+          if (!smsApp || smsFilterPass_(it, SMS_FILTER)) { html += rowHtml(it, ord[i]); smsDrawn++; }
           i++;
         }
         if (smsApp && SMS_FILTER !== 'all' && !smsDrawn) {
