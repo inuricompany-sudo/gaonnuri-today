@@ -1,9 +1,9 @@
 {
-  "versionCode": 47,
-  "versionName": "2.31",
+  "versionCode": 48,
+  "versionName": "2.32",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.31 — 이예찬 님 지시(탄야깐 전달): 위젯 '오늘' 열 — ① 일반 산모 줄의 초록색 카드체크 박스(✓) 자체를 없애고, 체크박스(+일수) 영역과 같은 폭(44dp)의 꽉 찬 회색 스퀘어 안에 종료일 MM/DD(예 01/05·01/18, 종료일이 없으면 '-')만 표시(WidgetRows.CHECK_END·Line.end·WidgetViews tvEnd, 다크/라이트 end_chip 도형). ② 오늘 목록 정렬 — 바우처 산모 위, 일반 산모 아래로 모음(그룹 안 기존 순서 유지). ③ 바우처 산모(대기·논산·계룡 등)의 체크박스·일수(NN/NN) 표시는 기존 그대로. ④ 버전: versionCode 47 / versionName 2.31, UA 3곳 GaonnuriTodayWidget/2.31 (Android). 단위시험 249건 0 failures. 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
-  "size": 145356,
-  "sha256": "e0ff260c1e64360c6ee3b95e57e6bd3637804a8e3598f8bccc911e501e0ec8bd",
-  "updatedAt": "2026-12-25"
+  "notes": "v2.32 — 이예찬 님 지시(탄야깐 전달): 단체문자 잠금화면 예약 발송 — ① [⏰ 예약 발송] 날짜·시각 선택, 앱 2단계 확인 모달·기발송/중복 제외·대량 경고 동일 적용. ② AlarmManager.setExactAndAllowWhileIdle(SCHEDULE_EXACT_ALARM/USE_EXACT_ALARM, Android 12+ canScheduleExactAlarms 미허용 시 '알람 및 리마인더' 설정 이동 안내)로 화면 꺼짐·잠금화면에서도 예약 시각에 기상 → 기존 SmsBatchService 순차 발송(랜덤 6~10초 간격·15~20건마다 10분 휴식·단일 LMS 1통·MMS 사진 그대로). ③ 예약 큐 영속 저장·목록(시각·대상 수·문구 요약·사진 여부·상태)·취소/수정, BOOT_COMPLETED/MY_PACKAGE_REPLACED 재부팅 복구, MMS 사진 내부 저장소 복사·정리, 배터리 최적화 안내. ④ 시작·완료·실패 알림(gn_sms_batch 채널), 결과는 기존 unsyncedRecords 로 다음 앱 열기 때 기타 탭 H열 동기화. ⑤ 버전: versionCode 48 / versionName 2.32, UA 3곳 GaonnuriTodayWidget/2.32 (Android). 단위시험 275건 0 failures(신규 V232Test 26건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 159576,
+  "sha256": "cbf31c4d4a6cfd339388da74a0458ea98ae700faef9a671f08e71c86f6e32e3c",
+  "updatedAt": "2026-12-26"
 }
