@@ -109,6 +109,15 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.10 (2026-12-26 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 mmy4i4rntmzbd): 단체문자 잠금화면 예약 발송 (앱 v2.32+).
+       ① [📮 일괄 문자 보내기] 시트(오늘·기타 교육·전체 관리사 공용) — [지금 보내기] 옆에 '⏰ 예약 발송' 칸
+          (datetime-local 날짜·시각 + [예약 발송 (N명)] 버튼). 누르면 confirmBatch payload 에 scheduleAt(epoch ms)을 실어 보내고,
+          앱이 정확 알람 권한(Android 12+)·배터리 최적화 안내 → 2단계 확인 모달 → AlarmManager 예약 등록을 합니다.
+          기존 안전장치 4종(2단계 확인·더블탭 방지·기발송/중복 번호 제외·건별 즉시 저장)과 대량 경고·단축 URL 경고를 똑같이 적용합니다.
+       ② 예약 목록(#schedList) — 예정 시각(요일 포함)·대상 수·문구 요약·사진(MMS) 여부·상태(예약 대기/발송 중/발송 완료/실패/취소/missed) +
+          [수정][취소] 버튼. 수정은 getSchedule 로 원래 선택·문구·시각을 시트에 되살리고 replaceScheduleId 로 다시 저장합니다.
+          취소는 cancelSchedule. 앱이 보내는 __gnSmsEvent 의 scheduled/cancelled/done 에 맞춰 목록을 새로 읽습니다.
+       ③ 앱 밖(일반 브라우저)·옛 앱(v2.31 이하)에서는 '예약 발송은 앱 전용/업데이트 필요' 안내만 보이고 기존 문자 보내기·sms: 링크는 그대로입니다. -->
   <!-- v79.9 (2026-12-25 이예찬 님 지시 · 탄야깐 전달): 오늘현황 앱 [오늘] 탭 일반 산모 줄 UI —
        ① 일반 산모(일반 배지) 줄 우측의 초록 카드체크 박스(✓)를 없애고, 그 자리(체크박스+일수 영역 폭)에
           종료일 MM/DD(예 01/05)만 적은 회색 스퀘어(.enddate)를 둡니다. 종료일은 items[].endDate → [배정정보] end,
@@ -885,6 +894,26 @@
       max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .tpldel{border:0;border-left:1px solid #e3c9c9;background:#fdf1f1;font-family:inherit;font-size:10.5px;color:#a33030;
       padding:4px 6px;line-height:1.3}
+    /* ── v79.10 (2026-12-26 이예찬 님 지시 · 탄야깐 전달): 잠금화면 예약 발송 — 날짜·시각 칸·예약 버튼·예약 목록 ── */
+    .schedbar{margin:8px 0 0;padding:7px 8px;border:1px solid #c7d7ef;border-radius:10px;background:#f4f8ff}
+    .schedbar.apponly{font-size:11.5px;color:#1f4b8f;line-height:1.5}
+    .schedbar .schedrow1{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .schedbar .schedttl{font-size:11.5px;font-weight:800;color:#1f4b8f}
+    .schedbar .schedat{flex:1 1 150px;min-width:0;border:1px solid #c7d7ef;border-radius:8px;background:#fff;
+      padding:4px 6px;font-family:inherit;font-size:12px;color:#202124}
+    .schedbar .schedhint{flex:1 1 100%;font-size:10.5px;color:#5f6368;line-height:1.45;margin-top:2px}
+    .schedbar .schededit{flex:1 1 100%;font-size:11px;font-weight:700;color:#8a5300;display:flex;flex-wrap:wrap;align-items:center;gap:5px}
+    .schedlist{margin:6px 0 2px;padding:7px 8px;border:1px solid #c7d7ef;border-radius:10px;background:#fbfdff}
+    .schedhd{font-size:11.5px;font-weight:800;color:#1f4b8f;margin-bottom:2px}
+    .schedhd2{font-size:10.5px;font-weight:700;color:#70757a;margin:6px 0 2px;border-top:1px dashed #dfe7f3;padding-top:5px}
+    .scheditem{padding:5px 0;border-bottom:1px dashed #e6edf6;font-size:11.5px;color:#3c4043;line-height:1.45}
+    .scheditem:last-child{border-bottom:0}
+    .scheditem .schedl1{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+    .scheditem .schedwhen{font-weight:800;color:#1f3d18;font-variant-numeric:tabular-nums}
+    .scheditem .schedacts{display:inline-flex;gap:4px;margin-left:auto}
+    .scheditem .schedl2{color:#5f6368;font-size:11px}
+    .scheditem .schedprev{color:#70757a;font-size:10.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .scheditem .schederr{color:#b3261e;font-size:10.5px}
     @keyframes gnRowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion: reduce){
       #list.sliding,.moreanim{transition:none !important}
@@ -2271,12 +2300,20 @@
       var f = function (k, lbl) {
         return '<button type="button" class="smsfilter' + (SMS_FILTER === k ? ' on' : '') + '" data-smsfilter="' + k + '">' + lbl + '</button>';
       };
+      var schedN = 0;   // v79.10: 오늘 탭 예약 대기 건수
+      if (hasAppSched_()) {
+        var sla = schedAll_();
+        for (var sli = 0; sli < sla.length; sli++) {
+          if (sla[sli] && sla[sli].status === 'pending' && (!sla[sli].src || sla[sli].src === 'sms')) schedN++;
+        }
+      }
       return '<div class="smscard" id="smscard">' +
         '<div class="smsbar" id="smsbar">' +
           '<span class="sbt">📮 문자 발송</span>' +
           '<span class="sbs">발송 완료 ' + c.sent + ' · 미발송 ' + (c.unsent + c.failed) +
             (c.invalid ? ' · 번호 오류 ' + c.invalid : '') + (c.none ? ' · 번호 없음 ' + c.none : '') + '</span>' +
           '<span class="sbk">' + f('all', '전체') + f('unsent', '미발송') + f('sent', '발송 완료') + '</span>' +
+          (schedN ? '<span class="sbs" id="smsSchedCnt" style="color:#1f4b8f;font-weight:700">⏰ 예약 ' + schedN + '건</span>' : '') +
           '<button type="button" class="smsbtn primary" id="smsOpen">📮 일괄 문자 보내기</button>' +
           (smsBatchRunning_() ? '<span class="sbs" id="smsRunState" style="color:#1f5d21;font-weight:700;flex-basis:100%">' + esc(smsBatchLabel_()) + '</span>' : '') +
         '</div>' +
@@ -2303,7 +2340,9 @@
       SMS_SEL = {};
       SMS_SF = 'all';
       SMS_BUSY = false;
+      SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
       MODAL = { kind: 'sms', key: 'sheet' };
+      schedReload_();   // v79.10: 예약 목록 새로 읽기
       smsReloadStatus_();
       mmsImgLoad_();   // v79.5: MMS 첨부 사진 상태(앱이 보관 중인 사진)
       smsSheetPaint_();
@@ -2371,6 +2410,7 @@
         '<h2>📮 문자 일괄 발송</h2>' +
         '<div class="meta">' + esc(smsKey_()) + ' · 발송 완료 ' + c.sent + ' · 미발송 ' + (c.unsent + c.failed) +
           (c.invalid ? ' · 번호 오류 ' + c.invalid : '') + (c.none ? ' · 번호 없음 ' + c.none : '') + '</div>' +
+        schedListHtml_('sms') +   // v79.10: 예약 발송 목록(대기·최근)
         '<div class="smactions">' + sf('all', '전체') + sf('unsent', '미발송') + sf('sent', '발송 완료') +
           '<button type="button" class="smsbtn" id="smsSelUnsent">미발송자만 선택</button>' +
           '<button type="button" class="smsbtn" id="smsSelNone">선택 해제</button>' +
@@ -2386,10 +2426,11 @@
           '<div class="smactions"><button type="button" class="smsbtn primary" id="smsWarnGo">계속 발송</button>' +
           '<button type="button" class="smsbtn" id="smsWarnNo">취소</button></div></div>' : '') +
         '<div class="smactions">' +
-          '<button type="button" class="smsbtn primary" id="smsSend"' + (selN && !SMS_BUSY ? '' : ' disabled') + '>' +
+          '<button type="button" class="smsbtn primary" id="smsSend"' + (selN && !SMS_BUSY && !SCHED_BUSY ? '' : ' disabled') + '>' +
             (SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
+        schedBarHtml_('sms', selN, SMS_BUSY || SCHED_BUSY) +   // v79.10: [⏰ 예약 발송] 날짜·시각 + 버튼
         mmsImgBarHtml_() +   // v79.7: MMS 사진 첨부 — [🖼 사진 첨부 (MMS)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. ' +
           '이미 발송 완료인 사람과 중복 번호는 자동으로 빠지며, 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
@@ -2401,20 +2442,23 @@
           (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
       box.scrollTop = keep;
     }
-    function smsConfirmBatch_(items, tpl) {
-      SMS_BUSY = true;
-      smsSheetPaint_();   // 버튼 즉시 비활성화(더블탭 방지)
+    function smsConfirmBatch_(items, tpl, at) {   // v79.10: at > 0 이면 예약 발송(scheduleAt)
+      var scheduling = !!at;
+      if (scheduling) SCHED_BUSY = true; else SMS_BUSY = true;   // 버튼 즉시 비활성화(더블탭 방지)
+      smsSheetPaint_();
       try {
         // v79.7: 사진이 붙어 있으면 useMms: true (단체 MMS), 없으면 useMms: false (SMS/LMS 1통)
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: smsKey_(), template: tpl, items: items, useMms: smsHasMmsImg_() }));
+        var pl = { key: smsKey_(), template: tpl, items: items, useMms: smsHasMmsImg_(), src: 'sms' };
+        if (scheduling) { pl.scheduleAt = at; if (SCHED_EDIT_ID) pl.replaceScheduleId = SCHED_EDIT_ID; }
+        window.GaonnuriSms.confirmBatch(JSON.stringify(pl));
       } catch (e) {
-        SMS_BUSY = false;
+        SMS_BUSY = false; SCHED_BUSY = false;
         smsSheetPaint_();
         toast('앱에 문자 발송을 요청하지 못했어요.');
       }
     }
-    function smsSendSelected_() {
-      if (SMS_BUSY || !hasAppSms_()) return;
+    /* v79.10: 지금 보내기·예약 발송 공용 — 선택한 대상과 문구 묶음 */
+    function smsSelectedBundle_() {
       var rows = smsCandidates_();
       var tplEl = document.getElementById('smsTpl');
       var tpl = tplEl ? String(tplEl.value || '').trim() || DEFAULT_MSG : smsBodyTpl_();
@@ -2429,18 +2473,38 @@
         items.push({ id: String(r.idx), name: r.it.caregiver || '', mother: r.it.mother || '',
                      phone: r.it.phone || '', body: body0 });
       }
-      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
+      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return null; }
       if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
       if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);   // v2.25: 단축 URL 스미싱 경고
       try {   // 문구 편집분을 오늘 탭 문구창과 함께 저장합니다
         if (msgEl) { msgEl.value = tpl; window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, tpl); }
       } catch (e) {}
-      if (smsLimitOver_(items.length)) {   // v79: 1회 50건 / 하루 150건 초과 경고 확인 모달
-        SMS_WARN = { items: items, tpl: tpl, src: 'sms' };
+      return { items: items, tpl: tpl };
+    }
+    function smsSendSelected_() {
+      if (SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var b = smsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {   // v79: 1회 50건 / 하루 150건 초과 경고 확인 모달
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'sms' };
         smsSheetPaint_();
         return;
       }
-      smsConfirmBatch_(items, tpl);
+      smsConfirmBatch_(b.items, b.tpl);
+    }
+    function smsScheduleSelected_() {   // v79.10: [⏰ 예약 발송]
+      if (!hasAppSched_()) { toast('예약 발송은 가온누리 오늘현황 앱(v2.32 이상)에서만 사용할 수 있어요.'); return; }
+      if (SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var at = schedReadAt_();
+      if (!at) return;
+      var b = smsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'sms', at: at };
+        smsSheetPaint_();
+        return;
+      }
+      smsConfirmBatch_(b.items, b.tpl, at);
     }
     /* 앱이 보내는 발송 진행·결과 이벤트(window.__gnSmsEvent) */
     window.__gnSmsEvent = function (ev) {
@@ -2448,9 +2512,20 @@
         if (typeof ev === 'string') ev = JSON.parse(ev);
         if (!ev || !ev.type) return 'ok';
         var key = ev.key || smsKey_();
+        if (ev.type === 'scheduled') {   // v79.10: 예약 등록/수정 완료 — 앱 확인 모달 통과
+          SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false;
+          schedEditFinishState_();
+          try { var lsch = store_('loc'); if (lsch) lsch.removeItem(SCHED_AT_KEY); } catch (e0) {}
+          schedReload_();
+          if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
+          if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+          if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
+          if (VIEW && VIEW.isToday) smsRepaint_();
+          return 'ok';
+        }
         if (ev.type === 'state') {   // v2.25: 백그라운드 서비스 진행 상태(재진입 동기화 포함)
           if (ev.running) { SMS_BUSY = true; EDU_SMS_BUSY = true; CG_SMS_BUSY = true; }
-          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; }
+          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; try { schedReload_(); } catch (e9) {} }
           var lb = smsBatchLabel_();
           if (lb !== SMS_LAST_RUN_LABEL) {
             SMS_LAST_RUN_LABEL = lb;
@@ -2480,10 +2555,11 @@
           if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e1) {} }
         } else if (ev.type === 'done' || ev.type === 'cancelled' || ev.type === 'permission') {
           if ((ev.type === 'done' || ev.type === 'cancelled') && eduSyncIsEduKey_(key)) eduSyncSchedule_(250);   // v79.2: 남은 기타 발송 기록 정리
-          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; }
+          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false; }
           if (ev.type === 'done') {
-            SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false;
+            SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false;
             smsReloadStatus_(key);
+            schedReload_();   // v79.10: 예약 발송이 끝나면 예약 목록 상태(발송 완료·실패)를 새로 읽습니다
             var rkDone = smsRoundKeyKind_(key); if (rkDone) smsHistSyncKey_(rkDone.kind, key);   // v79.7: 완료 시 이력 집계 확정
             if (ev.failed > 0) toast('문자 발송 완료 ' + ev.sent + '명 · 실패 ' + ev.failed + '명');
             else if (ev.stopped) toast('문자 발송 중지됨 · 완료 ' + ev.sent + '명');
@@ -2498,6 +2574,283 @@
       } catch (e) {}
       return 'ok';
     };
+
+    /* ══ v79.10 (2026-12-26 이예찬 님 지시 · 탄야깐 전달): 잠금화면 예약 발송 ══════════════════════════════
+       · 앱 v2.32+ 의 GaonnuriSms.scheduleAvailable/listSchedules/getSchedule/cancelSchedule 가 있을 때만 켜집니다.
+       · [⏰ 예약 발송] — 날짜·시각(datetime-local)을 골라 누르면 confirmBatch 에 scheduleAt(epoch ms)을 실어 보내고,
+         앱이 정확 알람 권한(Android 12+)·배터리 최적화 안내 → 2단계 확인 모달 → AlarmManager 예약 등록을 합니다.
+       · 예약 목록 — 예정 시각·대상 수·문구 요약·사진(MMS) 여부·상태 + [수정][취소]. 수정은 선택·문구·시각을 시트에 되살려
+         replaceScheduleId 로 다시 저장합니다.
+       · 앱 밖(일반 브라우저)이나 옛 앱(v2.31 이하)에서는 예약 발송이 앱 전용임을 안내하고 기존 기능은 그대로입니다. */
+    var SCHED_CACHE = null;       // 앱이 돌려준 예약 목록(최신순) — null 이면 아직 안 읽음
+    var SCHED_EDIT_ID = '';       // 수정 중인 예약 id
+    var SCHED_EDIT_PREV = null;   // 수정 시작 전 시트 문구 { src, tpl }
+    var SCHED_BUSY = false;       // 예약 확인 모달 대기 중(더블탭 방지)
+    var SCHED_AT_KEY = 'gn_sms_sched_at_v1';
+    function hasAppSched_() {
+      try { return hasAppSms_() && typeof window.GaonnuriSms.listSchedules === 'function'; }
+      catch (e) { return false; }
+    }
+    function schedReload_() {
+      if (!hasAppSched_()) { SCHED_CACHE = null; return []; }
+      try {
+        var raw = window.GaonnuriSms.listSchedules();
+        var arr = raw ? JSON.parse(raw) : [];
+        SCHED_CACHE = (arr && typeof arr.length === 'number') ? arr : [];
+      } catch (e) { SCHED_CACHE = []; }
+      return SCHED_CACHE;
+    }
+    function schedAll_() {
+      if (SCHED_CACHE === null) schedReload_();
+      return SCHED_CACHE || [];
+    }
+    function schedFind_(id) {
+      var a = schedAll_();
+      for (var i = 0; i < a.length; i++) if (a[i] && String(a[i].id) === String(id)) return a[i];
+      return null;
+    }
+    function schedAtText_(ms) {   // epoch ms → 'YYYY-MM-DD (요일) HH:MM'
+      var d = new Date(Number(ms) || 0);
+      if (isNaN(d.getTime())) return '';
+      var w = ['일', '월', '화', '수', '목', '금', '토'][d.getDay()];
+      return d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate()) +
+        ' (' + w + ') ' + pad2_(d.getHours()) + ':' + pad2_(d.getMinutes());
+    }
+    function schedAtLocalInput_(ms) {   // epoch ms → datetime-local 값 'YYYY-MM-DDTHH:MM'
+      var d = new Date(Number(ms) || 0);
+      if (isNaN(d.getTime())) return '';
+      return d.getFullYear() + '-' + pad2_(d.getMonth() + 1) + '-' + pad2_(d.getDate()) +
+        'T' + pad2_(d.getHours()) + ':' + pad2_(d.getMinutes());
+    }
+    function schedInputToMs_(v) {       // datetime-local 값 → epoch ms (기기 시간대) 또는 0
+      var m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(String(v || ''));
+      if (!m) return 0;
+      var d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), 0, 0);
+      var t = d.getTime();
+      return isNaN(t) ? 0 : t;
+    }
+    function schedDefaultAt_() {        // 기본값: 30분 단위로 다음 시각(최소 10분 뒤), 밤(22~6시)이면 다음 날 09:00
+      var now = new Date().getTime();
+      var step = 30 * 60000;
+      var t = Math.ceil((now + 10 * 60000) / step) * step;
+      var d = new Date(t);
+      if (d.getHours() >= 22 || d.getHours() < 6) {
+        if (d.getHours() >= 22) d.setDate(d.getDate() + 1);
+        d.setHours(9, 0, 0, 0);
+        if (d.getTime() < now + 60000) d.setDate(d.getDate() + 1);
+        t = d.getTime();
+      }
+      return t;
+    }
+    function schedReadAt_() {           // 예약 칸의 날짜·시각을 읽고 검증(1분 뒤 ~ 1년 이내)
+      var el = document.getElementById('smsSchedAt');
+      var at = schedInputToMs_(el ? el.value : '');
+      if (!at) { toast('예약 발송할 날짜와 시각을 골라 주세요.'); return 0; }
+      var now = new Date().getTime();
+      if (at < now + 60000) { toast('예약 시각은 지금부터 1분 뒤부터 설정할 수 있어요.'); return 0; }
+      if (at > now + 366 * 24 * 3600 * 1000) { toast('예약 시각은 1년 이내로 설정해 주세요.'); return 0; }
+      try { var l = store_('loc'); if (l) l.setItem(SCHED_AT_KEY, String(at)); } catch (e) {}
+      return at;
+    }
+    function schedEnvNote_() {          // 앱의 권한 상태 안내 — 정확 알람 권한/배터리 최적화
+      if (!hasAppSched_()) return '';
+      var notes = [];
+      try {
+        if (typeof window.GaonnuriSms.canScheduleExactAlarms === 'function' && !window.GaonnuriSms.canScheduleExactAlarms())
+          notes.push("'알람 및 리마인더' 권한이 필요합니다 (예약할 때 설정으로 안내)");
+      } catch (e) {}
+      try {
+        if (typeof window.GaonnuriSms.isIgnoringBatteryOptimizations === 'function' && !window.GaonnuriSms.isIgnoringBatteryOptimizations())
+          notes.push('배터리 최적화 제외가 필요합니다 (예약할 때 안내)');
+      } catch (e2) {}
+      return notes.length ? '⚠️ ' + notes.join(' · ') : '';
+    }
+    function schedBarHtml_(src, selN, busy) {
+      if (!hasAppSms_()) {
+        return '<div class="schedbar apponly" id="schedBar">⏰ 예약 발송은 가온누리 오늘현황 앱에서만 사용할 수 있어요. 지금 보내기는 기존처럼 기본 문자 앱으로 열립니다.</div>';
+      }
+      if (!hasAppSched_()) {
+        return '<div class="schedbar apponly" id="schedBar">⏰ 예약 발송은 앱을 v2.32 이상으로 업데이트하면 사용할 수 있어요. 지금 보내기는 그대로 동작합니다.</div>';
+      }
+      var val = '';
+      if (SCHED_EDIT_ID) {
+        var e = schedFind_(SCHED_EDIT_ID);
+        if (e) val = schedAtLocalInput_(e.at);
+      }
+      if (!val) {
+        var saved = 0;
+        try { var l = store_('loc'); saved = Number((l && l.getItem(SCHED_AT_KEY)) || 0); } catch (e0) {}
+        val = schedAtLocalInput_(saved > new Date().getTime() + 60000 ? saved : schedDefaultAt_());
+      }
+      var env = schedEnvNote_();
+      var editing = !!SCHED_EDIT_ID;
+      return '<div class="schedbar" id="schedBar" data-src="' + esc(src || '') + '">' +
+        '<div class="schedrow1">' +
+          '<span class="schedttl">⏰ 예약 발송</span>' +
+          '<input type="datetime-local" class="schedat" id="smsSchedAt" value="' + esc(val) + '">' +
+          '<button type="button" class="smsbtn" id="smsSchedBtn"' + (selN && !busy && !SCHED_BUSY ? '' : ' disabled') + '>' +
+            (editing ? '예약 수정' : '예약 발송') + ' (' + selN + '명)</button>' +
+        '</div>' +
+        (editing ? '<div class="schededit">✏️ 예약 수정 중 — 저장하면 기존 예약이 바뀝니다.' +
+          ' <button type="button" class="smsbtn" id="schedEditCancel">수정 취소</button></div>' : '') +
+        '<div class="schedhint">화면이 꺼지거나 잠긴 상태에서도 예약한 시각에 자동 발송됩니다.' +
+          (env ? '<br>' + esc(env) : '') + '</div>' +
+      '</div>';
+    }
+    function schedStatusCls_(st) {
+      if (st === 'pending' || st === 'running') return 'scheduled';
+      if (st === 'done') return 'sent';
+      if (st === 'failed') return 'failed';
+      return 'excluded';
+    }
+    function schedRowHtml_(s, active) {
+      var st = String((s && s.status) || '');
+      var lbl = (s && s.statusLabel) || st;
+      var meta = [];
+      if (s && (s.useMms || s.hasImage)) meta.push('🖼 사진' + (s.imageName ? ' ' + s.imageName : ''));
+      meta.push('대상 ' + (Number(s && s.total) || 0) + '명');
+      if (st === 'done' || st === 'stopped' || st === 'failed')
+        meta.push('성공 ' + (Number(s && s.sent) || 0) + ' · 실패 ' + (Number(s && s.failed) || 0) +
+          (st === 'stopped' ? ' · 남은 ' + (Number(s && s.remaining) || 0) + '명' : ''));
+      var id = esc(s && s.id);
+      return '<div class="scheditem' + (active ? ' on' : '') + '" data-schedid="' + id + '">' +
+        '<div class="schedl1">' +
+          '<span class="schedwhen">' + esc(schedAtText_(s && s.at)) + '</span>' +
+          '<span class="smsbadge ' + schedStatusCls_(st) + '">' + esc(lbl) + '</span>' +
+          (active ? '<span class="schedacts">' +
+            '<button type="button" class="smsbtn" data-schededit="' + id + '">수정</button>' +
+            '<button type="button" class="smsbtn" data-schedcancel="' + id + '">취소</button></span>' : '') +
+        '</div>' +
+        '<div class="schedl2">' + esc(meta.join(' · ')) + '</div>' +
+        ((s && s.preview) ? '<div class="schedprev">"' + esc(s.preview) + '"</div>' : '') +
+        ((s && s.error) ? '<div class="schederr">' + esc(s.error) + '</div>' : '') +
+      '</div>';
+    }
+    function schedListHtml_(src) {
+      if (!hasAppSched_()) return '';
+      var all = schedAll_(), mine = [], past = [], i, s, ssrc;
+      for (i = 0; i < all.length; i++) {
+        s = all[i];
+        if (!s) continue;
+        ssrc = s.src || 'sms';
+        if (src && ssrc !== src) continue;
+        if (s.status === 'pending' || s.status === 'running') mine.push(s); else past.push(s);
+      }
+      if (!mine.length && !past.length) return '';
+      var h = '<div class="schedlist" id="schedList" data-src="' + esc(src || '') + '">' +
+        '<div class="schedhd">⏰ 예약 발송 목록' + (mine.length ? ' · 대기 ' + mine.length + '건' : '') + '</div>';
+      for (i = 0; i < mine.length; i++) h += schedRowHtml_(mine[i], true);
+      if (past.length) {
+        h += '<div class="schedhd2">최근 예약</div>';
+        for (i = 0; i < past.length && i < 5; i++) h += schedRowHtml_(past[i], false);
+      }
+      return h + '</div>';
+    }
+    function schedSheetRepaint_() {
+      if (MODAL && MODAL.kind === 'sms') smsSheetPaint_();
+      else if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_();
+      else if (MODAL && MODAL.kind === 'cgsms') cgSmsSheetPaint_();
+      if (VIEW && VIEW.isToday) smsRepaint_();
+    }
+    function schedCancelAsk_(id) {
+      if (!hasAppSched_()) return;
+      var s = schedFind_(id);
+      var msg = '예약을 취소할까요?\n' + (s ? (schedAtText_(s.at) + ' · ' + (Number(s.total) || 0) + '명') : String(id));
+      var ok = false;
+      try { ok = window.confirm(msg); } catch (e) { ok = false; }
+      if (!ok) return;
+      var res = '{"ok":false}';
+      try { res = window.GaonnuriSms.cancelSchedule(String(id)); } catch (e2) { res = '{"ok":false}'; }
+      var o = null; try { o = JSON.parse(res || '{}'); } catch (e3) { o = null; }
+      if (o && o.ok) {
+        toast('예약을 취소했습니다.');
+        if (SCHED_EDIT_ID === String(id)) schedEditFinishState_();
+      } else {
+        toast('이미 발송되었거나 취소할 수 없는 예약이에요.');
+      }
+      schedReload_();
+      schedSheetRepaint_();
+    }
+    function schedEditFinishState_() {   // 수정 상태만 조용히 끝냄(문구 되돌리지 않음)
+      SCHED_EDIT_ID = '';
+      SCHED_EDIT_PREV = null;
+    }
+    function schedEditRestoreTemplate_(prev) {
+      if (!prev) return;
+      try {
+        if (prev.src === 'sms') {
+          var el = document.getElementById('smsTpl');
+          if (el) el.value = prev.tpl;
+          if (msgEl) msgEl.value = prev.tpl;
+          window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, prev.tpl);
+        } else if (prev.src === 'cg') {
+          cgTplSave_(prev.tpl);
+          var elc = document.getElementById('cgSmsTpl'); if (elc) elc.value = prev.tpl;
+        } else if (prev.src === 'edu') {
+          eduSaveTpl_(prev.tpl);
+          var ele = document.getElementById('eduSmsTpl'); if (ele) ele.value = prev.tpl;
+        }
+      } catch (e) {}
+    }
+    function schedEditCancel_() {
+      if (!SCHED_EDIT_ID) return;
+      var prev = SCHED_EDIT_PREV;
+      schedEditFinishState_();
+      if (MODAL && MODAL.kind === 'sms') SMS_SEL = {};
+      else if (MODAL && MODAL.kind === 'edusms') EDU_SMS_SEL = {};
+      else if (MODAL && MODAL.kind === 'cgsms') CG_SMS_SEL = {};
+      schedEditRestoreTemplate_(prev);
+      schedReload_();
+      schedSheetRepaint_();
+      toast('예약 수정을 취소했습니다.');
+    }
+    function schedEditStart_(id) {
+      if (!hasAppSched_()) return;
+      var raw = '';
+      try { raw = window.GaonnuriSms.getSchedule(String(id)); } catch (e) { raw = ''; }
+      var info = null; try { info = raw ? JSON.parse(raw) : null; } catch (e2) { info = null; }
+      if (!info || !info.id) { toast('예약 정보를 불러오지 못했어요.'); return; }
+      if (info.status !== 'pending') { toast('이미 발송되었거나 취소된 예약은 수정할 수 없어요.'); return; }
+      var src = info.src || (MODAL && MODAL.kind === 'edusms' ? 'edu' : (MODAL && MODAL.kind === 'cgsms' ? 'cg' : 'sms'));
+      var items = info.items || [], i, found = 0;
+      if (src === 'edu') {
+        if (!(MODAL && MODAL.kind === 'edusms')) openEduSmsSheet_();
+        SCHED_EDIT_PREV = { src: 'edu', tpl: String(eduSmsTpl_() || '') };
+        EDU_SMS_SEL = {};
+        for (i = 0; i < items.length; i++) { EDU_SMS_SEL[String(items[i].id)] = true; found++; }
+        if (info.template != null) { try { eduSaveTpl_(info.template); } catch (e3) {} }
+        SCHED_EDIT_ID = String(info.id);
+        mmsImgLoad_();
+        eduSmsSheetPaint_();
+        try { var elE = document.getElementById('eduSmsTpl'); if (elE && info.template != null) elE.value = info.template; } catch (e3b) {}
+      } else if (src === 'cg') {
+        if (!(MODAL && MODAL.kind === 'cgsms')) openCgSmsSheet_();
+        SCHED_EDIT_PREV = { src: 'cg', tpl: String(cgTplLoad_() || '') };
+        CG_SMS_SEL = {};
+        for (i = 0; i < items.length; i++) { var ci = Number(items[i].id); if (!isNaN(ci)) { CG_SMS_SEL[ci] = true; found++; } }
+        if (info.template != null) cgTplSave_(info.template);
+        SCHED_EDIT_ID = String(info.id);
+        mmsImgLoad_();
+        cgSmsSheetPaint_();
+      } else {
+        if (!(MODAL && MODAL.kind === 'sms')) openSmsSheet_();
+        SCHED_EDIT_PREV = { src: 'sms', tpl: (msgEl ? String(msgEl.value || '') : '') };
+        SMS_SEL = {};
+        for (i = 0; i < items.length; i++) { var si = Number(items[i].id); if (!isNaN(si)) { SMS_SEL[si] = true; found++; } }
+        if (info.template != null) {
+          try { if (msgEl) msgEl.value = info.template; window['loc' + 'al' + 'Sto' + 'rage'].setItem(MSG_KEY, info.template); } catch (e4) {}
+        }
+        SCHED_EDIT_ID = String(info.id);
+        smsReloadStatus_();
+        mmsImgLoad_();
+        smsSheetPaint_();
+      }
+      try {
+        var atEl = document.getElementById('smsSchedAt');
+        if (atEl && info.at) atEl.value = schedAtLocalInput_(info.at);
+      } catch (e5) {}
+      toast(found ? '예약을 수정합니다 — 내용을 고친 뒤 [예약 수정]을 누르세요.' : '현재 목록에서 대상을 찾지 못했어요 — 대상을 다시 선택해 주세요.');
+    }
 
     /* ══ v79.6 (2026-12-23 순희 님 직접 지시): [종료] 탭 '👥 전체 관리사' 카테고리 + 전체 관리사 단체 문자 ══════════
        "오늘앱 종료탭에 우리 관리사 전체를 볼수 있는 카테고리를 만들어줘 / 목적은 단체문자발송이야"
@@ -2804,6 +3157,7 @@
         '<h2>📮 전체 관리사 일괄 문자 발송</h2>' +
         smsRoundBarHtml_('cg', c.sent) +   // v79.7: 현재 회차 바 + [새 발송 시작] + [🕘 발송 이력]
         smsRoundHistHtml_('cg') +          // v79.7: 최근 발송 회차 목록(집계만)
+        schedListHtml_('cg') +             // v79.10: 예약 발송 목록(대기·최근)
         '<div class="meta">[종료] 탭 전체 관리사 · 전체 ' + c.all + '명 · 미발송 ' + c.unsent +
           ' · 발송 완료 ' + c.sent + (c.excl ? ' · 퇴사·미계약 ' + c.excl : '') +
           (c.dup ? ' · 중복 ' + c.dup : '') + (c.bad ? ' · 번호 없음/오류 ' + c.bad : '') + '</div>' +
@@ -2829,10 +3183,11 @@
           '<div class="smactions"><button type="button" class="smsbtn primary" id="smsWarnGo">계속 발송</button>' +
           '<button type="button" class="smsbtn" id="smsWarnNo">취소</button></div></div>' : '') +
         '<div class="smactions">' +
-          '<button type="button" class="smsbtn primary" id="cgSmsSend"' + (selN && !CG_SMS_BUSY ? '' : ' disabled') + '>' +
+          '<button type="button" class="smsbtn primary" id="cgSmsSend"' + (selN && !CG_SMS_BUSY && !SCHED_BUSY ? '' : ' disabled') + '>' +
             (CG_SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
+        schedBarHtml_('cg', selN, CG_SMS_BUSY || SCHED_BUSY) +   // v79.10: [⏰ 예약 발송]
         mmsImgBarHtml_() +
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">번호 없음·번호 오류·중복 번호는 체크할 수 없고, 퇴사·미계약·발송 완료는 기본 체크 해제입니다(필요하면 직접 체크). ' +
           '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 이미 발송 완료인 사람과 중복 번호는 앱에서 자동으로 빠지며, ' +
@@ -2855,32 +3210,36 @@
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
       CG_SMS_BUSY = false; SMS_WARN = null;
+      SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
       SMS_KIT_UI.cg.lib = false; SMS_KIT_UI.cg.hist = false; SMS_KIT_UI.cg.loaded = '';
       smsRoundLoad_('cg');   // v79.7: 활성 회차가 없으면 지금 만듭니다
       try { delete SMS_STATUS[cgBulkKey_()]; } catch (e) {}
       MODAL = { kind: 'cgsms', key: 'sheet' };
+      schedReload_();   // v79.10: 예약 목록 새로 읽기
       mmsImgLoad_();   // v79.5: MMS 사진 첨부 상태
       cgSmsSetSel_('unsent');   // 기본: 지금 필터에 보이는 발송 가능·미발송 대상(퇴사·미계약 제외) 자동 체크
       cgSmsSheetPaint_();
       document.getElementById('modal').classList.add('open');
     }
-    function cgSmsConfirm_(items, tpl) {
-      CG_SMS_BUSY = true;
+    function cgSmsConfirm_(items, tpl, at) {   // v79.10: at > 0 이면 예약 발송(scheduleAt)
+      var scheduling = !!at;
+      if (scheduling) SCHED_BUSY = true; else CG_SMS_BUSY = true;
       var round = smsRoundLoad_('cg');   // v79.7: 현재 회차를 발송 이력에 생성/갱신 (전화번호·이름은 저장하지 않음)
       smsHistUpsert_('cg', { id: round.id, label: round.label, createdAt: round.createdAt,
         total: items.length, useMms: smsHasMmsImg_(), preview: tpl || '' });
       cgSmsSheetPaint_();
       try {
         // v79.7: 사진이 붙어 있으면 useMms: true (단체 MMS · 사진 + 글), 없으면 useMms: false (SMS/LMS 1통)
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: cgBulkKey_(), template: tpl, items: items, useMms: smsHasMmsImg_() }));
+        var pl = { key: cgBulkKey_(), template: tpl, items: items, useMms: smsHasMmsImg_(), src: 'cg', roundLabel: round.label };
+        if (scheduling) { pl.scheduleAt = at; if (SCHED_EDIT_ID) pl.replaceScheduleId = SCHED_EDIT_ID; }
+        window.GaonnuriSms.confirmBatch(JSON.stringify(pl));
       } catch (e) {
-        CG_SMS_BUSY = false;
+        CG_SMS_BUSY = false; SCHED_BUSY = false;
         cgSmsSheetPaint_();
         toast('앱에 문자 발송을 요청하지 못했어요.');
       }
     }
-    function cgSmsSendSelected_() {
-      if (CG_SMS_BUSY || !hasAppSms_()) return;
+    function cgSmsSelectedBundle_() {
       var rows = cgCandidates_(), tplEl = document.getElementById('cgSmsTpl');
       var tpl = tplEl ? (String(tplEl.value || '').trim() || CG_DEFAULT_MSG) : (String(cgTplLoad_()).trim() || CG_DEFAULT_MSG);
       var items = [], longN = 0;
@@ -2892,16 +3251,36 @@
         if (!smsHasMmsImg_() && smsMode_(body0) === 'TOO_LONG') longN++;   // v79.7: MMS 는 장문 포함
         items.push({ id: String(r.idx), name: r.name || '', mother: '', phone: r.phoneRaw || '', body: body0 });
       }
-      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
+      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return null; }
       if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
       if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);
       try { if (tplEl) cgTplSave_(tplEl.value); } catch (e) {}
-      if (smsLimitOver_(items.length)) {
-        SMS_WARN = { items: items, tpl: tpl, src: 'cg' };
+      return { items: items, tpl: tpl };
+    }
+    function cgSmsSendSelected_() {
+      if (CG_SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var b = cgSmsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'cg' };
         cgSmsSheetPaint_();
         return;
       }
-      cgSmsConfirm_(items, tpl);
+      cgSmsConfirm_(b.items, b.tpl);
+    }
+    function cgSmsScheduleSelected_() {   // v79.10: [⏰ 예약 발송]
+      if (!hasAppSched_()) { toast('예약 발송은 가온누리 오늘현황 앱(v2.32 이상)에서만 사용할 수 있어요.'); return; }
+      if (CG_SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var at = schedReadAt_();
+      if (!at) return;
+      var b = cgSmsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'cg', at: at };
+        cgSmsSheetPaint_();
+        return;
+      }
+      cgSmsConfirm_(b.items, b.tpl, at);
     }
     /* ── 화면 그리기 ── */
     /* v20: 체크박스 한 칸 — 보기 전용이면 같은 ☑/☐ 모양 그대로, 누를 수만 없게(disabled). */
@@ -4882,9 +5261,11 @@
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
       EDU_SMS_SEL = {}; EDU_SMS_SF = 'all'; EDU_SMS_BUSY = false; SMS_WARN = null;
+      SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
       SMS_KIT_UI.edu.lib = false; SMS_KIT_UI.edu.hist = false; SMS_KIT_UI.edu.loaded = '';
       smsRoundLoad_('edu');   // v79.7: 활성 회차가 없으면 지금 만듭니다 (gn_edu_round_v1)
       MODAL = { kind: 'edusms', key: 'sheet' };
+      schedReload_();   // v79.10: 예약 목록 새로 읽기
       mmsImgLoad_();   // v79.5: MMS 사진 첨부 상태(앱이 보관 중인 사진)
       eduSmsSheetPaint_();
       document.getElementById('modal').classList.add('open');
@@ -4933,6 +5314,7 @@
         '<h2>📮 교육·문의 일괄 문자 발송</h2>' +
         smsRoundBarHtml_('edu', c.sent) +   // v79.7: 현재 회차(gn_edu_round_v1) + [새 발송 시작] + [🕘 발송 이력]
         smsRoundHistHtml_('edu') +          // v79.7: 최근 발송 회차 목록(집계만 · 전화번호/이름 미저장)
+        schedListHtml_('edu') +             // v79.10: 예약 발송 목록(대기·최근)
         '<div class="meta">기타 탭(교육생·교육문의) · 전체 ' + c.all + '명 · 미발송 ' + c.unsent + ' · 발송완료 ' + c.sent +
           (c.scheduled ? ' · 예정 ' + c.scheduled : '') + (c.excluded ? ' · 발송제외 ' + c.excluded : '') +
           (c.bad ? ' · 번호 오류/없음 ' + c.bad : '') + '</div>' +
@@ -4952,10 +5334,11 @@
           '<label><input type="checkbox" id="smsEndVar"' + (SMS_END_VAR ? ' checked' : '') + '><span>끝인사 변형</span></label>' +
         '</div>' +
         '<div class="smactions">' +
-          '<button type="button" class="smsbtn primary" id="eduSmsSend"' + (selN && !EDU_SMS_BUSY ? '' : ' disabled') + '>' +
+          '<button type="button" class="smsbtn primary" id="eduSmsSend"' + (selN && !EDU_SMS_BUSY && !SCHED_BUSY ? '' : ' disabled') + '>' +
             (EDU_SMS_BUSY ? '발송 중…' : '선택한 ' + selN + '명에게 발송') + '</button>' +
           '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
         '</div>' +
+        schedBarHtml_('edu', selN, EDU_SMS_BUSY || SCHED_BUSY) +   // v79.10: [⏰ 예약 발송]
         mmsImgBarHtml_() +   // v79.7: MMS 사진 첨부 — [🖼 사진 첨부 (MMS)] + 썸네일/용량 + [제거]
         '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">문자발송·발송제외·예정 상태인 사람은 기본 제외이며 미발송인 사람만 체크할 수 있습니다. ' +
           '발송 버튼을 누르면 앱이 대상 인원·수신자·문구를 다시 확인합니다. 성공한 건은 이 기기에 즉시 \'발송 완료\'로 저장됩니다. ' +
@@ -4967,23 +5350,27 @@
           (smsBatchRunning_() ? '<br>' + esc(smsBatchLabel_()) : '') + '</div>';
       box.scrollTop = keep;
     }
-    function eduSmsConfirm_(items) {
-      EDU_SMS_BUSY = true;
+    function eduSmsConfirm_(items, at) {   // v79.10: at > 0 이면 예약 발송(scheduleAt)
+      var scheduling = !!at;
+      if (scheduling) SCHED_BUSY = true; else EDU_SMS_BUSY = true;
       var round = smsRoundLoad_('edu');   // v79.7: 현재 회차(edu:bulk:<roundId>)를 발송 이력에 생성/갱신 (전화번호·이름은 저장하지 않음)
+      var tplNow = '';
+      try { tplNow = eduSmsTpl_() || ''; } catch (e0) {}
       smsHistUpsert_('edu', { id: round.id, label: round.label, createdAt: round.createdAt,
-        total: items.length, useMms: smsHasMmsImg_(), preview: eduSmsTpl_() || '' });
+        total: items.length, useMms: smsHasMmsImg_(), preview: tplNow });
       eduSmsSheetPaint_();
       try {
         // v79.7: edu:bulk:<roundId> — edu: 접두사라 markEduSmsSent(기타 탭 H열) 그대로 동작. 사진이 붙으면 useMms: true
-        window.GaonnuriSms.confirmBatch(JSON.stringify({ key: eduBulkKey_(), template: '', items: items, useMms: smsHasMmsImg_() }));
+        var pl = { key: eduBulkKey_(), template: tplNow, items: items, useMms: smsHasMmsImg_(), src: 'edu', roundLabel: round.label };
+        if (scheduling) { pl.scheduleAt = at; if (SCHED_EDIT_ID) pl.replaceScheduleId = SCHED_EDIT_ID; }
+        window.GaonnuriSms.confirmBatch(JSON.stringify(pl));
       } catch (e) {
-        EDU_SMS_BUSY = false;
+        EDU_SMS_BUSY = false; SCHED_BUSY = false;
         eduSmsSheetPaint_();
         toast('앱에 문자 발송을 요청하지 못했어요.');
       }
     }
-    function eduSmsSendSelected_() {
-      if (EDU_SMS_BUSY || !hasAppSms_()) return;
+    function eduSmsSelectedBundle_() {
       var rows = eduSmsCandidates_(), tpl = eduSmsTpl_(), items = [], longN = 0;
       for (var i = 0; i < rows.length; i++) {
         var r = rows[i];
@@ -4994,16 +5381,36 @@
         if (!smsHasMmsImg_() && smsMode_(body0) === 'TOO_LONG') longN++;   // v79.7: MMS 는 장문 포함
         items.push({ id: r.key, name: r.it.name || '', mother: '', phone: r.it.phone || '', body: body0 });
       }
-      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return; }
+      if (!items.length) { toast('보낼 대상을 선택해 주세요.'); return null; }
       if (longN) toast('2,000바이트를 넘는 문구 ' + longN + '명은 발송에서 제외됩니다.');
       if (smsShortUrlWarn_(tpl)) toast(SMS_SHORT_URL_WARN);   // v2.25: 단축 URL 스미싱 경고
       try { eduSaveTpl_(tpl); } catch (e) {}   // 편집한 문구를 저장
-      if (smsLimitOver_(items.length)) {
-        SMS_WARN = { items: items, tpl: tpl, src: 'edu' };
+      return { items: items, tpl: tpl };
+    }
+    function eduSmsSendSelected_() {
+      if (EDU_SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var b = eduSmsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'edu' };
         eduSmsSheetPaint_();
         return;
       }
-      eduSmsConfirm_(items);
+      eduSmsConfirm_(b.items);
+    }
+    function eduSmsScheduleSelected_() {   // v79.10: [⏰ 예약 발송]
+      if (!hasAppSched_()) { toast('예약 발송은 가온누리 오늘현황 앱(v2.32 이상)에서만 사용할 수 있어요.'); return; }
+      if (EDU_SMS_BUSY || SCHED_BUSY || !hasAppSms_()) return;
+      var at = schedReadAt_();
+      if (!at) return;
+      var b = eduSmsSelectedBundle_();
+      if (!b) return;
+      if (smsLimitOver_(b.items.length)) {
+        SMS_WARN = { items: b.items, tpl: b.tpl, src: 'edu', at: at };
+        eduSmsSheetPaint_();
+        return;
+      }
+      eduSmsConfirm_(b.items, at);
     }
     /* ══ v79.2 (2026-12-23): 기타 탭 H열 시트 쓰기 연동 — 오늘현황 웹앱 v71 markEduSmsSent ══════════
        · 앱(GaonnuriSms)의 미동기화 발송 기록(unsyncedRecords) 가운데 '기타' 탭 대상(교육·문의)의
@@ -5947,12 +6354,24 @@
       }
       if (ev.target.id === 'smsSelNone') { SMS_SEL = {}; smsSheetPaint_(); return; }
       if (ev.target.id === 'smsSend') { smsSendSelected_(); return; }
+      // v79.10: 잠금화면 예약 발송 — [⏰ 예약 발송] · [수정 취소] · 목록의 [수정]/[취소]
+      if (ev.target.id === 'smsSchedBtn') {
+        if (MODAL && MODAL.kind === 'edusms') eduSmsScheduleSelected_();
+        else if (MODAL && MODAL.kind === 'cgsms') cgSmsScheduleSelected_();
+        else smsScheduleSelected_();
+        return;
+      }
+      if (ev.target.id === 'schedEditCancel') { schedEditCancel_(); return; }
+      var scdcancel = ev.target.closest ? ev.target.closest('[data-schedcancel]') : null;
+      if (scdcancel) { schedCancelAsk_(scdcancel.getAttribute('data-schedcancel')); return; }
+      var schedit = ev.target.closest ? ev.target.closest('[data-schededit]') : null;
+      if (schedit) { schedEditStart_(schedit.getAttribute('data-schededit')); return; }
       // v79: 대량 경고 확인 · 기타(교육·문의) 일괄 문자
       if (ev.target.id === 'mmsPick') { mmsPick_(); return; }       // v79.5: MMS 사진 첨부
       if (ev.target.id === 'mmsClear') { mmsClear_(); return; }     // v79.5: MMS 사진 제거
       if (ev.target.id === 'smsWarnGo') {
         var sw = SMS_WARN; SMS_WARN = null;
-        if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items); else if (sw.src === 'cg') cgSmsConfirm_(sw.items, sw.tpl); else smsConfirmBatch_(sw.items, sw.tpl); }
+        if (sw) { if (sw.src === 'edu') eduSmsConfirm_(sw.items, sw.at); else if (sw.src === 'cg') cgSmsConfirm_(sw.items, sw.tpl, sw.at); else smsConfirmBatch_(sw.items, sw.tpl, sw.at); }
         return;
       }
       if (ev.target.id === 'smsWarnNo') {
@@ -6589,8 +7008,10 @@
     function closeModal() {
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
       try { if (MODAL && MODAL.kind === 'cgsms') cgSmsTplAutoSave_(true); } catch (e1) {}   // v79.6: 전체 관리사 단체 문자 문구도 저장
+      if (SCHED_EDIT_ID) { try { schedEditCancel_(); } catch (e2) {} }   // v79.10: 수정 중 닫으면 문구·상태 되돌림
       MODAL = null;
       SMS_WARN = null;
+      SCHED_BUSY = false;
       document.getElementById('modal').classList.remove('open');
     }
 
