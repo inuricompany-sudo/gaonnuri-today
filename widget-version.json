@@ -1,9 +1,9 @@
 {
-  "versionCode": 48,
-  "versionName": "2.32",
+  "versionCode": 49,
+  "versionName": "2.33",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.32 — 이예찬 님 지시(탄야깐 전달): 단체문자 잠금화면 예약 발송 — ① [⏰ 예약 발송] 날짜·시각 선택, 앱 2단계 확인 모달·기발송/중복 제외·대량 경고 동일 적용. ② AlarmManager.setExactAndAllowWhileIdle(SCHEDULE_EXACT_ALARM/USE_EXACT_ALARM, Android 12+ canScheduleExactAlarms 미허용 시 '알람 및 리마인더' 설정 이동 안내)로 화면 꺼짐·잠금화면에서도 예약 시각에 기상 → 기존 SmsBatchService 순차 발송(랜덤 6~10초 간격·15~20건마다 10분 휴식·단일 LMS 1통·MMS 사진 그대로). ③ 예약 큐 영속 저장·목록(시각·대상 수·문구 요약·사진 여부·상태)·취소/수정, BOOT_COMPLETED/MY_PACKAGE_REPLACED 재부팅 복구, MMS 사진 내부 저장소 복사·정리, 배터리 최적화 안내. ④ 시작·완료·실패 알림(gn_sms_batch 채널), 결과는 기존 unsyncedRecords 로 다음 앱 열기 때 기타 탭 H열 동기화. ⑤ 버전: versionCode 48 / versionName 2.32, UA 3곳 GaonnuriTodayWidget/2.32 (Android). 단위시험 275건 0 failures(신규 V232Test 26건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
-  "size": 159576,
-  "sha256": "cbf31c4d4a6cfd339388da74a0458ea98ae700faef9a671f08e71c86f6e32e3c",
-  "updatedAt": "2026-12-26"
+  "notes": "v2.33 — 이예찬 님 지시(탄야깐 전달): 원격 문자 예약 큐 연동 + 전용 「예약 문자 관리」 페이지(웹 v79.11). ① RemoteQueue — 시트 문자예약큐(대기/폰등록/발송완료/실패/취소/만료) 파싱(KST 'YYYY-MM-DD HH:MM'·ISO-8601 +09:00·epoch ms), job_id 기준 로컬 id(rq_<job_id>) 중복 방지, 30분 초과 만료 판정, 동기화 계획. ② JobScheduler 15분 주기(Android OS 최소 주기) + 앱 열림/복귀(45초 스로틀)·부팅·수동 [지금 동기화] 즉시 조회 — 서버 상태를 폰등록으로 회신, 내용 변경 시 AlarmManager 재등록, 취소·만료 시 AlarmManager 취소. ③ 발송 완료/실패/만료 시 서버 큐에 결과(result_log) 회신. 기존 로컬 [예약 발송]·안전장치 4종·기타 탭 H열 동기화·재부팅 복구 그대로. ④ 앱 「원격 예약 자동 수신」 토글 — 기본 OFF, 관리자 비밀번호는 앱 저장소(SharedPreferences)에만 저장(APK·소스 하드코딩 없음). ⑤ GaonnuriSms 브릿지 추가 — listSchedulesDetail(수신자 이름·번호)·getRemoteQueueState·setRemoteQueue·syncRemoteQueue. ⑥ 버전: versionCode 49 / versionName 2.33, UA 3곳 GaonnuriTodayWidget/2.33 (Android). 단위시험 304건 0 failures(신규 V233Test 29건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 170328,
+  "sha256": "a465a894751b3f4d4f9f736df8cf97a7ecf8a2f92295eb5c65e5b07258e12941",
+  "updatedAt": "2026-12-27"
 }
