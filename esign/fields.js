@@ -17,7 +17,8 @@ var CONTRACT_FIELDS = [
   {id:'t2', t:'text', p:1, x:388.5, y:730.9, w:41.2, h:13.5, src:'mm'},
   {id:'t3', t:'text', p:1, x:453, y:730.9, w:41.2, h:13.5, src:'dd'},
   {id:'t4', t:'text', p:1, x:175, y:745, w:130, h:17.2, src:'name', ctr:true},
-  {id:'t5', t:'text', p:1, x:398.2, y:765, w:121.5, h:17.2},
+  /* v84(2026-12-28): 1쪽 `연락처 :` 칸 — src 가 빠져 있어 관리사 연락처가 1쪽에 찍히지 않았습니다(예찬님 버그 제보) */
+  {id:'t5', t:'text', p:1, x:398.2, y:765, w:121.5, h:17.2, src:'phone'},
   {id:'t6', t:'text', p:2, x:262, y:367.7, w:72, h:29.2, src:'name', ctr:true},
   {id:'t7', t:'text', p:2, x:188.2, y:432.6, w:59.2, h:18, src:'yyyy'},
   {id:'t8', t:'text', p:2, x:261.8, y:432.6, w:45.8, h:18, src:'mm'},

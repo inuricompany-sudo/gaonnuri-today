@@ -1,5 +1,9 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-28 v78 (예찬 님 지시 — 관리사 계약서 기본값)
+   · 관리사 계약서식 기본 계약기간: 오늘부터 10개월(예: 2026-12-28 → 2027-10-28). 날짜 빠른 버튼에 `10개월 뒤` 추가.
+   · 관리사 계약서식 기본 지사: `계룡+논산 (한 통 7쪽)` — 예전에는 `논산`(4쪽)이 기본이었습니다.
+   · 관리사님 계약서식 선택 시 주민번호·연락처·주소는 `관리사총인원리스트`(전자서명 API workers) 값으로 자동 채움(1쪽 연락처 칸 누락은 fields.js v26에서 수정).
    2026-12-17 v76 (예찬 님 지시 — 산모계약서 계룡·논산 서식 분리)
    · 작성 화면의 `지사` 셀렉터가 `계룡` / `논산` / `세종` 세 가지가 되고(옛 `공통` 없음),
      고른 지사가 서식(sanmo_gyeryong.pdf / sanmo.pdf / sanmo_sejong.pdf)과 칸 자리, `계약목록` C열까지 결정합니다.
@@ -63,10 +67,16 @@
     var n = Math.round((d2 - d1) / 86400000) + 1;
     return n > 0 ? n : 0;
   }
-  function addYear(s) {
+  /* 계약기간 더하기(v78) — 달력 월 기준(같은 날), 그 달에 없는 날이면 그 달 마지막 날로 맞춥니다.
+     예: 2026-12-28 + 10개월 → 2027-10-28 */
+  function addMonths(s, n) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
     if (!m) return '';
-    return (+m[1] + 1) + '-' + m[2] + '-' + m[3];
+    var y = +m[1], mo = (+m[2] - 1) + (Number(n) || 0), d = +m[3];
+    y += Math.floor(mo / 12); mo = ((mo % 12) + 12) % 12;
+    var last = new Date(y, mo + 1, 0).getDate();
+    if (d > last) d = last;
+    return y + '-' + pad(mo + 1) + '-' + pad(d);
   }
   function ymdParts(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
@@ -93,6 +103,16 @@
   function pplWriteCache(d) {
     try { window.sessionStorage.setItem(PPL_LS, JSON.stringify({ t: Date.now(), d: d })); } catch (e) { }
   }
+  /* v78(2026-12-28): 관리사 주소·연락처·주민번호는 메인 시트 `관리사총인원리스트`가 기준.
+     people API(급여명세서 API v2)의 workers 는 옛 협업 파일 `관리사목록`에서 오므로,
+     전자서명 API의 읽기 전용 workers 액션(관리사총인원리스트 6행~ C 성명·F 전화·G 주민번호·H 주소)으로 덮어씁니다.
+     실패하면 people 값 그대로 씁니다. */
+  function workersSheet_() {
+    if (!window.api || !window.SID) return Promise.resolve(null);
+    return window.api({ action: 'workers', sid: window.SID }).then(function (r) {
+      return (r && r.ok && r.workers && r.workers.length) ? r.workers : null;
+    }).catch(function () { return null; });
+  }
   function pplGet(force) {
     if (!force && !PPL) {
       var c0 = pplReadCache();
@@ -104,11 +124,17 @@
     PPL_ST = 'load';
     var body = { action: 'people', session: sess, esign: tok };
     if (force) body.refresh = true;
+    var wJob = workersSheet_();          // v78: 관리사총인원리스트 — people 과 동시에 받아
     PPL_JOB = fetch(PPL_API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) { PPL = d; PPL_ST = 'ok'; pplWriteCache(d); return d; }
+      if (d && d.ok) {
+        return wJob.then(function (ws) {
+          if (ws) d.workers = ws;        // v78: 있으면 people 의 workers(관리사목록)를 덮어씁니다
+          PPL = d; PPL_ST = 'ok'; pplWriteCache(d); return d;
+        });
+      }
       if (d && (d.error === 'need_login' || d.error === 'bad_session')) { ls(SESS_KEY, null); try { window.sessionStorage.removeItem(PPL_LS); } catch (e0) { } }
       PPL_ST = 'need';
       return null;
@@ -513,7 +539,7 @@
   function newCF(type) {
     return {
       type: type || '산모계약서',
-      branch: '논산',
+      branch: '계룡+논산',     /* v78: 관리사 계약서식 기본은 계룡+논산 한 통(7쪽). 산모계약서는 sanmoBranch()가 지정 없으면 논산으로 봅니다 */
       tplId: '',
       person: null,
       filled: [],                 // 자동으로 채운 src
@@ -901,10 +927,10 @@
       d.prefill.beforeWorker = who; d.prefill.afterWorker = '변동없음';
       markFilled(['p:user', 'p:phone', 'p:worker', 'p:voucher', 'p:term', 'p:endY', 'p:endM', 'p:endD', 'p:applyY', 'p:applyM', 'p:applyD', 'p:beforePeriod', 'p:afterPeriod', 'p:beforeWorker', 'p:afterWorker', 'name', 'phone', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
     } else {
-      /* 관리사 계약서식 — 계약기간은 오늘부터 1년(인쇄된 관례), 서류 위에서 고칠 수 있습니다 */
+      /* 관리사 계약서식 — 계약기간은 오늘부터 10개월(2026-12-28 예찬님 지시), 서류 위에서 고칠 수 있습니다 */
       d.name = String(p.n || '').replace(/\d+$/, '');     /* 관리사목록 동명이인 구분 숫자(김용미66)는 서류에 쓰지 않습니다 */
       if (!d.start) d.start = todayStr();
-      if (!d.end) d.end = addYear(d.start);
+      if (!d.end) d.end = addMonths(d.start, 10);
       markFilled(['name', 'jumin', 'phone', 'address', 'startY', 'startM', 'startD', 'endY', 'endM', 'endD']);
     }
     renderWho();
@@ -1163,6 +1189,7 @@
         '<button type="button" data-add="-1">어제</button>' +
         '<button type="button" data-add="7">1주 뒤</button>' +
         '<button type="button" data-add="15">15일 뒤</button>' +
+        '<button type="button" data-addm="10">10개월 뒤</button>' +
         '<button type="button" data-add="365">1년 뒤</button>' +
       '</div>' +
       '<div class="row2"><button class="btn ghost" id="cf_dc">취소</button><button class="btn" id="cf_do">적용</button></div>');
@@ -1186,9 +1213,16 @@
     sd.onchange = function () { sel.d = +sd.value; paint(); };
     Array.prototype.forEach.call(sh.querySelectorAll('.cf-dquick button'), function (b) {
       b.onclick = function () {
-        var add = Number(b.getAttribute('data-add')) || 0;
         var t = new Date();
-        t.setDate(t.getDate() + add);
+        var addm = Number(b.getAttribute('data-addm')) || 0;
+        if (addm) {          /* v78: 달력 월 기준(10개월 뒤) — 그 달에 없는 날은 말일로 */
+          var y0 = t.getFullYear(), m0 = t.getMonth() + addm;
+          y0 += Math.floor(m0 / 12); m0 = ((m0 % 12) + 12) % 12;
+          var ld = new Date(y0, m0 + 1, 0).getDate();
+          t = new Date(y0, m0, Math.min(t.getDate(), ld));
+        } else {
+          t.setDate(t.getDate() + (Number(b.getAttribute('data-add')) || 0));
+        }
         sy.value = String(t.getFullYear());
         sm.value = String(t.getMonth() + 1);
         sel.d = t.getDate();
