@@ -120,6 +120,8 @@
    · v82(2026-12-21, 예찬님 지시): 회신 확인 화면 상단 [인쇄] 옆에 [PDF 저장] 버튼 추가 —
           드라이브에 보관된 최종 PDF(서명·직인 포함)를 바로 파일로 저장합니다.
           상세 화면 [PDF 다운로드]와 같은 saveFinalPdf() 로직을 함께 씁니다.
+   · v85(2026-12-28, 예찬님 지시): 전자계약 목록 카드·상세 헤더에 산모 번호(관리현황 B열 No., 예: No.292) 표시 —
+          ESIGN_API v37 list·detail 의 no 를 쓰고, 목록 검색어에도 번호를 포함합니다.
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -1930,7 +1932,7 @@ function normSearch(s) {
 }
 function docSearchText(c) {
   c = c || {};
-  return normSearch([c.name, c.phone, c.type, c.templateName, c.branch, c.start, c.end, c.status].join(' '));
+  return normSearch([(c.no ? 'No.' + c.no : ''), c.name, c.phone, c.type, c.templateName, c.branch, c.start, c.end, c.status].join(' '));
 }
 /* v34: 상태 3단계 — 대기 / 발송 / 완료 (예전 자료에 빈 값이면 대기로 봅니다) */
 var FILTER = '대기';        // 관리자 목록 필터 탭: 대기 · 발송 · 완료 · 전체
@@ -2519,7 +2521,7 @@ function renderDash(list) {
       html += '<div class="list-row" data-kind="' + esc(docKindOf(c)) + '" data-q="' + esc(docSearchText(c)) + '"' +
         (matchDoc(c) ? '' : ' style="display:none"') + '>' +
         '<div class="list-item" data-token="' + esc(c.token) + '">' +
-        '<div style="flex:1;min-width:0"><div class="n">' + esc(c.name || '(이름 없음)') +
+        '<div style="flex:1;min-width:0"><div class="n">' + (c.no ? '<span class="chip no" title="산모 번호">No.' + esc(c.no) + '</span> ' : '') + esc(c.name || '(이름 없음)') +
         (c.templateId ? ' <span class="chip br">' + esc(docTypeLabel(c)) + '</span>'
           : isCloseType(c) ? ' <span class="chip close">종료안내문</span>'
           : ' <span class="chip br">' + esc(branchLabelOf(c)) + '</span>' + (c._t2 ? ' <span class="chip duo">계룡+논산</span>' : '')) + '</div>' +
@@ -3084,7 +3086,7 @@ function openDetail(token, row) {
     var c = r.item;
     if (row && row._t2) c._t2 = row._t2;
     var sheet = el('<div class="sheet"><div class="panel" style="max-height:92vh;overflow:auto">' +
-      '<h3>' + esc(c.name) + ((isCloseType(c) || c.templateId) ? '' : ' · ' + esc(branchLabelOf(c)) + '지사') + '</h3>' +
+      '<h3>' + (c.no ? '<span class="chip no" style="vertical-align:middle;margin-right:6px">No.' + esc(c.no) + '</span>' : '') + esc(c.name) + ((isCloseType(c) || c.templateId) ? '' : ' · ' + esc(branchLabelOf(c)) + '지사') + '</h3>' +
       '<div class="muted small">' + esc(docTypeLabel(c)) + ' · ' + esc(c.start || '') + (c.end ? ' ~ ' + esc(c.end) : '') + ' · <span class="chip ' + chipClsOf(c) + '" id="d_chip">' + stOf(c) + '</span></div>' +
       '<div class="card" style="margin:14px 0 0;padding:12px">' +
       (c.templateId
