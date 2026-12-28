@@ -109,6 +109,13 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general 방 mmy6ngwmx0oz8): [종료] 탭 '어제 카드체크' 카드 지급보류액 아래에 마지막 갱신 시각을 작은 회색 글씨로 표시.
+       · '논산(...)+계룡(...)' / '합산(...)' 바로 아래 '갱신 12/25 12:07' — 값이 없으면 이 줄 자체를 그리지 않습니다.
+       · 값은 서버 loadAll 의 holdPayment.updatedAt ('탄야깐 요청관리 > 설정' 탭 지급보류_갱신시각, 표준 키).
+         후보 키 holdPayment.updated_at · 최상위 holdPaymentUpdatedAt 도 함께 읽습니다.
+       · 표시 형식: 'YYYY-MM-DD HH:MM' → '갱신 MM/DD HH:MM', Date/ISO 문자열은 기기 시간대로 같은 모양,
+         해석할 수 없는 글자는 '갱신 ' + 원본. 기존 title 말풍선(지급보류 갱신 ...)은 그대로 둡니다.
+       · 권한: 지급보류액을 숨기는 등급(viewer · canSeeHoldPay:false)에서는 갱신 시각도 함께 숨김(3단계 규칙 유지). -->
   <!-- v79.11 (2026-12-27 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 mmy5fd3anw03w · mmy5fiigu82pg): 전용 「예약 문자 관리」 페이지 + 원격 문자 예약 큐 관리.
        ① 진입: 헤더 [⏰ 예약] 버튼 · [오늘] 하단 📮 문자 발송 막대의 [⏰ 예약 N건] · [⏰ 예약 문자 관리].
        ② 로컬 예약(앱 GaonnuriSms.listSchedulesDetail)과 원격 문자예약큐(오늘현황_웹앱 action:'smsQueueList', 관리자만)를 합친 전용 화면.
@@ -657,6 +664,8 @@
     .sumhold .holdline{overflow:hidden;text-overflow:ellipsis}
     .sumhold .holdline.htot{margin-top:1px;font-size:clamp(10px,3.2vw,12px);font-weight:800;color:#1f5d21}
     .sumhold .hnul{color:#a5aaa5;font-weight:600}
+    /* v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 지급보류액 아래 마지막 갱신 시각 — 작은 회색 글씨 '갱신 12/25 12:07' */
+    .sumhold .holdline.hupd{margin-top:2px;font-size:clamp(8.5px,2.65vw,10px);font-weight:600;color:#8a8f8a;letter-spacing:-0.1px}
     .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
       padding:9px 0;border-top:1px solid #f1f3ef;margin-top:9px}
     .sumline .snm{font-size:13px;font-weight:700;color:#3c4043;white-space:nowrap}
@@ -4227,8 +4236,39 @@
       if (typeof n !== 'number' || !isFinite(n)) return '';
       return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
+    /* v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 지급보류액 마지막 갱신 시각 —
+       표준 키는 서버 loadAll 의 holdPayment.updatedAt ('2026-12-25 12:07', KST).
+       후보 키 holdPayment.updated_at · 최상위 holdPaymentUpdatedAt 도 함께 읽습니다.
+       값이 비었거나(null·'') 지급보류액을 숨기는 권한이면 이 줄 자체를 그리지 않습니다. */
+    function holdUpdRaw_(d) {
+      if (!d) return '';
+      var h = d.holdPayment;
+      var v = (h && (h.updatedAt || h.updated_at)) || d.holdPaymentUpdatedAt || '';
+      return String(v == null ? '' : v).trim();
+    }
+    /* 'YYYY-MM-DD HH:MM' → '갱신 MM/DD HH:MM' · Date/ISO 문자열은 기기 시간대로 같은 모양 ·
+       해석할 수 없는 글자는 앞에 '갱신 '만 붙여 그대로 보여 줍니다. 빈 값이면 '' (요소 숨김). */
+    function holdUpdText_(v) {
+      v = String(v == null ? '' : v).trim();
+      if (!v) return '';
+      var m = v.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})[ T](\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i);
+      if (m && !m[6]) {
+        var mo = Number(m[2]), da = Number(m[3]), hh = Number(m[4]), mi = Number(m[5]);
+        if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && hh <= 23 && mi <= 59) {
+          return '갱신 ' + ('0' + mo).slice(-2) + '/' + ('0' + da).slice(-2) + ' ' +
+            ('0' + hh).slice(-2) + ':' + m[5];
+        }
+      }
+      var dt = new Date(v);
+      if (!isNaN(dt.getTime())) {
+        return '갱신 ' + ('0' + (dt.getMonth() + 1)).slice(-2) + '/' + ('0' + dt.getDate()).slice(-2) + ' ' +
+          ('0' + dt.getHours()).slice(-2) + ':' + ('0' + dt.getMinutes()).slice(-2);
+      }
+      return '갱신 ' + v;
+    }
     function holdPayHtml_(d) {
       if (d && d.canSeeHoldPay === false) return '';   // v76: 서버가 지급보류액을 안 준 권한이면 영역 자체를 그리지 않음
+      if (d && d.role === 'viewer') return '';         // v79.12: 지급보류 숨김 등급 — 혹여 값이 있어도 갱신 시각까지 함께 숨김
       var h = d && d.holdPayment;
       if (!h) return '';
       var ns = (typeof h.nonsan === 'number' && isFinite(h.nonsan)) ? h.nonsan : null;
@@ -4236,10 +4276,13 @@
       var tt = (typeof h.total === 'number' && isFinite(h.total)) ? h.total : null;
       if (tt == null && (ns != null || gy != null)) tt = (ns || 0) + (gy || 0);
       function cell(n) { return n == null ? '<span class="hnul">-</span>' : holdWon_(n); }
-      var tip = h.updatedAt ? ' title="지급보류 갱신 ' + esc(h.updatedAt) + '"' : '';
+      var updRaw = holdUpdRaw_(d);
+      var upd = holdUpdText_(updRaw);                  // v79.12: '갱신 12/25 12:07' (빈 값이면 '')
+      var tip = updRaw ? ' title="지급보류 갱신 ' + esc(updRaw) + '"' : '';
       return '<div class="sumhold"' + tip + '>' +
         '<div class="holdline">논산(' + cell(ns) + ')+계룡(' + cell(gy) + ')</div>' +
         '<div class="holdline htot">합산(' + cell(tt) + ')</div>' +
+        (upd ? '<div class="holdline hupd">' + esc(upd) + '</div>' : '') +   // v79.12: 마지막 갱신 시각(작은 회색 글씨)
       '</div>';
     }
 
