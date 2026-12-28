@@ -109,6 +109,14 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.14 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 「예정 산모」 유형 배지 안내문자(모달·복사·문자 보내기)를 viewer_hold(deskfront1) 권한에도 허용합니다.
+       · v79.13 은 문자 발송을 관리자만 허용했으나, 지급보류까지 보는 보기등급(role 'viewer_hold' · deskfront1)도
+         유형 안내문자만은 보내도록 엽니다. (서버 v76 — polarisUpcoming 새 14필드가 viewer_hold 응답에도 실림)
+       · setRole_ 이 'viewer_hold' 를 더 이상 'viewer' 로 뭉개지 않고 그대로 보관합니다. (역할 배지는 지금처럼 '보기전용')
+       · 새 헬퍼 canVtypeNotice_() = ROLE 이 'admin' 또는 'viewer_hold' 일 때만 true — 유형 안내문자 분기(openVtypeNotice_·
+         배지 title)에만 씁니다. isAdmin_() 는 그대로 'admin' 만 true 이므로 카드체크·소급·단체문자·예약큐 등
+         다른 관리자 전용 기능의 viewer_hold 제한은 한 곳도 바뀌지 않습니다.
+       · 기본 보기전용(viewer · 1q2w3e4r**)은 기존처럼 배지를 눌러도 모달을 열지 않고 toast(VIEWER_MSG) 만 표시합니다. -->
   <!-- v79.13 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general mmy6to4ctrmsn · mmy6ton1uyw7v · mmy6tylaf6o5d · mmy6u06l65c6i):
        「예정 산모」 카드의 '유형' 배지 색상 변경 + 탭하면 산모별 안내문자 발송.
        · 색: 유형 있음 → 초록(.pbadge.ok 톤) · 유형 없음('-') → 연갈색(.pbadge.wait 톤) · 일반 산모는 기존 규칙대로 초록.
@@ -119,7 +127,7 @@
        · 입금액 = 잔여 자부담금 + 부가서비스. 부가서비스 > 0 이면 항목·인원·단가·일수·합계로 적고
          '※ 큰아이 추가금 안내' 문단을 자동으로 넣습니다. (등원 6,000원×인원×일수 · 가정 상주 12,000원×인원×일수)
        · 배지는 버튼(data-vni)이라 누를 때 stopPropagation 으로 카드 상세 모달이 함께 열리지 않습니다.
-         문자 발송은 기존 규칙대로 관리자만 — 보기 전용(viewer·viewer_hold)은 안내만 하고 열지 않습니다.
+         문자 발송은 기존 규칙대로 관리자만 — 보기 전용(viewer·viewer_hold)은 안내만 하고 열지 않습니다. (→ v79.14 에서 viewer_hold 도 허용, viewer 는 그대로 안내만)
        · 문구: "이폼사인 서명이 어려우시면" → "전자계약서 서명이 어려우시면".
        · 값 표준 키(서버 v75 polarisUpcoming[]): birth6·phone·days·end·total·gov·self·depositAmt·add·addItem·addPeople·addUnit·addDays·addStay -->
   <!-- v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general 방 mmy6ngwmx0oz8): [종료] 탭 '어제 카드체크' 카드 지급보류액 아래에 마지막 갱신 시각을 작은 회색 글씨로 표시.
@@ -1297,13 +1305,18 @@
          실제 차단은 서버가 관리자 PIN 인지 다시 확인해 처리합니다. */
     var ROLE = 'viewer';
     function isAdmin_() { return ROLE === 'admin'; }
+    /* v79.14: 지급보류까지 보는 보기등급(role 'viewer_hold' · deskfront1)은 유형 안내문자만 쓸 수 있습니다.
+       isAdmin_() 는 그대로 'admin' 만 true — 다른 관리자 전용 기능의 viewer_hold 제한은 바꾸지 않습니다. */
+    function isViewerHold_() { return ROLE === 'viewer_hold'; }
+    function canVtypeNotice_() { return ROLE === 'admin' || ROLE === 'viewer_hold'; }
     function setRole_(role) {
-      ROLE = (role === 'admin') ? 'admin' : 'viewer';
+      ROLE = (role === 'admin' || role === 'viewer_hold') ? role : 'viewer';   // v79.14: viewer_hold 보존
       var b = document.getElementById('roleBadge');
       if (!b) return;
-      b.textContent = ROLE === 'admin' ? '관리자' : '보기전용';
-      b.className = 'rolebadge ' + ROLE;
-      b.title = ROLE === 'admin' ? '관리자 권한 — 카드체크·소급 기록을 바꿀 수 있어요'
+      var admin = ROLE === 'admin';
+      b.textContent = admin ? '관리자' : '보기전용';          // viewer_hold 도 배지 표기는 기존처럼 '보기전용'
+      b.className = 'rolebadge ' + (admin ? 'admin' : 'viewer');
+      b.title = admin ? '관리자 권한 — 카드체크·소급 기록을 바꿀 수 있어요'
         : '보기 전용 — 조회만 할 수 있어요';
     }
     var VIEWER_MSG = '보기 전용이에요. 관리자 비밀번호로 로그인해 주세요.';
@@ -5176,7 +5189,7 @@
       var vtbCls = vtypeBadgeCls_(vtype, p.voucher);
       var vnAttr = (typeof vi === 'number' && vi >= 0) ? ' data-vni="' + vi + '"' : '';
       var typeBadge = '<button type="button" class="pbadge vtypebadge ' + vtbCls + '"' + vnAttr +
-        ' title="' + esc('관리현황 J열 바우처유형' + (isAdmin_() ? ' · 눌러서 안내문자 보기' : '')) + '">' +
+        ' title="' + esc('관리현황 J열 바우처유형' + (canVtypeNotice_() ? ' · 눌러서 안내문자 보기' : '')) + '">' +
         esc('유형 ' + (vtype || '-')) + '</button>';
       var cardBadge = (!works.length && cards.length)
         ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
@@ -5429,7 +5442,7 @@
       btn.textContent = b ? '앱 확인창 여는 중…' : (hasAppSms_() ? '📩 문자 보내기' : '📩 문자 앱으로 보내기');
     }
     function openVtypeNotice_(vi) {
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }   // 문자 발송은 기존 규칙대로 관리자 전용
+      if (!canVtypeNotice_()) { toast(VIEWER_MSG); return; }   // v79.14: 관리자 + viewer_hold(deskfront1)만 — 기본 viewer 는 안내만
       var list = (DATA && DATA.polarisUpcoming) || [];
       var p = list[vi];
       if (!p) return;
