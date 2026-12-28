@@ -1,5 +1,6 @@
 /* ============================================================================
    전자계약 — 작성 화면 (서류 위 직접 입력 · 이름 → 주민번호 선택 → 자동완성)
+   2026-12-28 v85 (예찬 님 지시 — 산모 번호 표시): 후보 목록·받는 분 헤더·기간 선택에 `No.292` 처럼 관리현황 B열 No. 표시(ESIGN_API v37 sanmoNos).
    2026-12-28 v78 (예찬 님 지시 — 관리사 계약서 기본값)
    · 관리사 계약서식 기본 계약기간: 오늘부터 10개월(예: 2026-12-28 → 2027-10-28). 날짜 빠른 버튼에 `10개월 뒤` 추가.
    · 관리사 계약서식 기본 지사: `계룡+논산 (한 통 7쪽)` — 예전에는 `논산`(4쪽)이 기본이었습니다.
@@ -113,6 +114,13 @@
       return (r && r.ok && r.workers && r.workers.length) ? r.workers : null;
     }).catch(function () { return null; });
   }
+  /* v85(2026-12-28): 산모 번호 — 메인 `관리현황` B열 No(ESIGN_API v37 sanmoNos). 실패하면 null → periods[].no 로 폴백 */
+  function sanmoNosSheet_() {
+    if (!window.api || !window.SID) return Promise.resolve(null);
+    return window.api({ action: 'sanmoNos', sid: window.SID }).then(function (r) {
+      return (r && r.ok && r.list && r.list.length) ? r.list : null;
+    }).catch(function () { return null; });
+  }
   function pplGet(force) {
     if (!force && !PPL) {
       var c0 = pplReadCache();
@@ -125,13 +133,16 @@
     var body = { action: 'people', session: sess, esign: tok };
     if (force) body.refresh = true;
     var wJob = workersSheet_();          // v78: 관리사총인원리스트 — people 과 동시에 받아
+    var nJob = sanmoNosSheet_();         // v85: 관리현황 B열 산모 No 목록
     PPL_JOB = fetch(PPL_API, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify(body)
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (d && d.ok) {
-        return wJob.then(function (ws) {
+        return Promise.all([wJob, nJob]).then(function (pair) {
+          var ws = pair[0], ns = pair[1];
           if (ws) d.workers = ws;        // v78: 있으면 people 의 workers(관리사목록)를 덮어씁니다
+          if (ns) d.sanmoNos = ns;       // v85: 관리현황 B열 산모 No 목록
           PPL = d; PPL_ST = 'ok'; pplWriteCache(d); return d;
         });
       }
@@ -167,7 +178,7 @@
       out.push({
         n: c.name, j: c.jumin || '', b: c.birth || '', ph: c.phone || '', ad: c.address || '',
         start: c.start || '', end: c.end || '', token: c.token, st: '계약 ' + (c.status || ''),
-        from: '계약', type: c.type || ''
+        from: '계약', type: c.type || '', no: c.no || ''
       });
     });
     return out;
@@ -201,6 +212,29 @@
     return out;
   }
   function workersAll() { return (PPL && PPL.workers) || []; }
+
+  /* v85: 산모 번호(No.) — ESIGN_API sanmoNos(관리현황 B열)에서 이름·기간으로 맞춰 고르고,
+     없으면 사람 자료의 period.no → 계약목록 no 순서로 씁니다. 관리사 계약서에는 쓰지 않습니다. */
+  function noOfPerson(p) {
+    if (!p) return '';
+    var list = (PPL && PPL.sanmoNos) || [];
+    if (list.length) {
+      var nm = String(p.n || '').trim();
+      var best = null, bestSc = -1;
+      for (var i = 0; i < list.length; i++) {
+        var x = list[i];
+        if (String(x.n || '').trim() !== nm) continue;
+        var sc = x.st === '진행중' ? 10 : (x.st === '대기' ? 5 : (x.st === '완료' ? 1 : 0));
+        if (p.start && x.start && x.start === p.start) sc += 40;
+        if (p.end && x.end && x.end === p.end) sc += 40;
+        if (sc >= bestSc) { bestSc = sc; best = x; }
+      }
+      if (best) return String(best.no || '');
+    }
+    var ps = p.periods || [];
+    for (var j = 0; j < ps.length; j++) { if (ps[j] && ps[j].no) return String(ps[j].no); }
+    return String(p.no || '');
+  }
 
   /* '곽서영(카드)' · '강현영지정(지정비X)' · '김용미(계룡)' 같은 표기에서 이름만 남겨 찾습니다 */
   function normWorkerName(v) {
@@ -706,8 +740,9 @@
       return;
     }
     var p = CF.person;
+    var whoNo = /관리사/.test(String(CF.type || '')) ? '' : noOfPerson(p);
     who.className = 'cf-who';
-    who.innerHTML = '<div><div class="big">' + esc_(p.n) + (p.j ? ' <span style="font-weight:500;color:#4b7a68">' + esc_(maskJ(p.j)) + '</span>' : '') + '</div>' +
+    who.innerHTML = '<div><div class="big">' + (whoNo ? '<span class="chip no" style="margin-right:6px;vertical-align:middle">No.' + esc_(whoNo) + '</span>' : '') + esc_(p.n) + (p.j ? ' <span style="font-weight:500;color:#4b7a68">' + esc_(maskJ(p.j)) + '</span>' : '') + '</div>' +
       '<div class="sub">' + esc_([p.rg || '', p.st || '', (p.start ? p.start + '~' + (p.end || '') : '')].filter(Boolean).join(' · ')) + '</div></div>' +
       '<button class="x" id="cf_unpick">바꾸기</button>';
     q('#cf_unpick').onclick = function () {
@@ -793,11 +828,12 @@
       ? '<div class="none" style="text-align:left;padding:6px 10px">' + SUG_TOTAL + '명 중 ' + SUG.length + '명 표시 — 글자를 더 넣어 좁혀 주세요</div>'
       : '') + SUG.map(function (p, i) {
       var jj = p.j ? maskJ(p.j) : (p.b ? p.b : '');
+      var pno = (p.from === '관리사') ? '' : noOfPerson(p);
       var meta = (p.from === '관리사')
         ? [p.ph || '', p.ad || ''].filter(Boolean).join(' · ')   /* 주민번호는 앞에 이미 찍힙니다 */
         : [p.rg || '', (p.start ? p.start + ' ~ ' + (p.end || '') : ''), (p.days ? p.days + '일' : '')].filter(Boolean).join(' · ');
       return '<div class="s" data-i="' + i + '">' +
-        '<div><div class="nm">' + esc_(p.n) + '</div>' +
+        '<div><div class="nm">' + (pno ? '<span class="chip no" style="margin-right:6px">No.' + esc_(pno) + '</span>' : '') + esc_(p.n) + '</div>' +
         '<div class="meta">' + esc_(jj || '주민번호 없음') + (meta ? ' · ' + esc_(meta) : '') + '</div></div>' +
         '<div class="rt">' + esc_(p.st || p.from || '') + '</div></div>';
     }).join('');
@@ -830,7 +866,7 @@
       '<div class="sub">여러 건이 있습니다. 이 문서에 쓸 기간을 골라 주세요.</div>' +
       rows.map(function (r, i) {
         return '<div class="s" data-i="' + i + '" style="display:flex;gap:8px;align-items:center;padding:11px 4px;border-bottom:1px solid #f1f2f4;cursor:pointer">' +
-          '<div><div style="font-weight:700;font-size:15px">' + esc_(r.start || '') + ' ~ ' + esc_(r.end || '') + '</div>' +
+          '<div><div style="font-weight:700;font-size:15px">' + (r.no ? '<span class="chip no" style="margin-right:6px">No.' + esc_(r.no) + '</span>' : '') + esc_(r.start || '') + ' ~ ' + esc_(r.end || '') + '</div>' +
           '<div style="font-size:12px;color:#6b7280;margin-top:2px">' + esc_([r.voucher || '', (r.days ? r.days + '일' : ''), r.worker || '', r.status || r.st || ''].filter(Boolean).join(' · ')) + '</div></div>' +
           '<div style="margin-left:auto;font-size:12px;color:#9ca3af">' + esc_(r.status || r.st || '') + '</div></div>';
       }).join('') +
