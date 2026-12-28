@@ -109,6 +109,19 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.13 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general mmy6to4ctrmsn · mmy6ton1uyw7v · mmy6tylaf6o5d · mmy6u06l65c6i):
+       「예정 산모」 카드의 '유형' 배지 색상 변경 + 탭하면 산모별 안내문자 발송.
+       · 색: 유형 있음 → 초록(.pbadge.ok 톤) · 유형 없음('-') → 연갈색(.pbadge.wait 톤) · 일반 산모는 기존 규칙대로 초록.
+       · '유형' 배지를 누르면 그 산모의 시트 정보(산모정보·관리현황·2026바우처가격·급여및매출현황)로
+         안내문자를 자동 치환해 미리보기 모달(직접 편집 가능) → [📩 문자 보내기](앱 GaonnuriSms.confirmBatch 단건 · 웹은 sms: 링크) / [📋 복사].
+       · 금액: 서비스총액·정부지원금·자기부담금(2026바우처가격, 일반은 급여및매출현황 총매출) · 계약금(예약금 완료 100,000원,
+         미입금 0원, 완납이면 자기부담금) · 잔여 자부담금 = 자기부담금 - 계약금 · 부가서비스(급여및매출현황 산모추가부담금).
+       · 입금액 = 잔여 자부담금 + 부가서비스. 부가서비스 > 0 이면 항목·인원·단가·일수·합계로 적고
+         '※ 큰아이 추가금 안내' 문단을 자동으로 넣습니다. (등원 6,000원×인원×일수 · 가정 상주 12,000원×인원×일수)
+       · 배지는 버튼(data-vni)이라 누를 때 stopPropagation 으로 카드 상세 모달이 함께 열리지 않습니다.
+         문자 발송은 기존 규칙대로 관리자만 — 보기 전용(viewer·viewer_hold)은 안내만 하고 열지 않습니다.
+       · 문구: "이폼사인 서명이 어려우시면" → "전자계약서 서명이 어려우시면".
+       · 값 표준 키(서버 v75 polarisUpcoming[]): birth6·phone·days·end·total·gov·self·depositAmt·add·addItem·addPeople·addUnit·addDays·addStay -->
   <!-- v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general 방 mmy6ngwmx0oz8): [종료] 탭 '어제 카드체크' 카드 지급보류액 아래에 마지막 갱신 시각을 작은 회색 글씨로 표시.
        · '논산(...)+계룡(...)' / '합산(...)' 바로 아래 '갱신 MM/DD HH:MM' — 값이 없으면 이 줄 자체를 그리지 않습니다.
        · 값은 서버 loadAll 의 holdPayment.updatedAt ('탄야깐 요청관리 > 설정' 탭 지급보류_갱신시각, 표준 키).
@@ -755,7 +768,11 @@
     .pbadge.ok{background:#e8f3e6;color:#2e6b2e}
     .pbadge.wait{background:#fdf3e0;color:#8a5300}
     .pbadge.none{background:#f1f3f0;color:#8a8f8a}
-    .pbadge.vtypebadge{background:#eef1f7;color:#33507a}   /* v74: 예정 카드 유형 */
+    /* v79.13 (2026-12-28 이예찬 님 지시): 유형 배지 색 — 유형 있음 초록(.ok) · 없음/빈칸 연갈색(.wait) · 일반 산모 초록.
+       배지가 버튼(안내문자 열기)이라 기본 테두리·배경만 지우고 .ok/.wait 색을 그대로 씁니다. */
+    .pbadge.vtypebadge{border:0;font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
+    .pbadge.vtypebadge:active{opacity:.6}
+    .pbadge.vtypebadge[disabled]{opacity:.6}
     /* v31.2: 예정 산모 정렬 방향 토글 — 헤더 오른쪽 작은 단추 */
     .psort{margin-left:auto;flex:0 0 auto;font-size:10.5px;font-weight:800;color:#5b4a8f;background:#f4f1fb;
       border:1px solid #ded7f2;border-radius:999px;padding:2px 8px;line-height:1.6;white-space:nowrap;cursor:pointer}
@@ -2610,7 +2627,7 @@
         }
         if (ev.type === 'state') {   // v2.25: 백그라운드 서비스 진행 상태(재진입 동기화 포함)
           if (ev.running) { SMS_BUSY = true; EDU_SMS_BUSY = true; CG_SMS_BUSY = true; }
-          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; try { schedReload_(); } catch (e9) {} }
+          else if (ev.finished) { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; vnoticeBusy_(false); try { schedReload_(); } catch (e9) {} }
           var lb = smsBatchLabel_();
           if (lb !== SMS_LAST_RUN_LABEL) {
             SMS_LAST_RUN_LABEL = lb;
@@ -2640,9 +2657,9 @@
           if (VIEW && VIEW.isFuture && document.getElementById('eduAllSec')) { try { repaintEdu_(); } catch (e1) {} }
         } else if (ev.type === 'done' || ev.type === 'cancelled' || ev.type === 'permission') {
           if ((ev.type === 'done' || ev.type === 'cancelled') && eduSyncIsEduKey_(key)) eduSyncSchedule_(250);   // v79.2: 남은 기타 발송 기록 정리
-          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false; }
+          if (ev.type === 'cancelled') { SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false; vnoticeBusy_(false); }
           if (ev.type === 'done') {
-            SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false;
+            SMS_BUSY = false; EDU_SMS_BUSY = false; CG_SMS_BUSY = false; SCHED_BUSY = false; vnoticeBusy_(false);
             smsReloadStatus_(key);
             schedReload_();   // v79.10: 예약 발송이 끝나면 예약 목록 상태(발송 완료·실패)를 새로 읽습니다
             var rkDone = smsRoundKeyKind_(key); if (rkDone) smsHistSyncKey_(rkDone.kind, key);   // v79.7: 완료 시 이력 집계 확정
@@ -5121,7 +5138,7 @@
       });
     }
 
-    function polarisRowHtml(p) {
+    function polarisRowHtml(p, vi) {
       var care = String(p.care == null ? '' : p.care).trim();
       var names = payCareNames_(care);
       var term = pTerm_(p.months);
@@ -5155,8 +5172,12 @@
       /* v74: 예정산모 유형 — 서버가 polarisUpcoming.vtype 을 실어 주면 그 값을,
          아니면 오늘·예정·종료 자료·배정정보에서 같은 산모의 유형을 찾습니다. */
       var vtype = String(p.vtype == null ? '' : p.vtype).trim() || vtypeOf_(p.name);
-      var typeBadge = '<span class="pbadge vtypebadge" title="관리현황 J열 바우처유형">' +
-        esc('유형 ' + (vtype || '-')) + '</span>';
+      /* v79.13: 유형 있음 · 일반 산모 → 초록(.ok), 유형 없음('-') → 연갈색(.wait). 누르면 안내문자(data-vni). */
+      var vtbCls = vtypeBadgeCls_(vtype, p.voucher);
+      var vnAttr = (typeof vi === 'number' && vi >= 0) ? ' data-vni="' + vi + '"' : '';
+      var typeBadge = '<button type="button" class="pbadge vtypebadge ' + vtbCls + '"' + vnAttr +
+        ' title="' + esc('관리현황 J열 바우처유형' + (isAdmin_() ? ' · 눌러서 안내문자 보기' : '')) + '">' +
+        esc('유형 ' + (vtype || '-')) + '</button>';
       var cardBadge = (!works.length && cards.length)
         ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
         : '';
@@ -5204,10 +5225,280 @@
         '<span class="tsub">통합시트</span>' +
         '<button class="psort" id="polarisSort" title="눌러서 정렬 방향 바꾸기">' +
           (POLARIS_ASC ? '가까운 순 ⇅' : '먼 순 ⇅') + '</button></div>';
-      for (var i = 0; i < show; i++) h += polarisRowHtml(list[i]);
+      var rawList = data.polarisUpcoming || [];
+      for (var i = 0; i < show; i++) {
+        var vIdx = -1, vq;
+        for (vq = 0; vq < rawList.length; vq++) if (rawList[vq] === list[i]) { vIdx = vq; break; }
+        h += polarisRowHtml(list[i], vIdx);   // v79.13: 유형 배지 → 안내문자 모달이 원본 행을 찾도록 인덱스
+      }
       if (total > MORE_N) h += moreBtnHtml_('polarisMore', POLARIS_MORE, total - show, total);
       return h + '</section>';
     }
+    /* ══ v79.13 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 「예정 산모」 유형 배지 색 + 안내문자 ═══════════
+       · vtypeBadgeCls_(vtype, voucher): 유형 있음 → 'ok'(초록) · 유형 없음('-') → 'wait'(연갈색)
+         · 일반 산모(voucher '일반')는 기존 규칙대로 초록.
+       · vnoticeData_(p): polarisUpcoming 한 행(서버 v75 필드)을 안내문자 값으로 정리.
+         표준 키: birth6·phone·days·end·total·gov·self·depositAmt·add·addItem·addPeople·addUnit·addDays·addStay
+         (구버전 응답에서도 알 수 있는 것만 채우고, 모르는 금액은 null → '-' 로 표시)
+       · vnoticeText_(d): 문자 템플릿 (값 없는 금액은 '-'). 입금액 = 잔여 자부담금 + 부가서비스.
+         부가서비스 > 0 이면 '■ 부가서비스 : 항목 (N인 단가원 × D일) 합계원' + '※ 큰아이 추가금 안내' 문단.
+       · bigChildFee_(people, days, stay): 등원 6,000원 × 인원 × 일수 · 가정 상주 12,000원 × 인원 × 일수.
+       · openVtypeNotice_(vi): 미리보기 모달 — 직접 편집 → [문자 보내기] / [복사].
+         관리자만 연다(문자 발송은 기존 규칙대로 관리자 전용 — 보기 전용은 안내만). */
+    var VN_BUSY = false;   // 앱 발송 확인창 대기 중(더블탭 방지)
+    var VN_ADD_TIP = '(성인가족 상주 부가서비스는 서비스 종료 후 실제 계신 날만 체크하여 안내드립니다. 일 6,000원)';
+    var VN_BIG_TIP1 = '※ 큰아이 추가금 안내';
+    var VN_BIG_TIP2 = '정부 바우처는 산모님과 신생아만 지원되는 기준입니다. 큰아이가 어린이집·유치원에 등원해 낮에 집에 없더라도, 부득이 청소량·빨래량·음식량이 늘어나 등원 시 일 6,000원(1인 기준)의 추가금이 발생합니다. (가정 상주 시 일 12,000원)';
+    var VN_BIG_TIP3 = '※ 성인 가족 상주 부가서비스(일 6,000원)는 서비스 종료 후 실제 계신 날만 체크하여 안내드립니다.';
+
+    function vtypeBadgeCls_(vtype, voucher) {
+      var t = String(vtype == null ? '' : vtype).trim();
+      var empty = (!t || t === '-' || t === '없음');
+      if (!empty) return 'ok';                        // 유형 있음(일반 포함) → 초록
+      if (isNormalVoucher_(voucher)) return 'ok';     // 일반 산모 — 기존 규칙(초록) 유지
+      return 'wait';                                  // 유형 없음('-') → 연갈색
+    }
+    function vnNum_(v) {
+      if (v == null || v === '') return null;
+      if (typeof v === 'number') return isFinite(v) ? v : null;
+      var s = String(v).replace(/[,\s원]/g, '');
+      if (!s || !/^-?[0-9.]+$/.test(s)) return null;
+      var n = Number(s);
+      return isFinite(n) ? n : null;
+    }
+    function vnFmt_(n) {
+      if (typeof n !== 'number' || !isFinite(n)) return '';
+      return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    }
+    function vnWon_(n) {
+      if (n == null || n === '' || !isFinite(Number(n))) return '-';
+      return vnFmt_(Number(n)) + '원';
+    }
+    /* 큰아이 추가금 — 등원(상주 안 함) 6,000원 × 인원 × 일수 · 가정 상주 12,000원 × 인원 × 일수 */
+    function bigChildFee_(people, days, stay) {
+      var p = Number(people) || 0, d = Number(days) || 0;
+      return (stay ? 12000 : 6000) * p * d;
+    }
+    /* 부가서비스 항목 문구(addItem)와 구조 필드로 인원·단가·일수를 뽑습니다. */
+    function vnoticeAddInfo_(p, item, fallbackDays) {
+      p = p || {};
+      var s = String(item == null ? '' : item).trim();
+      var people = vnNum_(p.addPeople);
+      var unit = vnNum_(p.addUnit);
+      var days = vnNum_(p.addDays);
+      var stay = (p.addStay === true || p.addStay === 'true' || p.addMode === 'stay' || p.addMode === '상주');
+      if (/등원/.test(s) || /상주\s*안\s*하는|비상주|상주\s*안\s*함/.test(s)) stay = false;
+      else if (/상주/.test(s)) stay = true;
+      if (people == null) {
+        var mp = s.match(/(\d+)\s*(?:인|명)/);
+        if (mp) people = Number(mp[1]);
+        else if (/첫째|첫아이/.test(s)) people = 1;
+      }
+      var md = s.match(/(\d+)\s*일/);
+      if (days == null && md) days = Number(md[1]);
+      var mu = s.match(/([0-9][0-9,]*)\s*원?\s*[×xX]\s*\d+\s*일/);
+      if (unit == null && mu) unit = Number(mu[1].replace(/,/g, ''));
+      if (days == null) days = fallbackDays;
+      var calc = null;
+      if (unit == null && people != null && days != null) unit = bigChildFee_(people, 1, stay);   // 하루 단가(인원 포함)
+      if (unit != null && days != null) calc = unit * days;
+      return { people: people, unit: unit, days: days, stay: stay, calc: calc };
+    }
+    function vnoticeData_(p) {
+      p = p || {};
+      var name = String(p.name == null ? '' : p.name).trim();
+      var vtype = String(p.vtype == null ? '' : p.vtype).trim() || vtypeOf_(name);
+      var months = String(p.months == null ? '' : p.months).trim();
+      var days = vnNum_(p.days);
+      if (days == null && /^\d+$/.test(months)) days = Number(months);
+      var birth6 = String(p.birth6 != null ? p.birth6 : (p.birth || p.jumin6 || p.birthDate6 || '')).trim();
+      var phone = String(p.phone != null ? p.phone : (p.tel || p.contact || '')).trim();
+      var start = String(p.start == null ? '' : p.start).trim();
+      var end = String(p.end != null ? p.end : (p.endDate || '')).trim();
+      var total = vnNum_(p.total != null ? p.total : p.serviceTotal);
+      var gov = vnNum_(p.gov != null ? p.gov : p.govAmt);
+      var self = vnNum_(p.self != null ? p.self : p.selfAmt);
+      if (self == null && total != null && gov != null) self = Math.max(0, total - gov);
+      var dep = vnNum_(p.depositAmt != null ? p.depositAmt : p.depositAmount);
+      if (dep == null) {
+        var dst = String(p.deposit == null ? '' : p.deposit).trim();
+        if (dst === '완료') dep = (String(p.selfPay == null ? '' : p.selfPay).trim() === '완료' && self != null) ? self : 100000;
+        else dep = 0;
+      }
+      var remain = (self != null) ? Math.max(0, self - (dep || 0)) : null;
+      var addItem = String(p.addItem != null ? p.addItem : (p.addMemo || '')).trim();
+      var info = vnoticeAddInfo_(p, addItem, days);
+      var addRaw = vnNum_(p.add != null ? p.add : (p.addService != null ? p.addService : p.addFee));
+      var add = addRaw != null ? addRaw : (info.calc != null ? info.calc : 0);
+      var addDesc = '';
+      if (add > 0) {
+        var bleed = /등원|상주|큰아이|첫째|둘째|셋째/.test(addItem);
+        var amt = vnWon_(add);
+        if (!addItem) {
+          addDesc = amt;
+        } else if (!bleed) {
+          addDesc = addItem + ' ' + amt;
+        } else {
+          var label = addItem.replace(/\s*\([^)]*\)\s*$/, '').trim() || addItem;
+          var ppl = info.people, ut = info.unit, dy = info.days;
+          if (ppl == null && ut != null && dy != null) {
+            var q = Math.round(add / ut / dy);
+            if (q > 0) ppl = q;
+          }
+          if (ut == null && ppl != null && dy != null) {
+            var u2 = Math.round(add / ppl / dy);
+            if (u2 > 0) ut = u2;
+          }
+          addDesc = (ppl != null && ut != null && dy != null)
+            ? (label + ' (' + ppl + '인 ' + vnFmt_(ut) + '원 × ' + dy + '일) ' + amt)
+            : (addItem + ' ' + amt);
+        }
+      }
+      var pay = (remain != null) ? (remain + add) : null;
+      return {
+        name: name, vtype: vtype, months: months, days: days, birth6: birth6, phone: phone,
+        start: start, end: end, total: total, gov: gov, self: self, depositAmt: dep, remain: remain,
+        add: add, addItem: addItem, addDesc: addDesc, addPeople: info.people, addUnit: info.unit,
+        addDays: info.days, addStay: info.stay, pay: pay
+      };
+    }
+    function vnoticeText_(d) {
+      d = d || {};
+      var spanDays = (d.days != null && d.days > 0) ? (d.days + '일') : (d.months ? d.months : '-');
+      var L = [];
+      L.push('♥♥ 가온누리 산후도우미');
+      L.push('■ 성함 : ' + (d.name || '-') + ' (' + (d.birth6 || '-') + ')');
+      L.push('■ 유형 : ' + (d.vtype || '-'));
+      L.push('■ 총 서비스기간 : ' + spanDays + ' (' + (d.start || '-') + ' ~ ' + (d.end || '-') + ')');
+      L.push('');
+      L.push('━━━━━━━━━━━━━━');
+      L.push('📌 입금 안내');
+      L.push('■ 입금액 : ' + (d.pay == null ? '-' : vnWon_(d.pay)));
+      L.push('■ 예금주 : 이나연 (가온누리산후도우미)');
+      L.push('■ 계좌번호 : 농축협 351-2778-2779-73');
+      L.push('※ 서비스 시작 전까지 입금부탁드립니다^^');
+      L.push('━━━━━━━━━━━━━━');
+      L.push('');
+      L.push('[금액 상세]');
+      L.push('■ 서비스총액 : ' + vnWon_(d.total));
+      L.push('■ 정부지원금 : ' + vnWon_(d.gov));
+      L.push('■ 자기부담금 : ' + vnWon_(d.self));
+      L.push('■ 계약금 : ' + vnWon_(d.depositAmt));
+      L.push('■ 잔여 자부담금 : ' + vnWon_(d.remain));
+      if (d.add > 0) {
+        L.push('■ 부가서비스 : ' + d.addDesc);
+        L.push('');
+        L.push(VN_BIG_TIP1);
+        L.push(VN_BIG_TIP2);
+        L.push('');
+        L.push(VN_BIG_TIP3);
+      } else {
+        L.push('■ 부가서비스 : 0원');
+        L.push(VN_ADD_TIP);
+      }
+      L.push('');
+      L.push('서비스 시작 하루 전, 가온누리 관리사님께서 따로 연락드려 주소와 일정을 한 번 더 확인합니다.');
+      L.push('');
+      L.push('♥♥ 산모님과 아가에게 최선의 선택이 될 수 있도록 정성과 신뢰를 다하겠습니다.');
+      L.push('서비스 기간 동안 불편하신 점이나 문의사항이 있으시면 언제든지(24시간) 말씀 주세요!');
+      L.push('');
+      L.push('■ 계약서 안내');
+      L.push('가온누리 산후도우미 계약서는 전자계약서(모바일)를 통해 서비스 시작 전 카카오톡 또는 문자로 발송됩니다.');
+      L.push('자기부담영수증(보건소 제출용)도 함께 발송되며, PDF 파일이 필요하시면 따로 연락 주세요^^');
+      L.push('(서비스가 시작되었는데 계약서가 오지 않거나 전자계약서 서명이 어려우시면 꼭 말씀해 주세요.)');
+      L.push('');
+      L.push('■ 보건소 지원 안내');
+      L.push('계룡·논산시에 주민등록상 6개월 이상 거주 중이시면 서비스 이용 후 보건소에서 자기부담금(90%, 최대 40만 원)을 지원받으실 수 있습니다. 자세한 내용은 관할 보건소로 문의해 주세요!');
+      L.push('(라형 산모님께서는 필히 보건소에 문의해 주세요)');
+      L.push('- 계룡시보건소 모자보건센터 042) 840-3507');
+      L.push('- 논산시보건소 모자보건센터 041) 746-8065');
+      L.push('- 부여군보건소 모자보건센터 041) 830-8718');
+      return L.join('\n');
+    }
+    function vnoticePhoneFmt_(phone) {
+      var d = String(phone == null ? '' : phone).replace(/[^0-9]/g, '');
+      if (d.length === 11) return d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7);
+      if (d.length === 10) return d.slice(0, 3) + '-' + d.slice(3, 6) + '-' + d.slice(6);
+      return d;
+    }
+    function vnoticeBusy_(b) {
+      VN_BUSY = !!b;
+      var btn = document.getElementById('vnSend');
+      if (!btn) return;
+      btn.disabled = !!b;
+      btn.textContent = b ? '앱 확인창 여는 중…' : (hasAppSms_() ? '📩 문자 보내기' : '📩 문자 앱으로 보내기');
+    }
+    function openVtypeNotice_(vi) {
+      if (!isAdmin_()) { toast(VIEWER_MSG); return; }   // 문자 발송은 기존 규칙대로 관리자 전용
+      var list = (DATA && DATA.polarisUpcoming) || [];
+      var p = list[vi];
+      if (!p) return;
+      var d = vnoticeData_(p);
+      VN_BUSY = false;
+      MODAL = { kind: 'vnotice', key: d.name, idx: vi, vn: d };
+      var ph = String(d.phone || '').replace(/[^0-9]/g, '');
+      var warn = [];
+      if (!ph) warn.push('연락처가 없어 문자를 보낼 수 없어요.');
+      if (d.total == null && d.self == null) warn.push('금액 정보가 없어 금액 칸이 - 로 표시됩니다. (시트 금액·서버 v75 확인)');
+      document.getElementById('sheetbox').innerHTML =
+        '<h2>📩 유형 안내문자</h2>' +
+        '<div class="meta">' + esc(d.name) + ' · ' + esc(ph ? vnoticePhoneFmt_(ph) : '연락처 없음') +
+          ' · 유형 ' + esc(d.vtype || '-') + '</div>' +
+        (warn.length ? '<div class="smswarn">' + esc(warn.join(' ')) + '</div>' : '') +
+        '<div class="mlbl"><span>보낼 문자 — 직접 고칠 수 있어요</span><span class="mhint">고친 문구 그대로 나갑니다</span></div>' +
+        '<textarea class="smtpl" id="vnText" style="min-height:240px;font-size:12px">' + esc(vnoticeText_(d)) + '</textarea>' +
+        '<div class="smactions">' +
+          '<button type="button" class="smsbtn primary" id="vnSend"' + (ph ? '' : ' disabled') + '>' +
+            (hasAppSms_() ? '📩 문자 보내기' : '📩 문자 앱으로 보내기') + '</button>' +
+          '<button type="button" class="smsbtn" id="vnCopy">📋 복사</button>' +
+          '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
+        '</div>' +
+        '<p style="margin:8px 0 0;font-size:11px;color:#70757a;line-height:1.5">' +
+          (hasAppSms_() ? '앱 확인창이 뜨면 대상을 확인하고 발송을 눌러 주세요. (안내문자 1건 · 장문은 LMS 1통)'
+                        : '기본 문자 앱이 열립니다. 문구는 클립보드에도 복사됩니다.') +
+          '</p>';
+      document.getElementById('modal').classList.add('open');
+    }
+    function vnoticeCopy_() {
+      var t = document.getElementById('vnText');
+      if (!t) return;
+      copyText(String(t.value || ''));
+    }
+    function vnoticeSend_() {
+      if (VN_BUSY) return;
+      if (!MODAL || MODAL.kind !== 'vnotice') return;
+      var t = document.getElementById('vnText');
+      if (!t) return;
+      var txt = String(t.value || '').trim();
+      if (!txt) { toast('보낼 문구가 비어 있어요.'); return; }
+      var d = MODAL.vn || {};
+      var phone = String(d.phone || '').replace(/[^0-9]/g, '');
+      if (!phone) { toast('연락처가 없어 문자를 보낼 수 없어요.'); return; }
+      if (hasAppSms_()) {
+        vnoticeBusy_(true);
+        try {
+          var key = 'vtype:' + (d.name || '') + ':' + Date.now();
+          var pl = { key: key, template: txt, items: [{ id: '0', name: d.name || '', mother: d.name || '', phone: phone, body: txt }],
+                     useMms: false, src: 'sms' };
+          window.GaonnuriSms.confirmBatch(JSON.stringify(pl));
+        } catch (e) {
+          vnoticeBusy_(false);
+          toast('앱에 문자 발송을 요청하지 못했어요.');
+        }
+        return;
+      }
+      copyText(txt);
+      var iOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      var href = 'sm' + 's:' + phone + (iOS ? '&body=' : '?body=') + encodeURIComponent(txt);
+      var a = document.createElement('a');
+      a.href = href;
+      a.target = '_top';
+      a.rel = 'noopener';
+      document.body.appendChild(a);
+      a['cl' + 'ick']();
+      setTimeout(function () { a.remove(); }, 600);
+    }
+
     /* ── v63.3 (2026-12-09 예찬님 슬랙 지시): 더보기·접기 애니메이션 ─────
        "더보기 에니메이션 효과도 추가해주고."
        목록을 갈아 끼울 때 높이·투명도를 이어 주고, 5명 → 전체처럼 많이 늘어나는
@@ -6496,6 +6787,7 @@
       if (MODAL.kind === 'edusms') return;   // v79: 기타 일괄 문자 시트도 같은 이유로 유지
       if (MODAL.kind === 'cgsms') return;    // v79.6: 전체 관리사 단체 문자 시트도 발송 이벤트로만 다시 그림
       if (MODAL.kind === 'sched') return;     // v79.11: 전용 예약 문자 관리 페이지도 그대로
+      if (MODAL.kind === 'vnotice') return;   // v79.13: 유형 안내문자 — 편집 중인 문구를 자동 동기화로 덮지 않음
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
         if (MODAL.kind === 'docs' ? list[i].caregiver === MODAL.key : list[i].mother === MODAL.key) { idx = i; break; }
@@ -6843,6 +7135,16 @@
     document.addEventListener('click', function (ev) {
       // v79.7: cgsms·edusms — 새 발송 회차 · 발송 이력 · 문구 보관함 버튼/칩
       if (smsTplLibEvent_(ev)) return;
+      // v79.13: 「예정 산모」 유형 배지 → 안내문자 미리보기 (stopPropagation 으로 카드 상세 모달이 함께 열리지 않게)
+      var vnbtn = ev.target.closest ? ev.target.closest('[data-vni]') : null;
+      if (vnbtn) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openVtypeNotice_(Number(vnbtn.getAttribute('data-vni')));
+        return;
+      }
+      if (ev.target.id === 'vnCopy') { vnoticeCopy_(); return; }
+      if (ev.target.id === 'vnSend') { vnoticeSend_(); return; }
       // v31.2: 예정 산모 정렬 방향 전환
       var sbtn = ev.target.closest ? ev.target.closest('#polarisSort') : null;
       if (sbtn) { togglePolarisSort(); return; }
@@ -7620,6 +7922,7 @@
       MODAL = null;
       SMS_WARN = null;
       SCHED_BUSY = false;
+      VN_BUSY = false;   // v79.13: 유형 안내문자 발송 대기 해제
       document.getElementById('modal').classList.remove('open');
     }
 
