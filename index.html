@@ -110,7 +110,7 @@
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
   <!-- v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달 — AI 메신저 general 방 mmy6ngwmx0oz8): [종료] 탭 '어제 카드체크' 카드 지급보류액 아래에 마지막 갱신 시각을 작은 회색 글씨로 표시.
-       · '논산(...)+계룡(...)' / '합산(...)' 바로 아래 '갱신 12/25 12:07' — 값이 없으면 이 줄 자체를 그리지 않습니다.
+       · '논산(...)+계룡(...)' / '합산(...)' 바로 아래 '갱신 MM/DD HH:MM' — 값이 없으면 이 줄 자체를 그리지 않습니다.
        · 값은 서버 loadAll 의 holdPayment.updatedAt ('탄야깐 요청관리 > 설정' 탭 지급보류_갱신시각, 표준 키).
          후보 키 holdPayment.updated_at · 최상위 holdPaymentUpdatedAt 도 함께 읽습니다.
        · 표시 형식: 'YYYY-MM-DD HH:MM' → '갱신 MM/DD HH:MM', Date/ISO 문자열은 기기 시간대로 같은 모양,
@@ -664,7 +664,7 @@
     .sumhold .holdline{overflow:hidden;text-overflow:ellipsis}
     .sumhold .holdline.htot{margin-top:1px;font-size:clamp(10px,3.2vw,12px);font-weight:800;color:#1f5d21}
     .sumhold .hnul{color:#a5aaa5;font-weight:600}
-    /* v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 지급보류액 아래 마지막 갱신 시각 — 작은 회색 글씨 '갱신 12/25 12:07' */
+    /* v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 지급보류액 아래 마지막 갱신 시각 — 작은 회색 글씨 '갱신 MM/DD HH:MM' */
     .sumhold .holdline.hupd{margin-top:2px;font-size:clamp(8.5px,2.65vw,10px);font-weight:600;color:#8a8f8a;letter-spacing:-0.1px}
     .sumline{display:flex;align-items:baseline;justify-content:space-between;gap:8px;
       padding:9px 0;border-top:1px solid #f1f3ef;margin-top:9px}
@@ -4237,7 +4237,7 @@
       return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     }
     /* v79.12 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 지급보류액 마지막 갱신 시각 —
-       표준 키는 서버 loadAll 의 holdPayment.updatedAt ('2026-12-25 12:07', KST).
+       표준 키는 서버 loadAll 의 holdPayment.updatedAt ('YYYY-MM-DD HH:MM', KST).
        후보 키 holdPayment.updated_at · 최상위 holdPaymentUpdatedAt 도 함께 읽습니다.
        값이 비었거나(null·'') 지급보류액을 숨기는 권한이면 이 줄 자체를 그리지 않습니다. */
     function holdUpdRaw_(d) {
@@ -4277,7 +4277,7 @@
       if (tt == null && (ns != null || gy != null)) tt = (ns || 0) + (gy || 0);
       function cell(n) { return n == null ? '<span class="hnul">-</span>' : holdWon_(n); }
       var updRaw = holdUpdRaw_(d);
-      var upd = holdUpdText_(updRaw);                  // v79.12: '갱신 12/25 12:07' (빈 값이면 '')
+      var upd = holdUpdText_(updRaw);                  // v79.12: '갱신 MM/DD HH:MM' (빈 값이면 '')
       var tip = updRaw ? ' title="지급보류 갱신 ' + esc(updRaw) + '"' : '';
       return '<div class="sumhold"' + tip + '>' +
         '<div class="holdline">논산(' + cell(ns) + ')+계룡(' + cell(gy) + ')</div>' +
