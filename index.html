@@ -109,6 +109,10 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.17 (2026-12-30 이예찬 님 지시 — #87048): 헤더 왼쪽 날짜를 '어제 종료'·'내일 예정' 문구 대신
+       각 탭의 해당 날짜(YYYY-MM-DD (요일))로 표시합니다 — 종료 2026-12-29 (화) · 오늘 2026-12-30 (수) · 예정 2026-12-31 (목).
+       서버가 탭별 payload 의 view.label·dateLabel 에 그 날짜 라벨을 이미 내려주므로, v79.15 의 고정 오늘 라벨 대신
+       지금 보고 있는 탭의 view.label(없으면 dateLabel)을 씁니다. 레이아웃·다른 기능은 v79.16 그대로. -->
   <!-- v79.16 (2026-12-30 이예찬 님 지시 — #87003): [오늘] 탭 최상단 '📅 캘린더 변경' 배너의 한 줄 순서를
        '변경일시 · 배지 · 산모명 · 내용' → '배지 · 산모명 · 내용 ··· 변경일시(MM/DD HH:mm)' 로 바꿉니다.
        변경일시(.cctime)는 줄 오른쪽 끝에 붙입니다(.ccrow 안에서 margin-left:auto · flex:0 0 auto · white-space:nowrap).
@@ -4157,11 +4161,12 @@
       VIEW = data.view || { date: '', isToday: true, isPast: false, isFuture: false, offset: 0, short: '' };
       // v28: 서버가 준 날짜 라벨의 요일로 주말을 판정합니다. (폰 시계와 무관)
       IS_WEEKEND = /\((토|일)\)/.test(data.dateLabel || '');
-      // v30: 종료·예정 화면에는 날짜를 적지 않고 무엇을 보는지만 적습니다.
+      // v30: 종료·예정 화면에는 날짜를 적지 않고 무엇을 보는지만 적었습니다.
       var dl = document.getElementById('dateLabel');
-      /* v79.15 (2026-12-30 이예찬 님 지시 "어제 종료, 내일 예정 말고 오늘탭과 동일하게 맞춰"):
-         종료·예정 탭에서도 오늘 탭과 같은 오늘 날짜를 씁니다(서버가 세 화면 모두 today.label 을 내려줌) */
-      if (dl) dl.textContent = (data.today && data.today.label) || data.dateLabel || '';
+      /* v79.17 (2026-12-30 이예찬 님 지시): 탭마다 그 탭의 해당 날짜(YYYY-MM-DD (요일))를 헤더 왼쪽에 표시합니다.
+         종료 = 전일(2026-12-29 (화)) · 오늘 = 오늘(2026-12-30 (수)) · 예정 = 익일(2026-12-31 (목)).
+         서버가 탭별 payload 의 view.label·dateLabel 에 그 탭의 날짜 라벨을 내려줍니다(v79.15 에서 쓰던 today.label 고정을 되돌림). */
+      if (dl) dl.textContent = (VIEW && VIEW.label) || data.dateLabel || (data.today && data.today.label) || '';
       var nav = document.getElementById('daynav');
       if (nav) nav.innerHTML = navHtml(data);
       var list = document.getElementById('list');
