@@ -109,6 +109,10 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.16 (2026-12-30 이예찬 님 지시 — #87003): [오늘] 탭 최상단 '📅 캘린더 변경' 배너의 한 줄 순서를
+       '변경일시 · 배지 · 산모명 · 내용' → '배지 · 산모명 · 내용 ··· 변경일시(MM/DD HH:mm)' 로 바꿉니다.
+       변경일시(.cctime)는 줄 오른쪽 끝에 붙입니다(.ccrow 안에서 margin-left:auto · flex:0 0 auto · white-space:nowrap).
+       긴 내용(.cctxt)은 flex:0 1 auto + ellipsis 로 줄어들어 변경일시를 밀어내지 않습니다. 서버(웹앱.gs)는 그대로입니다. -->
   <!-- v79.15 (2026-12-30 이예찬 님 지시 · 탄야깐 전달 — #86673·#86688·#86700·#86766·#86782·#86794·#86806):
        ① [오늘] 탭 최상단 '📅 캘린더 변경' 배너 — 서버(웹앱.gs v79)가 PIN 통과 응답에만 실어 주는
           data.calChanges 를 'MM/DD HH:mm · 신규/수정/취소/삭제 · 산모명 · 변경 내용' 한 줄씩 보여 줍니다.
@@ -351,13 +355,14 @@
     .calchg .cccnt{font-size:11px;font-weight:700;color:#2f5b9a;background:#e6eefb;border-radius:999px;padding:1px 7px;line-height:1.5;white-space:nowrap}
     .calchg .cchint{margin-left:auto;font-size:10.5px;color:#8a94a6;white-space:nowrap}
     .calchg .ccrow{display:flex;align-items:baseline;gap:6px;padding:5px 0;border-top:1px solid #edf1f8;font-size:12px;line-height:1.4;min-width:0}
-    .calchg .cctime{flex:0 0 auto;font-size:11px;font-weight:700;color:#5f6b7d;font-variant-numeric:tabular-nums;white-space:nowrap}
+    /* v79.16: 변경일시(.cctime)를 줄 오른쪽 끝으로 — margin-left:auto + 줄바꿈 금지. 내용(.cctxt)이 길면 내용만 줄어듭니다 */
+    .calchg .cctime{flex:0 0 auto;margin-left:auto;font-size:11px;font-weight:700;color:#5f6b7d;font-variant-numeric:tabular-nums;white-space:nowrap}
     .calchg .cckind{flex:0 0 auto;font-size:10px;font-weight:800;border-radius:6px;padding:0 5px;line-height:1.6;white-space:nowrap}
     .calchg .cckind.new{background:#e8f3e6;color:#1f6b21}
     .calchg .cckind.mod{background:#fff4e5;color:#8a5300}
     .calchg .cckind.del{background:#fdecea;color:#B3261E}
     .calchg .ccname{flex:0 0 auto;font-weight:700;color:#202124;white-space:nowrap}
-    .calchg .cctxt{flex:1 1 auto;min-width:0;color:#5f6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .calchg .cctxt{flex:0 1 auto;min-width:0;color:#5f6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .calchg .ccmore{display:block;width:100%;margin-top:4px;border:1px solid #cfdcf1;background:#f8faff;border-radius:9px;padding:6px 8px;
       font-family:inherit;font-size:11.5px;font-weight:700;color:#2f5b9a}
     .calchg .ccmore:active{background:#eaf1fb}
@@ -4114,11 +4119,12 @@
       var h = '', i, it;
       for (i = 0; i < lim; i++) {
         it = items[i];
+        /* v79.16: 줄 순서 = 배지 · 산모명 · 내용 ··· 변경일시(우측 끝, margin-left:auto) */
         h += '<div class="ccrow">' +
-          '<span class="cctime">' + esc(it.t || '') + '</span>' +
           '<span class="cckind ' + calChgKindCls_(it.kind) + '">' + esc(it.kind || '변경') + '</span>' +
           '<span class="ccname">' + esc(it.name || '') + '</span>' +
           (it.text ? '<span class="cctxt" title="' + esc(it.text) + '">' + esc(it.text) + '</span>' : '') +
+          '<span class="cctime">' + esc(it.t || '') + '</span>' +
         '</div>';
       }
       if (items.length > CALCHG_LIMIT) {
