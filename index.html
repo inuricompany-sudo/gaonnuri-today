@@ -109,6 +109,17 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.15 (2026-12-30 이예찬 님 지시 · 탄야깐 전달 — #86673·#86688·#86700·#86766·#86782·#86794·#86806):
+       ① [오늘] 탭 최상단 '📅 캘린더 변경' 배너 — 서버(웹앱.gs v79)가 PIN 통과 응답에만 실어 주는
+          data.calChanges 를 'MM/DD HH:mm · 신규/수정/취소/삭제 · 산모명 · 변경 내용' 한 줄씩 보여 줍니다.
+          변경일이 오늘·어제(KST)인 항목만(서버가 자르고 화면에서 한 번 더 거름), 0건이면 배너 자체를 그리지 않고,
+          3건 넘으면 '+N건 더보기' 로 폅니다.
+       ② 헤더 정리(종료·오늘·예정 3개 탭 공통) — ⏰ 예약 · 🔒 · ↻ · 🧾 급여명세서 버튼 4개 제거.
+          권한 배지([관리자]/[보기전용])는 제목 옆으로, 날짜는 세 탭 모두 오늘 날짜(2026-12-30 (수))로 고정,
+          카운터(카드체크 N/M +K · 예정 N명 +K · 종료 카드체크)는 오른쪽 정렬.
+       ③ [오늘] 탭 '체크 구분 | 실근무 | 카드만 | 소급' 바 전체와 줄 옆 (카드)/(소급) 배지 제거(자동체크로 전환).
+          체크박스·일수(NN/NN)·종료일 칩·모달의 기록 표기 등 상태 표시는 그대로입니다.
+       ④ 없어진 버튼(↻·🔒)을 참조하던 스크립트는 요소가 없어도 오류가 나지 않게 방어합니다. -->
   <!-- v79.14 (2026-12-28 이예찬 님 지시 · 탄야깐 전달): 「예정 산모」 유형 배지 안내문자(모달·복사·문자 보내기)를 viewer_hold(deskfront1) 권한에도 허용합니다.
        · v79.13 은 문자 발송을 관리자만 허용했으나, 지급보류까지 보는 보기등급(role 'viewer_hold' · deskfront1)도
          유형 안내문자만은 보내도록 엽니다. (서버 v76 — polarisUpcoming 새 14필드가 viewer_hold 응답에도 실림)
@@ -180,9 +191,9 @@
       font-family:-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;
       -webkit-text-size-adjust:100%}
     header{padding:14px 14px 8px}
-    h1{margin:0 0 6px;font-size:17px;letter-spacing:-.02em;color:#1f3d18}
+    h1{margin:0 0 6px;font-size:17px;letter-spacing:-.02em;color:#1f3d18;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
     .sub{display:flex;align-items:center;gap:8px;font-size:12.5px;color:#5f6368}
-    .count{margin-left:auto;font-weight:700;color:#2e6b2e;font-size:12.5px}
+    .count{margin-left:auto;font-weight:700;color:#2e6b2e;font-size:12.5px;white-space:nowrap;text-align:right}
     /* v20: 현재 권한 배지 (헤더) */
     .rolebadge{flex:0 0 auto;font-size:10px;font-weight:700;border-radius:6px;padding:1px 6px;line-height:1.55;
       white-space:nowrap;border:1px solid transparent}
@@ -330,38 +341,31 @@
     .vtag.wait{background:#fdf3e0;color:#8a5300}
     .vtag.none{background:#f1f3f0;color:#8a8f8a}
     .bg.none{background:#f1f3f0;color:#8a8f8a}
-    /* ── v67 (2026-12-12 이예찬 님 확정): [오늘] 체크 구분 (실근무 / 카드만 / 소급)
-       [N월근무표]는 실근무 기준이고, 바우처 카드체크가 실근무와 다른 날만 (카드)·(소급)을 붙입니다.
-       기본은 실근무(tag '') — 지금까지처럼 체크 한 번이면 실근무로 기록됩니다.
-       카드만·소급을 고르면 그다음 체크 한 건만 그 표기로 저장되고 바로 실근무로 돌아갑니다.
-       (여러 건을 연달아 찍을 때는 건마다 한 번씩 골라 주세요 — 잘못 찍히는 쪽이 더 큰일입니다) */
-    .tagbar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:0 10px 8px;padding:6px 9px;
-      background:#fff;border:1px solid #e8eae6;border-radius:12px}
-    .tagbar .tbl{flex:0 0 auto;font-size:11px;font-weight:700;color:#70757a;white-space:nowrap}
-    .tagbar .tbg{display:flex;gap:5px;flex:1 1 0;min-width:0}
-    .tagbar .tb{flex:1 1 0;min-width:0;height:30px;border:1px solid #dfe4de;background:#fff;border-radius:9px;
-      font-family:inherit;font-size:12px;font-weight:700;color:#5f6368;padding:0 4px;white-space:nowrap}
-    .tagbar .tb.on{background:#eaf4e8;border-color:#2e7d32;color:#1f5d21;box-shadow:inset 0 0 0 1px #2e7d32}
-    .tagbar .tb.on.tagcard{background:#fdf3e0;border-color:#E8710A;color:#8a5300;box-shadow:inset 0 0 0 1px #E8710A}
-    .tagbar .tb.on.tagretro{background:#e8eef6;border-color:#3b6ea5;color:#2f4f6f;box-shadow:inset 0 0 0 1px #3b6ea5}
-    .tagbar.warn{background:#fff8ee;border-color:#f0d5aa}
-    .tagbar .thint{display:none;flex:1 1 100%;font-size:10.5px;color:#8a5300;line-height:1.45}
-    .tagbar.warn .thint{display:block}
-    /* 카드·소급 모드일 때는 아직 체크하지 않은 ☐ 를 눈에 띄게 — 잘못 찍는 것을 막습니다 */
-    body.tagmode-card .row .chk input:not(:checked) + .mark{border-color:#E8710A;border-style:dashed}
-    body.tagmode-retro .row .chk input:not(:checked) + .mark{border-color:#3b6ea5;border-style:dashed}
+    /* ── v79.15 (2026-12-30 이예찬 님 지시): [오늘] 탭 최상단 '📅 캘린더 변경' 배너
+       서버 loadAll calChanges{items:[{t:'MM/DD HH:mm', d:'YYYY-MM-DD', kind, name, text}]} —
+       변경일이 오늘·어제(KST)인 항목만. 0건이면 그리지 않고, 3건 넘으면 '+N건 더보기'.
+       (v67 체크 구분 바 · body.tagmode-* 색은 자동체크 전환으로 v79.15 에서 제거) */
+    .calchg{margin:0 10px 8px;background:#fff;border:1px solid #d9e3f5;border-radius:14px;padding:9px 12px 9px}
+    .calchg .cchead{display:flex;align-items:baseline;gap:7px;margin-bottom:3px}
+    .calchg .ccttl{font-size:12.5px;font-weight:800;color:#1f3d78;letter-spacing:-.01em;white-space:nowrap}
+    .calchg .cccnt{font-size:11px;font-weight:700;color:#2f5b9a;background:#e6eefb;border-radius:999px;padding:1px 7px;line-height:1.5;white-space:nowrap}
+    .calchg .cchint{margin-left:auto;font-size:10.5px;color:#8a94a6;white-space:nowrap}
+    .calchg .ccrow{display:flex;align-items:baseline;gap:6px;padding:5px 0;border-top:1px solid #edf1f8;font-size:12px;line-height:1.4;min-width:0}
+    .calchg .cctime{flex:0 0 auto;font-size:11px;font-weight:700;color:#5f6b7d;font-variant-numeric:tabular-nums;white-space:nowrap}
+    .calchg .cckind{flex:0 0 auto;font-size:10px;font-weight:800;border-radius:6px;padding:0 5px;line-height:1.6;white-space:nowrap}
+    .calchg .cckind.new{background:#e8f3e6;color:#1f6b21}
+    .calchg .cckind.mod{background:#fff4e5;color:#8a5300}
+    .calchg .cckind.del{background:#fdecea;color:#B3261E}
+    .calchg .ccname{flex:0 0 auto;font-weight:700;color:#202124;white-space:nowrap}
+    .calchg .cctxt{flex:1 1 auto;min-width:0;color:#5f6368;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .calchg .ccmore{display:block;width:100%;margin-top:4px;border:1px solid #cfdcf1;background:#f8faff;border-radius:9px;padding:6px 8px;
+      font-family:inherit;font-size:11.5px;font-weight:700;color:#2f5b9a}
+    .calchg .ccmore:active{background:#eaf1fb}
     /* 근무표 칸에 적힌 '(카드)'·'(소급)' 꼬리 — 모달 날짜별 칩 옆에 작게 */
     .chip .ctag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:0 4px;line-height:1.6;white-space:nowrap}
     .chip .ctag.tagcard{background:#fdf3e0;color:#8a5300}
     .chip .ctag.tagretro{background:#e8eef6;color:#2f4f6f}
-    /* ── v68 (2026-12-15): 바우처와 실근무(급여)를 눈으로도 나눕니다 ──
-       [오늘] 줄 관리사 이름 옆 — 오늘 그 산모 카드가 '(카드)'·'(소급)' 으로 찍힌 날에만 붙습니다.
-       (급여에서는 빠지는 날이라, 다음 체크를 잘못 찍지 않도록 이름 옆에서 바로 보이게) */
-    .care .cktag{margin-left:3px;font-size:9.5px;font-weight:800;border-radius:6px;padding:0 4px;
-      line-height:1.6;white-space:nowrap;vertical-align:1px}
-    .care .cktag:empty{display:none}
-    .care .cktag.tagcard{background:#fdf3e0;color:#8a5300}
-    .care .cktag.tagretro{background:#e8eef6;color:#2f4f6f}
+    /* v79.15: [오늘] 줄 관리사 이름 옆 (카드)/(소급) 배지(.cktag) 제거 — 모달의 기록 표기(.chip .ctag)는 그대로 */
     /* [종료] 줄 — 바우처 일수와 급여 일수가 다를 때만 한 줄로 알려 줍니다. */
     .cdvx{margin-top:4px;font-size:10.5px;font-weight:700;color:#8a5300;line-height:1.45;
       background:#fdf7ec;border:1px solid #f0e3cb;border-radius:8px;padding:3px 7px;word-break:keep-all}
@@ -1038,15 +1042,11 @@
 
   <div class="app" id="app">
     <header>
-      <h1>가온누리 오늘 현황</h1>
+      <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
+      <h1>가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
-        <span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span>
         <span class="count" id="count">카드체크 0/0</span>
-        <button class="icobtn" id="schedOpen" title="예약 문자 관리" style="width:auto;padding:0 8px;white-space:nowrap;font-size:12px">⏰ 예약</button>
-        <button class="icobtn" id="lockBtn" title="잠그기">🔒</button>
-        <button class="icobtn" id="reload" title="새로고침">↻</button>
-        <a class="icobtn" href="payslip/" title="급여명세서 열기" style="text-decoration:none;width:auto;padding:0 8px;white-space:nowrap;font-size:12.5px">🧾 급여명세서</a>
       </div>
     </header>
     <div class="daynav" id="daynav"></div>
@@ -1389,23 +1389,6 @@
         el.textContent = daysText_(el.getAttribute('data-m'), el.getAttribute('data-n') || '',
           el.getAttribute('data-x') === '1');
       }
-      paintTodayTags_();   // v68: 오늘 카드 표기((카드)/(소급))도 같이 채웁니다
-    }
-    /* ── v68: [오늘] 줄 관리사 이름 옆 오늘 카드 표기 ─────────────
-       카드 집계(motherStats)는 목록보다 늦게 오므로, 칸을 먼저 두고 도착하면 글자만 채웁니다.
-       바우처용으로만 찍힌 날((카드))이 급여에 섞이지 않는다는 것을 이름 옆에서 바로 보이게.
-       v78: (소급)은 실제 근무라 급여에 포함 — 표기는 바우처 카드 표시로 그대로 둡니다. */
-    function paintTodayTags_() {
-      var els = document.querySelectorAll('.care[data-idx]'), i, el, it, tag, sp;
-      for (i = 0; i < els.length; i++) {
-        el = els[i];
-        sp = el.querySelector('.cktag');
-        if (!sp) continue;
-        it = (DATA.items || [])[Number(el.getAttribute('data-idx'))];
-        tag = it ? (todayTagOf_(it.mother, it.caregiver) || it.ckTag || '') : '';
-        sp.textContent = tag || '';
-        sp.className = 'cktag' + (tag ? ' ' + tagCls_(tag) : '');
-      }
     }
     function daysHtml_(it) {
       var m = (it && it.mother) || '';
@@ -1574,7 +1557,8 @@
        서버(웹앱.gs api_setCard·api_retroCard)는 tag 를 받아 [N월근무표] 칸에
        '산모명(카드)'·'산모명(소급)' 으로 적고, 겹치면 '기존값/산모명(소급)' 으로 병기합니다.
        서버가 아직 tag 를 모르는 버전이어도(무시) 지금처럼 동작합니다 — 오류가 나지 않습니다. */
-    var CARD_TAG = '';                        // '' | '(카드)' | '(소급)'  — [오늘] 체크 한 건에만 적용
+    /* v79.15: [오늘] 체크 구분(CARD_TAG·tagbar) 제거 — 새 체크는 항상 실근무('').
+       TAG_* 는 산모 모달의 '지난 날짜 소급 추가' 구분 단추(data-rtag)에만 남아 있습니다. */
     var TAG_NAME = { '': '실근무', '(카드)': '카드만', '(소급)': '소급' };
     var TAG_INS = { '': '실근무로', '(카드)': '카드만으로', '(소급)': '소급으로' };   // 문장에 넣을 때
     var TAG_PART = { '': '로', '(카드)': '로', '(소급)': '으로' };                     // '(카드)'·'(소급)' 뒤 조사
@@ -1716,35 +1700,7 @@
       }
       return h;
     }
-    var TAG_LIST = ['', '(카드)', '(소급)'];
-    /* v78: 체크 구분 안내 — '(카드)'만 급여에서 빠지고 '(소급)'은 급여에 포함됩니다(2026-12-22 예찬 님 확정). */
-    function tagHint_() {
-      if (CARD_TAG === '(카드)') return '지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>로 기록돼요 — 급여에서는 빠집니다. 한 건 저장하면 실근무로 돌아가요.';
-      if (CARD_TAG === '(소급)') return '지금 누르는 체크는 <b>' + esc(CARD_TAG) + '</b>으로 기록돼요 — 카드를 늦게 찍은 실제 근무라 급여에 포함됩니다. 한 건 저장하면 실근무로 돌아가요.';
-      return '지금 누르는 체크는 <b>실근무</b>로 기록돼요 — 급여에 포함됩니다.';
-    }
-    /* [오늘] 목록 위 '체크 구분' — 관리자에게만 보입니다. */
-    function todayTagBar() {
-      if (!isAdmin_()) return '';
-      return '<div class="tagbar' + (CARD_TAG ? ' warn' : '') + '" id="tagbar">' +
-        '<span class="tbl">체크 구분</span>' +
-        '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-        '<span class="thint">' + tagHint_() + '</span>' +
-      '</div>';
-    }
-    /* 구분을 바꿀 때 목록을 다시 그리지 않고 이 줄만 고칩니다. (스크롤·체크 상태 유지) */
-    function paintTagBar_() {
-      var bar = document.getElementById('tagbar');
-      if (bar) {
-        bar.className = 'tagbar' + (CARD_TAG ? ' warn' : '');
-        bar.innerHTML = '<span class="tbl">체크 구분</span>' +
-          '<span class="tbg">' + tagButtons_(TAG_LIST, CARD_TAG, 'tagsel') + '</span>' +
-          '<span class="thint">' + tagHint_() + '</span>';
-      }
-      var mode = CARD_TAG === '(카드)' ? 'card' : (CARD_TAG === '(소급)' ? 'retro' : '');
-      document.body.className = String(document.body.className || '').replace(/\s*tagmode-\w+/g, '') +
-        (mode ? ' tagmode-' + mode : '');
-    }
+    var TAG_LIST = ['', '(카드)', '(소급)'];   // v79.15: [오늘] 목록의 '체크 구분' 바(todayTagBar·paintTagBar_)는 제거 — 소급 추가 모달의 구분 단추에만 사용
 
     /* ══ v77 (2026-12-22 이예찬 님 지시 · 탄야깐 전달): 앱 내 문자 발송(GaonnuriSms) 연동 ══════════
        하이브리드 앱(가온누리 오늘현황 v2.24+)에만 있는 window.GaonnuriSms 가 있을 때만 켜집니다.
@@ -4054,7 +4010,7 @@
           vTag_(it.voucher) + '</span>' +
           '<span class="line"></span>' +
           '<button class="' + careClass + '" data-idx="' + idx + '">' + esc(it.caregiver) +
-            '<span class="cktag"></span>' + badge + '</button>' +
+            badge + '</button>' +
         '</div>' +
         '<button class="' + smsClass + '" data-sms="' + idx + '"' + smsDis + '>📩</button>' +
         /* v79.9: 일반 산모는 체크박스·일수 대신 종료일만 적은 회색 스퀘어 */
@@ -4122,6 +4078,67 @@
       return html + '</section>';
     }
 
+    /* ══ v79.15 (2026-12-30 이예찬 님 지시): [오늘] 탭 최상단 '📅 캘린더 변경' 배너 ═══════════
+       서버(웹앱.gs v79)가 PIN 통과 응답에만 실어 주는 data.calChanges 를 그립니다.
+         calChanges = { today:'YYYY-MM-DD', yesterday:'YYYY-MM-DD', count,
+                        items:[{ t:'MM/DD HH:mm', d:'YYYY-MM-DD', kind:'신규|수정|취소|삭제', name, text }] }
+       · 변경일이 오늘·어제(KST)인 항목만 — 서버가 이미 잘라 보내고, 화면에서도 오늘 날짜 기준으로 한 번 더 거릅니다.
+       · 0건이면 배너 자체를 그리지 않습니다. 3건까지 보이고 나머지는 '+N건 더보기' 로 폅니다. */
+    var CALCHG_OPEN = false;
+    var CALCHG_LIMIT = 3;
+    function calChgItems_(c) {
+      var out = [], i, it, src = (c && c.items) || [];
+      var td = (DATA && DATA.today && DATA.today.date) || '';
+      var yd = '';
+      if (td) {
+        var p = String(td).split('-');
+        if (p.length === 3) {
+          var dt = new Date(Date.UTC(Number(p[0]), Number(p[1]) - 1, Number(p[2]) - 1));   // 오늘 - 1일(어제)
+          yd = dt.getUTCFullYear() + '-' + pad2_(dt.getUTCMonth() + 1) + '-' + pad2_(dt.getUTCDate());
+        }
+      }
+      for (i = 0; i < src.length; i++) {
+        it = src[i];
+        if (!it) continue;
+        if (td && it.d && it.d !== td && it.d !== yd) continue;   // 변경일 다음날까지만 노출
+        out.push(it);
+      }
+      return out;
+    }
+    function calChgKindCls_(k) { return k === '신규' ? 'new' : ((k === '취소' || k === '삭제') ? 'del' : 'mod'); }
+    function calChgHtml_(data) {
+      if (!(VIEW && VIEW.isToday)) return '';   // [오늘] 탭 전용
+      var items = calChgItems_(data && data.calChanges);
+      if (!items.length) return '';               // 0건이면 배너 숨김
+      var lim = CALCHG_OPEN ? items.length : Math.min(CALCHG_LIMIT, items.length);
+      var h = '', i, it;
+      for (i = 0; i < lim; i++) {
+        it = items[i];
+        h += '<div class="ccrow">' +
+          '<span class="cctime">' + esc(it.t || '') + '</span>' +
+          '<span class="cckind ' + calChgKindCls_(it.kind) + '">' + esc(it.kind || '변경') + '</span>' +
+          '<span class="ccname">' + esc(it.name || '') + '</span>' +
+          (it.text ? '<span class="cctxt" title="' + esc(it.text) + '">' + esc(it.text) + '</span>' : '') +
+        '</div>';
+      }
+      if (items.length > CALCHG_LIMIT) {
+        h += '<button type="button" class="ccmore" id="ccToggle">' +
+          (CALCHG_OPEN ? '접기' : ('+ ' + (items.length - CALCHG_LIMIT) + '건 더보기')) + '</button>';
+      }
+      return '<section class="calchg" id="calchg">' +
+        '<div class="cchead"><span class="ccttl">📅 캘린더 변경</span>' +
+        '<span class="cccnt">' + items.length + '건</span>' +
+        '<span class="cchint">오늘·어제</span></div>' +
+        '<div class="cclist">' + h + '</div>' +
+      '</section>';
+    }
+    function toggleCalChg_() {
+      CALCHG_OPEN = !CALCHG_OPEN;
+      var y0 = 0;
+      try { y0 = window.scrollY || window.pageYOffset || 0; } catch (e) {}
+      renderPayload('today');
+      try { window.scrollTo(0, y0); } catch (e2) {}
+    }
     function render(data) {
       // v20: 서버가 알려 준 권한으로 화면 모드를 먼저 정합니다. (모르는 값·구버전 캐시 = 보기 전용)
       setRole_(data && data.role);
@@ -4136,7 +4153,9 @@
       IS_WEEKEND = /\((토|일)\)/.test(data.dateLabel || '');
       // v30: 종료·예정 화면에는 날짜를 적지 않고 무엇을 보는지만 적습니다.
       var dl = document.getElementById('dateLabel');
-      if (dl) dl.textContent = VIEW.isPast ? '어제 종료' : (VIEW.isFuture ? '내일 예정' : (data.dateLabel || ''));
+      /* v79.15 (2026-12-30 이예찬 님 지시 "어제 종료, 내일 예정 말고 오늘탭과 동일하게 맞춰"):
+         종료·예정 탭에서도 오늘 탭과 같은 오늘 날짜를 씁니다(서버가 세 화면 모두 today.label 을 내려줌) */
+      if (dl) dl.textContent = (data.today && data.today.label) || data.dateLabel || '';
       var nav = document.getElementById('daynav');
       if (nav) nav.innerHTML = navHtml(data);
       var list = document.getElementById('list');
@@ -4150,9 +4169,9 @@
         html = planSumHtml(data) + polarisSection(data) + eduAllSection(data);   // v49: 🎓 교육대기 + 📞 교육문의 통합
       } else if (!data.items || !data.items.length) {
         // v28: 주말(토·일)은 캘린더 기간을 무시하고 실제 근무표 기록만 보므로, 비어 있는 게 정상입니다.
-        html = IS_WEEKEND
+        html = calChgHtml_(data) + (IS_WEEKEND   // v79.15: 목록이 비어 있어도 [오늘] 최상단 '📅 캘린더 변경' 배너
           ? '<div class="empty">주말(토·일)은 기본 휴무입니다.<br>근무표에 올라온 사람만 표시돼요.</div>'
-          : '<div class="empty">오늘 배정이 없습니다.</div>';
+          : '<div class="empty">오늘 배정이 없습니다.</div>');
         // v28: 주말이라 목록이 비어 있어도 '내일 시작'(일요일이면 월요일 시작 산모)은 그대로 보여 줍니다.
         html += tomorrowSection(data);
       } else {
@@ -4163,7 +4182,7 @@
         var ord = [], oi;
         for (oi = 0; oi < items.length; oi++) if (!items[oi].isNormal) ord.push(oi);
         for (oi = 0; oi < items.length; oi++) if (items[oi].isNormal) ord.push(oi);
-        html += todayTagBar();   // v67: 관리자에게만 — 기본은 실근무(그대로 체크 한 번)
+        html += calChgHtml_(data);   // v79.15: [오늘] 최상단 — 캘린더 변경 사항 (변경일 오늘·어제만 · 0건이면 숨김)
         var smsApp = hasAppSms_();
         var smsDrawn = 0;
         var i = 0;
@@ -4201,7 +4220,6 @@
       var appBox = document.getElementById('app');
       if (mboxEarly && mboxEarly.parentNode && mboxEarly.parentNode.id === 'smscard' && appBox) appBox.appendChild(mboxEarly);
       list.innerHTML = html;
-      paintTagBar_();   // v67: 오늘 탭이 아니거나 보기 전용이면 구분 줄이 없으므로 몸통 표시만 정리합니다
       // v79: [오늘] 맨 아래 한 카드 — '📮 문자 발송' 막대 + '문자 안내 문구'
       var smsCard = document.getElementById('smscard');
       if (smsCard && mboxEarly) smsCard.appendChild(mboxEarly);
@@ -6828,8 +6846,11 @@
       syncQuiet(true);
     }, SYNC_TICK);
 
-    document.getElementById('reload').addEventListener('cl'+'ick', load);
-    document.getElementById('lockBtn').addEventListener('cl'+'ick', function () { lockNow(); });
+    /* v79.15: 헤더의 ↻(reload)·🔒(lockBtn) 버튼 제거 — 요소가 없어도 오류가 나지 않게 방어합니다 */
+    var reloadEl_ = document.getElementById('reload');
+    if (reloadEl_) reloadEl_.addEventListener('cl'+'ick', load);
+    var lockBtnEl_ = document.getElementById('lockBtn');
+    if (lockBtnEl_) lockBtnEl_.addEventListener('cl'+'ick', function () { lockNow(); });
     document.getElementById('remember').addEventListener('change', function () {
       if (PIN) writeStoredPin(PIN, this.checked);
     });
@@ -6967,9 +6988,9 @@
       }
       var want = cb.checked;
       var mother = it.mother, caregiver = it.caregiver;
-      /* v67: 체크할 때는 위 '체크 구분'에서 고른 표기, 해제할 때는 그 줄에 실제로 적힌 표기를 씁니다.
-         근무표 칸에는 '이소원(카드)' 처럼 적히므로 화면 미리 반영도 같은 이름으로 합니다. */
-      var tag = want ? CARD_TAG : (it.ckTag || todayTagOf_(mother, caregiver) || CARD_TAG);
+      /* v79.15: '체크 구분' 바 제거(자동체크) — 새 체크는 항상 실근무('').
+         해제할 때만 그 줄에 실제로 적힌 표기((카드)/(소급))를 그대로 지워야 하므로 todayTagOf_ 를 씁니다. */
+      var tag = want ? '' : (it.ckTag || todayTagOf_(mother, caregiver) || '');
       var shown = caregiver + tag;
       var smsBtn = document.querySelector('.sms[data-sms="' + cb.dataset.idx + '"]');
       PENDING++;
@@ -7000,13 +7021,7 @@
         mergeServerStats(r, mother);   // v15: 서버가 계산한 최신 일수로 교체
         updateCount();
         refreshModal();
-        paintDays_();   // v68: 일수·오늘 카드 표기((카드)/(소급))도 같이 새로 그립니다
-        /* v67: 카드·소급은 한 건만 찍고 바로 실근무로 돌아갑니다 — 다음 체크가 잘못 기록되지 않게. */
-        if (cb.checked && tag) {
-          CARD_TAG = '';
-          paintTagBar_();
-          toast(TAG_INS[tag] + ' 기록했어요 — 다음 체크는 실근무예요');
-        }
+        paintDays_();   // v68: 일수 표시를 새로 그립니다
       }, function (e) {
         PENDING--;
         cb.disabled = false;
@@ -7148,6 +7163,8 @@
     document.addEventListener('click', function (ev) {
       // v79.7: cgsms·edusms — 새 발송 회차 · 발송 이력 · 문구 보관함 버튼/칩
       if (smsTplLibEvent_(ev)) return;
+      // v79.15: [오늘] 최상단 '📅 캘린더 변경' 배너 — 접기 / 더보기
+      if (ev.target && ev.target.id === 'ccToggle') { toggleCalChg_(); return; }
       // v79.13: 「예정 산모」 유형 배지 → 안내문자 미리보기 (stopPropagation 으로 카드 상세 모달이 함께 열리지 않게)
       var vnbtn = ev.target.closest ? ev.target.closest('[data-vni]') : null;
       if (vnbtn) {
@@ -8077,9 +8094,7 @@
     document.addEventListener('click', function (ev) {
       var t = ev.target;
       if (!t || !t.closest) return;
-      /* v67: 체크 구분(오늘 목록·소급 추가) 단추 */
-      var tsel = t.closest ? t.closest('[data-tagsel]') : null;
-      if (tsel) { CARD_TAG = tsel.getAttribute('data-tagsel') || ''; paintTagBar_(); return; }
+      /* v79.15: 오늘 목록의 '체크 구분'(data-tagsel) 단추 제거 — 소급 추가 모달의 구분(data-rtag)만 남습니다 */
       var rsel = t.closest ? t.closest('[data-rtag]') : null;
       if (rsel) { RETRO.tag = rsel.getAttribute('data-rtag') || ''; paintRetroTag_(); return; }
       if (t.id === 'retroAdd') { var v = retroInput(); retroCall(v.date, v.helper, true, RETRO.tag || ''); return; }
