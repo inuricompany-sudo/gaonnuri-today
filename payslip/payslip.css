@@ -247,3 +247,7 @@ button[disabled]{opacity:.55;cursor:default}
 @media (max-width:480px){
   .ps td .sub{white-space:normal;word-break:keep-all;line-height:1.2;font-size:9px;padding:1px 3px}
 }
+
+/* v3.7 (2026-12-31): 오늘현황 하단탭 내장(embed=1) — 중복된 '돌아가기' 링크 숨김(하단바는 오늘현황 것이 항상 보임) */
+html.embed .gate-foot a{display:none}
+html.embed .bar2 > a[href="../"]{display:none}

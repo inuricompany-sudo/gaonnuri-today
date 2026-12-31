@@ -2216,6 +2216,79 @@ function openGuideSheet(c, text, onDone, copied) {
   sh.querySelector('#g_close').addEventListener('click', function () { sh.remove(); });
   return { root: sh, setCopyState: setCopyState };
 }
+/* ---------------- v86 (2026-12-31, 이예찬 님 지시 #88383): 오늘현황 하단탭 내장(?embed=1) · 무재로그인 ----------------
+   · 오늘현황(같은 출처) 안의 iframe 으로 열릴 때만 EMBED=true.
+   · 부모(오늘현황)가 이미 입력받은 비밀번호를 postMessage(같은 출처·부모 창만)로 넘겨주면
+     이 앱이 자기 서버(login)로 직접 검증해 자기 토큰(SID)을 받습니다. (코드에 비밀번호 없음 · 서버 판정)
+   · 부모가 준 권한(role)과 지금 세션의 권한이 어긋나면 세션을 버리고 다시 로그인합니다. */
+var EMBED = false, EMBED_WANT = '', EMBED_PIN = '', EMBED_WAITING = false, EMBED_LOGIN_BUSY = false, EMBED_AUTH_GOT = false, EMBED_TIMER = null, EMBED_BLOCK = false;
+function embedOn_() { return /[?&]embed=1(&|$)/.test(location.search); }
+function embedWait_() {
+  EMBED_WAITING = true;
+  app.innerHTML = '';
+  app.appendChild(el('<div class="wrap"><div class="card" style="padding:26px 16px;text-align:center">' +
+    '<div class="spin" style="margin:0 auto"></div>' +
+    '<div class="muted small" style="margin-top:12px">오늘현황 로그인으로 연결하고 있습니다…</div></div></div>'));
+  try { if (window.parent !== window) window.parent.postMessage({ type: 'gn-embed-auth-request', app: 'esign' }, window.location.origin); } catch (e) {}
+  clearTimeout(EMBED_TIMER);
+  EMBED_TIMER = setTimeout(function () {
+    if (EMBED_WAITING && !SID && !EMBED_LOGIN_BUSY) { EMBED_WAITING = false; showPass(''); }
+  }, 6000);
+}
+function embedLogin_(pin) {
+  if (EMBED_LOGIN_BUSY || SID) return;
+  EMBED_LOGIN_BUSY = true;
+  api({ action: 'login', pin: pin }).then(function (r) {
+    EMBED_LOGIN_BUSY = false;
+    if (!r || !r.ok) { EMBED_WAITING = false; showPass(''); return; }
+    EMBED_WAITING = false; clearTimeout(EMBED_TIMER);
+    SID = r.token || r.sid; saveRole(r.role || '');
+    try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
+    try {
+      if (window.EsignPpl && window.EsignPpl.login) {
+        var _pr = window.EsignPpl.login(pin);
+        if (_pr && _pr.then) _pr.then(function (rr) { if (!rr || !rr.ok) { try { if (window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e0) {} } }).catch(function () {});
+      } else if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm();
+    } catch (e1) {}
+    if (r.list) return renderDash(r.list);
+    return api({ action: 'list', sid: SID }).then(function (l) {
+      if (l && l.ok) { if (l.role) saveRole(l.role); return renderDash(l.list); }
+      showPass('');
+    });
+  }).catch(function () { EMBED_LOGIN_BUSY = false; EMBED_WAITING = false; showPass(''); });
+}
+function embedRoleMismatch_(role) { return EMBED && EMBED_WANT && role && role !== EMBED_WANT; }
+function embedResetForRole_() {
+  clearLogin();                        // 저장 토큰·세션 정리 — 부모 앱 권한과 다른 세션은 쓰지 않습니다
+  if (EMBED_PIN) { embedLogin_(EMBED_PIN); return true; }
+  showPass(''); return true;
+}
+function embedApplyAuth_(d) {
+  if (EMBED_BLOCK) return;              // 내장 안에서 [나가기]를 누른 뒤에는 다시 자동 로그인하지 않습니다(새로 열면 다시)
+  EMBED_AUTH_GOT = true;
+  EMBED_WANT = d.role === 'admin' ? 'admin' : (d.role === 'viewer' ? 'general' : '');
+  EMBED_PIN = String(d.pin || '');
+  if (SID) {
+    var cur = loadRole();
+    if (EMBED_WANT && cur && cur !== EMBED_WANT) { clearLogin(); if (EMBED_PIN) embedLogin_(EMBED_PIN); else showPass(''); }
+    return;                            // 이미 같은 권한의 세션이 있으면 그대로
+  }
+  if (!EMBED_PIN) { EMBED_WAITING = false; showPass(''); return; }
+  embedLogin_(EMBED_PIN);
+}
+function embedSetup_() {
+  if (!embedOn_()) return;
+  EMBED = true;
+  try { document.documentElement.classList.add('embed'); document.body.classList.add('embed'); } catch (e) {}
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== window.location.origin) return;                 // 같은 출처만
+    if (window.parent === window || ev.source !== window.parent) return;   // 부모 창만
+    var d = ev.data;
+    if (!d || typeof d !== 'object' || d.type !== 'gn-embed-auth') return;
+    embedApplyAuth_(d);
+  });
+  try { if (window.parent !== window) window.parent.postMessage({ type: 'gn-embed-auth-request', app: 'esign' }, window.location.origin); } catch (e) {}
+}
 function showAdmin() {
   kakaoInit();
   loadRole();
@@ -2223,13 +2296,15 @@ function showAdmin() {
     api({ action: 'list', sid: SID }).then(function (r) {
       if (r && r.ok) {
         if (r.role) saveRole(r.role);
+        if (embedRoleMismatch_(r.role || ROLE) && embedResetForRole_()) return;   // v86: 부모 권한과 다르면 다시 로그인
+        EMBED_WAITING = false; clearTimeout(EMBED_TIMER);
         /* v68: 새로고침·재진입(이미 로그인된 세션)에서도 자료(people)를 자동으로 연결해 둡니다 */
         try { if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
         return renderDash(r.list);
       }
       clearSession();          // 세션만 만료된 경우 — 저장된 비밀번호로 조용히 다시 들어갑니다
       autoLogin();
-    }).catch(function () { showPass(''); });
+    }).catch(function () { if (EMBED) embedWait_(); else showPass(''); });
     return;
   }
   autoLogin();
@@ -2237,18 +2312,21 @@ function showAdmin() {
 /* 저장된 비밀번호가 있으면 잠금 화면 없이 바로 관리자 화면 (오늘현황 앱과 같은 자동로그인) */
 function autoLogin() {
   var tok = savedPin();
-  if (!tok) { showPass(''); return; }
+  if (!tok) { if (EMBED) { embedWait_(); return; } showPass(''); return; }   // v86: 내장이면 오늘현황 로그인으로 조용히 연결
   showPass('', true);
   api({ action: 'list', sid: tok }).then(function (r) {
     if (r && r.ok) {
       SID = tok; saveRole(r.role || '');
+      if (embedRoleMismatch_(r.role || ROLE) && embedResetForRole_()) return;   // v86
+      EMBED_WAITING = false; clearTimeout(EMBED_TIMER);
       try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
       try { if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {}
       return renderDash(r.list);
     }
     clearSavedPin();
+    if (EMBED) { embedWait_(); return; }
     showPass('자동로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
-  }).catch(function () { showPass('네트워크 오류 — 비밀번호를 입력해 주세요.'); });
+  }).catch(function () { if (EMBED) embedWait_(); else showPass('네트워크 오류 — 비밀번호를 입력해 주세요.'); });
 }
 /* 비밀번호 입력 화면 (최대 12자 · 영문·숫자·특수문자) */
 function showPass(msg0, opening) {
@@ -2458,7 +2536,7 @@ function renderDash(list) {
   var wrap = el('<div id="adminbody"></div>');
   app.appendChild(wrap);
   head.querySelector('#logout').addEventListener('click', function () {
-    clearLogin(); showPass('');          // 저장된 자동로그인도 함께 해제
+    clearLogin(); if (EMBED) EMBED_BLOCK = true; showPass('');          // 저장된 자동로그인도 함께 해제 (v86: 내장에서는 이 화면 동안 자동 재로그인 안 함)
   });
   var tb = head.querySelector('#tplBtn');
   if (tb) tb.addEventListener('click', function () { if (window.EsignEditor) EsignEditor.openList(); });
@@ -3282,7 +3360,7 @@ function renderPdfInto(bytes, box, done) {
 (function boot() {
   app = document.getElementById('app');
   var token = qs('t') || qs('token');
-  if (qs('admin') === '1') { showAdmin(); return; }
+  if (qs('admin') === '1') { embedSetup_(); showAdmin(); return; }
   if (token) { showRecipient(token); return; }
   app.innerHTML = '';
   app.appendChild(el('<header class="top"><div class="tinfo"><div class="t1">가온누리 전자계약</div>' +

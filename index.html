@@ -1335,6 +1335,15 @@
     .bnav .bn.on span{font-weight:800}
     .bnav .bn:active{transform:scale(.94)}
     #app.show{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+    /* ══ v80.2 (2026-12-31 이예찬 님 지시 — #88383): 하단 3탭(자동문자·전자계약·급여명세) 내장 · 하단바 상시 유지 · 무재로그인 ══
+       · 전자계약(esign/admin)·급여명세(payslip)는 같은 출처 iframe(.pn)으로 오늘앱 안에 띄우고, 하단 5탭 바는 어느 탭에서도 그대로 보입니다.
+       · --bnav-h: 하단바 실제 높이(JS bnavMeasure_ 가 픽셀로 넣음). iframe·모달(#modal)은 하단바 위에서 끝나 하단바를 덮지 않습니다. */
+    :root{--bnav-h:calc(60px + env(safe-area-inset-bottom,0px))}
+    .modal{top:0;bottom:var(--bnav-h)}                       /* v80.2: 자동문자 페이지·설정 시트가 하단바를 덮지 않음 */
+    #app.show.panel-open{display:none}                       /* v80.2: 내장 탭이 보일 때 홈 본문만 숨김(하단바는 #app.show 로 계속 표시) */
+    body.panel-open{overflow:hidden}
+    .pn{position:fixed;left:0;right:0;top:0;bottom:var(--bnav-h);width:100%;height:calc(100vh - var(--bnav-h));height:calc(100dvh - var(--bnav-h));border:0;display:block;background:#FBF7F2;z-index:30}
+    .pn[hidden]{display:none}
     /* ══ v80.1 (2026-12-31 이예찬 님 지시 — #88360): 종료 탭 여백 정리 · 시안 로고 · 도넛 분홍+회색 ══════════
        · 제목 옆 아이콘: 시안에서 크롭한 엄마·아기 일러스트(assets/logo-icon.png 96×96, 아이보리 배경 투명).
        · 도넛 링: 완료 호 #F58B7B(분홍/코랄) + 남은 트랙 #CFDFD9(연회색) — 시안 픽셀 색.
@@ -1455,6 +1464,11 @@
       <span>설정</span>
     </button>
   </nav>
+
+  <!-- ══ v80.2 (#88383): 하단 3탭 내장 패널 — 전자계약(esign/admin.html?embed=1) · 급여명세(payslip/?embed=1)
+       탭을 옮겨도 파괴하지 않고 hidden 만 바꿔 입력 상태·스크롤을 보존합니다. 하단바 위(--bnav-h)에서 끝납니다. -->
+  <iframe class="pn" id="pnEsign" title="전자계약" hidden></iframe>
+  <iframe class="pn" id="pnPayslip" title="급여명세" hidden></iframe>
 
   <div class="modal" id="modal">
     <div class="sheetbox" id="sheetbox"></div>
@@ -1848,6 +1862,7 @@
     }
     function showLock(msg, isErr) {
       PIN = '';
+      try { bnavDestroyPanels_(); bnavSet_('home'); } catch (eP) {}   // v80.2: 잠그면 내장 패널도 내림(권한 바뀐 채 남지 않게)
       lockMsg(msg || '', !!isErr);
       pwEnabled(true);
       pwEyeSet(false);
@@ -1863,6 +1878,7 @@
     function hideLock() {
       document.getElementById('lock').classList.add('hide');
       document.getElementById('app').classList.add('show');
+      try { bnavMeasure_(); } catch (eM) {}   // v80.2: 하단바 높이를 재어 --bnav-h 에 반영
     }
 
     /* 서버에서 비밀번호 검증 + 데이터 로드 */
@@ -8387,11 +8403,14 @@
        홈 = 지금 오늘현황 화면(종료·오늘·예정) · 자동문자발송 = 기존 [⏰ 예약 문자 관리] 페이지(openSchedPage_)
        전자계약 = esign/ · 급여명세 = payslip/ · 설정 = 새로고침·잠금/권한 변경·현재 버전 바텀시트. */
     var BNAV_ON = 'home';
+    /* v80.2 (#88383): 전자계약·급여명세는 오늘앱 안의 iframe 패널로 엽니다(같은 출처 · 하단바 유지 · 무재로그인) */
     var BNAV_URL = {
-      esign: 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/',
-      payslip: 'https://inuricompany-sudo.github.io/gaonnuri-today/payslip/'
+      esign: 'esign/admin.html?embed=1&v=802',
+      payslip: 'payslip/?embed=1&v=802'
     };
-    var APP_VER = 'v80.1';
+    var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
+    var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
+    var APP_VER = 'v80.2';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
@@ -8399,17 +8418,96 @@
         if (els[i].getAttribute('data-bnav') === BNAV_ON) els[i].classList.add('on'); else els[i].classList.remove('on');
       }
     }
+    /* v80.2: 하단바 실제 높이 → --bnav-h (iframe·모달이 하단바를 덮지 않게) */
+    function bnavMeasure_() {
+      try {
+        var n = document.getElementById('bnav');
+        if (n && n.offsetHeight) document.documentElement.style.setProperty('--bnav-h', n.offsetHeight + 'px');
+      } catch (e) {}
+    }
+    try { window.addEventListener('resize', bnavMeasure_); } catch (eR) {}
+    /* v80.2: 내장 패널에 이미 로그인한 비밀번호·권한을 넘깁니다 — 같은 출처(window.location.origin)로만.
+       · 복호화된 비밀번호는 메모리의 PIN 뿐입니다(코드에 비밀번호 없음). 각 앱이 자기 서버로 다시 검증합니다.
+       · viewer_hold(보기+지급보류)는 두 앱에서 쓰지 않는 비밀번호라 넘기지 않습니다(그 앱 정책대로 자체 로그인). */
+    function bnavSendAuth_(ifr, app) {
+      try {
+        if (!ifr || !ifr.contentWindow || !PIN) return;
+        var share = (ROLE === 'admin' || ROLE === 'viewer');
+        ifr.contentWindow.postMessage({ type: 'gn-embed-auth', app: app, role: ROLE, pin: share ? PIN : '' }, window.location.origin);
+      } catch (e) {}
+    }
+    try {
+      window.addEventListener('message', function (ev) {
+        if (ev.origin !== window.location.origin) return;                     // 같은 출처만
+        var d = ev.data;
+        if (!d || typeof d !== 'object' || d.type !== 'gn-embed-auth-request') return;
+        var id = BNAV_IFR[d.app];
+        var ifr = id ? document.getElementById(id) : null;
+        if (!ifr || ev.source !== ifr.contentWindow) return;                  // 우리 패널 창만
+        bnavSendAuth_(ifr, d.app);
+      });
+    } catch (eL) {}
+    function bnavHome_() {
+      try {
+        document.getElementById('app').classList.remove('panel-open');
+        document.body.classList.remove('panel-open');
+        var ps = document.querySelectorAll('.pn'), i;
+        for (i = 0; i < ps.length; i++) ps[i].hidden = true;
+      } catch (e) {}
+    }
+    function bnavPanel_(key) {
+      var open = document.getElementById(BNAV_IFR[key]);
+      if (!open) return;
+      try { bnavMeasure_(); } catch (e0) {}
+      var ps = document.querySelectorAll('.pn'), i;
+      for (i = 0; i < ps.length; i++) if (ps[i] !== open) ps[i].hidden = true;
+      document.getElementById('app').classList.add('panel-open');
+      document.body.classList.add('panel-open');
+      open.hidden = false;
+      var srcNow = open.getAttribute('src') || '';
+      if (!srcNow || srcNow === 'about:blank') {
+        open.setAttribute('src', BNAV_URL[key]);          // 처음 열 때 한 번만 불러옴(다음부터는 그대로 유지)
+      } else {
+        bnavSendAuth_(open, BNAV_APP[key]);               // 이미 열린 패널에도 현재 권한을 다시 알림
+      }
+    }
+    function bnavDestroyPanels_() {
+      var ps = document.querySelectorAll('.pn'), i;
+      for (i = 0; i < ps.length; i++) {
+        ps[i].hidden = true;
+        try { if (ps[i].getAttribute('src')) ps[i].setAttribute('src', 'about:blank'); } catch (e) {}
+      }
+      bnavHome_();
+    }
     function bnavClick_(key) {
       if (!PIN) return;
       if (key === 'home') {
         if (MODAL) closeModal();
+        bnavHome_();
         bnavSet_('home');
         try { window.scrollTo(0, 0); } catch (e) {}
         return;
       }
-      if (key === 'sms') { bnavSet_('sms'); openSchedPage_(); return; }
-      if (key === 'esign' || key === 'payslip') { try { window.location.href = BNAV_URL[key]; } catch (e1) {} return; }
-      if (key === 'settings') { bnavSet_('settings'); openSettingsSheet_(); return; }
+      if (key === 'sms') {
+        if (MODAL) closeModal();
+        bnavHome_();
+        bnavSet_('sms');
+        openSchedPage_();
+        return;
+      }
+      if (key === 'esign' || key === 'payslip') {
+        if (MODAL) closeModal();
+        bnavSet_(key);
+        bnavPanel_(key);
+        return;
+      }
+      if (key === 'settings') {
+        if (MODAL) closeModal();
+        bnavHome_();
+        bnavSet_('settings');
+        openSettingsSheet_();
+        return;
+      }
     }
     function openSettingsSheet_() {
       if (!PIN) return;

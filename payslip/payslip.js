@@ -1,4 +1,6 @@
-/* 가온누리 급여명세서 — v3.6.3 (2026-12-22 · 탄야깐)
+/* 가온누리 급여명세서 — v3.7 (2026-12-31 · 탄야깐)
+ *  v3.7: 오늘현황 하단탭 내장(?embed=1) — 오늘현황 로그인 비밀번호를 같은 출처 부모에서 받아 서버 login 으로 세션 생성(무재로그인, 코드에 비밀번호 없음).
+ *        부모 앱 권한(admin/viewer)과 다른 세션은 버림. boot 에 남아 있던 미정의 kakaoInit() 참조 제거.
  *  v3.6.3: `(소급)` 은 카드를 늦게 찍었을 뿐 실제 근무라 **급여 일수에 포함**합니다(예찬 님 확정 2026-12-22: "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야").
  *          급여에서 빼는 표기는 `(카드)`·`(실근무X)` 등만 — 참고 줄 문구도 '카드 등'으로 고쳤습니다.
  *  v3.6.2: [카톡으로 보내기]에서 링크·피드 카드(Kakao.Share)와 안내문을 빼고, 명세표 PNG 이미지만 내보내도록 변경.
@@ -27,12 +29,15 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.6.3';
+  var VER = 'v3.7';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
   /* 오늘앱(홍대리)이 같은 오리진에 써 두는 초안 키 — 규격을 그대로 받아 씁니다 */
   var K_TODAY = 'gn_ps_draft';
+  /* v3.7 (2026-12-31, 이예찬 님 지시 #88383): 오늘현황 하단탭 내장(?embed=1) — 부모가 준 비밀번호로 서버 로그인 */
+  var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+  var EMBED_TRIED = false;
 
   var SESS = '', OFFLINE = false, CUR_ID = '';
 
@@ -161,6 +166,37 @@
   }
   function gateMsg(m) { $('gateMsg').textContent = m || ''; }
 
+  /* ---------- v3.7: 오늘현황 내장(embed=1) · 무재로그인 ----------
+     · 같은 출처의 부모(오늘현황)만 postMessage 를 주고받습니다. 코드에 비밀번호는 없습니다.
+     · 부모가 넘겨준 비밀번호를 이 앱 서버(login)가 검증해 세션을 만듭니다. 부모 권한과 다른 세션은 버립니다. */
+  function sessRole_(tok) { var p = String(tok || '').split('.'); return (p[0] === 'admin' || p[0] === 'general') ? p[0] : ''; }
+  function embedAsk_() {
+    if (!EMBED) return;
+    try { document.documentElement.classList.add('embed'); } catch (e) {}
+    var btn = $('btnLogin'); if (btn) btn.disabled = true;
+    gateMsg('오늘현황 로그인으로 연결하고 있습니다…');
+    try { if (window.parent !== window) window.parent.postMessage({ type: 'gn-embed-auth-request', app: 'payslip' }, location.origin); } catch (e) {}
+    var timer = setTimeout(function () { if (!SESS) { if (btn) btn.disabled = false; gateMsg(''); } }, 6000);
+    window.addEventListener('message', function (ev) {
+      if (ev.origin !== location.origin) return;                       // 같은 출처만
+      if (window.parent === window || ev.source !== window.parent) return;   // 부모 창만
+      var d = ev.data;
+      if (!d || typeof d !== 'object' || d.type !== 'gn-embed-auth') return;
+      clearTimeout(timer);
+      var pin = String(d.pin || '');
+      var want = d.role === 'admin' ? 'admin' : (d.role === 'viewer' ? 'general' : '');
+      if (SESS && want && sessRole_(SESS) && sessRole_(SESS) !== want) lock();   // 권한이 바뀌었으면 세션 버리고 잠금 화면으로
+      if (SESS || !pin || EMBED_TRIED) { if (!SESS) { if (btn) btn.disabled = false; gateMsg(''); } return; }
+      EMBED_TRIED = true;
+      gateMsg('확인 중…');
+      api('login', { password: pin }).then(function (r) {
+        if (!r || !r.ok || (want && r.role && r.role !== want)) { if (btn) btn.disabled = false; gateMsg(''); return; }
+        setSession(r.session, false, r.exp);
+        enter(false);
+      }).catch(function () { if (btn) btn.disabled = false; gateMsg(''); });
+    });
+  }
+
   function doLogin() {
     var pw = $('pw').value;
     if (!pw) { gateMsg('비밀번호를 입력하세요.'); return; }
@@ -202,6 +238,7 @@
     CUR_ID = '';
     $('app').classList.add('hidden');
     $('gate').classList.remove('hidden');
+    var lb = $('btnLogin'); if (lb) lb.disabled = false;   // v3.7: 내장 자동연결 뒤 잠금에서도 직접 입력으로 열 수 있게
     $('pw').value = '';
     gateMsg('');
     closeSheet();
@@ -1588,7 +1625,7 @@
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeImgSheet(); });
     /* 카톡 공유(Kakao.Share)도 쓸 수 없을 때만 [PNG 저장]을 주 버튼으로 */
-    if (!shareSupported() && !kakaoInit()) $('fab').classList.add('noShare');
+    if (!shareSupported()) $('fab').classList.add('noShare');   // v3.7: v3.6.2 에서 카카오 공유를 빼며 남은 미정의 kakaoInit() 참조 제거(PC·내장에서 boot 오류 방지)
     $('btnLogin').addEventListener('click', doLogin);
     $('pw').addEventListener('keydown', function (e) { if (e.key === 'Enter') doLogin(); });
 
@@ -1601,11 +1638,16 @@
     }
     recalc({ silent: true });
 
+    if (EMBED) { try { document.documentElement.classList.add('embed'); } catch (e0) {} }
     var tok = read(K_SESS), exp = Number(read(K_EXP) || 0);
     if (tok && exp > Date.now()) {
       SESS = tok;
       enter(false);
       api('meta').then(function () {}).catch(function () {});
+      if (EMBED) embedAsk_();        // v3.7: 부모 권한과 다르면 다시 로그인하도록 요청
+    } else if (EMBED) {
+      $('gate').classList.remove('hidden');
+      embedAsk_();
     } else {
       $('gate').classList.remove('hidden');
     }

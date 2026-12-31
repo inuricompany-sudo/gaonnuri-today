@@ -365,3 +365,8 @@ header.top .t2{font-size:12px; color:var(--sub); white-space:nowrap; overflow:hi
     break-after: page; page-break-after: always; }
   .printsheet canvas:last-child { break-after: auto; page-break-after: auto; }
 }
+
+/* v86 (2026-12-31): 오늘현황 하단탭 내장(embed=1) — 자체 헤더 여백만 살짝 줄여 화면을 넓게 (하단바와 겹침 없음: iframe 이 하단바 위에서 끝남) */
+html.embed .adminbar{padding:8px 12px}
+html.embed .wrap{padding:10px 12px}
+html.embed body{padding-bottom:env(safe-area-inset-bottom,0px)}
