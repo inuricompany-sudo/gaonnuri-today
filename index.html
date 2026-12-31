@@ -109,6 +109,10 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.18 (2026-12-31 이예찬 님 지시 — #87973): [예정] 탭 산모 카드에 '주민번호 없음' 배지 —
+       서버(웹앱.gs v80)가 polarisUpcoming[] 에 실어 주는 hasRrn(boolean, 산모정보 주민등록번호 숫자 13자리 보유 여부)만 보고
+       hasRrn === false 인 산모에게 빨간 배지를 붙입니다(일반 산모 제외). 실제 주민번호 값은 서버가 내려보내지 않습니다.
+       hasRrn 이 없는 옛 응답에서는 배지 없음. v79.15~v79.17 기능은 그대로입니다. -->
   <!-- v79.17 (2026-12-30 이예찬 님 지시 — #87048): 헤더 왼쪽 날짜를 '어제 종료'·'내일 예정' 문구 대신
        각 탭의 해당 날짜(YYYY-MM-DD (요일))로 표시합니다 — 종료 2026-12-29 (화) · 오늘 2026-12-30 (수) · 예정 2026-12-31 (목).
        서버가 탭별 payload 의 view.label·dateLabel 에 그 날짜 라벨을 이미 내려주므로, v79.15 의 고정 오늘 라벨 대신
@@ -789,6 +793,9 @@
     .pbadge.ok{background:#e8f3e6;color:#2e6b2e}
     .pbadge.wait{background:#fdf3e0;color:#8a5300}
     .pbadge.none{background:#f1f3f0;color:#8a8f8a}
+    /* v79.18 (2026-12-31 이예찬 님 지시): [예정] 산모 카드 '주민번호 없음' 배지 — 서버 hasRrn === false 만 빨강(일반 산모 제외).
+       배지 높이가 바뀌지 않게 box-shadow 로 테두리를 그립니다. */
+    .pbadge.rrnmiss{background:#fde7e7;color:#b3261e;font-weight:800;box-shadow:inset 0 0 0 1px #e07a72}
     /* v79.13 (2026-12-28 이예찬 님 지시): 유형 배지 색 — 유형 있음 초록(.ok) · 없음/빈칸 연갈색(.wait) · 일반 산모 초록.
        배지가 버튼(안내문자 열기)이라 기본 테두리·배경만 지우고 .ok/.wait 색을 그대로 씁니다. */
     .pbadge.vtypebadge{border:0;font-family:inherit;cursor:pointer;-webkit-appearance:none;appearance:none}
@@ -5223,6 +5230,15 @@
       var cardBadge = (!works.length && cards.length)
         ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
         : '';
+      /* v79.18 (2026-12-31 이예찬 님 지시): 주민번호 없는 산모를 [예정] 카드에서 한눈에 —
+         서버 polarisUpcoming[].hasRrn === false(산모정보 주민등록번호 숫자 13자리 없음)이면 빨간 배지.
+         · 실제 주민번호 값은 서버가 내려보내지 않습니다(유무 불리언만).
+         · 일반 산모(바우처 '일반'·유형 '일반…')는 전자바우처 조회 대상이 아니므로 배지를 달지 않습니다.
+         · hasRrn 이 없는 옛 응답(필드 없음)은 배지를 달지 않습니다. */
+      var generalMom = isNormalVoucher_(p.voucher) || GENERAL_RE.test(vtype);
+      var rrnBadge = (p.hasRrn === false && !generalMom)
+        ? '<span class="pbadge rrnmiss" title="산모정보에 주민등록번호 13자리가 없어 전자바우처 조회가 되지 않습니다">주민번호 없음</span>'
+        : '';
       return '<div class="pcard">' +
         '<div class="pws">' +
           '<span class="pname">' + esc(p.name) + '</span>' +
@@ -5231,7 +5247,7 @@
         '</div>' +
         '<div class="pmeta">' +
           '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
-          '<span class="pbadges">' + typeBadge + cardBadge +
+          '<span class="pbadges">' + rrnBadge + typeBadge + cardBadge +
             pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
