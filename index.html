@@ -1484,6 +1484,108 @@
       .pcard .pterm b{font-size:11px}
       .pcard .pbadges .pbadge{font-size:8.5px;letter-spacing:-.04em;padding:1.5px 3px;min-width:38px}
     }
+    /* ══ v80.9 (2026-12-31 17:36~17:37 순희 님 지시): [예정] 산모 카드를 [종료] 서류 카드(.cdrow/.cdws/.cdmeta)와 같은 여백·간격 리듬으로
+       · 카드 패딩 10/12/9 · 모서리 15 · 카드 사이 8px · 1↔2줄 간격 5px · ≤380px 좌우 11px (종료 카드와 같은 값)
+       · 1줄(.ptop): 종료 탭 .cdws 와 같은 grid(16% · 9% · 1fr) + 6px 열 간격 → 짧은 고정 연결선, 관리사 이름은 바로 옆에,
+         오른쪽 [유형][주민번호 없음] 배지 묶음만 auto 열(우측 끝)이라 선이 늘어나지 않습니다. */
+    .pcard{padding:10px 12px 9px;margin:0 0 8px;border-radius:15px}
+    .pcard .ptop{display:grid;grid-template-columns:minmax(0,16%) 9% minmax(0,1fr) auto;column-gap:6px;align-items:center;min-width:0}
+    .pcard .ptop .pws{display:contents}
+    .pcard .ptop .pname{text-align:left;font-size:13.5px;font-weight:700;line-height:1.33;min-width:0;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pcard .ptop .pline{width:100%;min-width:0;height:2px;align-self:center;background:#D9CFC2;border-radius:2px}
+    .pcard .ptop .pcarewrap{display:flex;align-items:center;gap:4px;min-width:0;overflow:hidden}
+    .pcard .ptop .pcare{padding:0;line-height:1.33;font-size:13.5px;font-weight:700}
+    .pcard .ptop .ptype{display:flex;flex-wrap:nowrap;gap:3px;margin-left:0;justify-self:end;min-width:0}
+    .pcard .pmeta{margin-top:5px;gap:0}
+    .pcard .pmetarow{gap:4px}
+    .pcard .pterm{font-size:11px;font-weight:600;line-height:1.2;color:#5F574E}
+    .pcard .pterm b{font-size:11px;font-weight:700;color:#332B23}
+    .pcard .pmetarow .pbadges{flex:1 1 auto;min-width:0;margin-left:auto;gap:3px 4px;justify-content:flex-end}
+    .pcard .pbadges .pbadge{padding-top:1px;padding-bottom:1px;border-radius:7px}
+    @media (max-width:380px){
+      .pcard{padding-left:11px;padding-right:11px}
+    }
+    /* ══ v80.9 (2026-12-31 순희 님 지시 17:29~17:34): 자동문자·설정 = 독립 전체 페이지 + 4개 앱 관리자 통합 + 로딩 스켈레톤 ══
+       · .bpage: 바텀시트가 아니라 하단바(--bnav-h) 위를 가득 채우는 독립 전체 페이지(자체 스크롤 · 아이보리 배경).
+       · .pn(z-index 30) iframe 패널이 이 위를 덮고, 하단 5탭(#bnav, z-index 40)은 항상 선명하게 남습니다. */
+    .bpage{position:fixed;left:0;right:0;top:0;bottom:var(--bnav-h);overflow-y:auto;-webkit-overflow-scrolling:touch;
+      background:#FBF7F2;z-index:25;overscroll-behavior:contain}
+    .bpage[hidden]{display:none}
+    .bpage .bpwrap{width:100%;max-width:430px;margin:0 auto;min-height:calc(100vh - var(--bnav-h));min-height:calc(100dvh - var(--bnav-h));
+      padding:14px 16px 30px;box-sizing:border-box}
+    .bpage .bpwrap>h2{margin:0 0 2px;font-size:17px;font-weight:800;color:#2B2118;letter-spacing:-.02em}
+    .bpage .bpwrap>h2.subh2{font-size:14px;margin:16px 0 2px;padding-top:14px;border-top:1px solid #F1E9DF;color:#2B2118}
+    .bpage .bpwrap>.meta{font-size:12px;color:#8E857A;margin:0 0 12px}
+    .bpage .cgsec,.bpage .autosec{margin:2px 0 12px}
+    .bpage .cgsec{padding:0 0 4px}
+    .bpage .bpwrap>.actions{display:flex;gap:8px;margin:16px 0 0}
+    .bpage .bpwrap>.actions .btn{flex:1 1 0}
+    /* 페이지 안 교육·문의 섹션 — 바깥 여백은 페이지(.bpwrap)가 갖고, 목록은 페이지 폭에 그대로 맞춥니다. */
+    .bpage #eduAllSec{margin:14px 0 2px;padding-top:0;border-top:0}
+    .bpage .edurow,.bpage .askrow{margin:0 0 6px}
+    .bpage .morebtn{margin:3px 0 4px}
+    /* 관리자 전용 앱 진입 카드 (통화·문자 조치 / 최종 결재함 / 리모컨) — JS 가 isAdmin_() 일 때만 만듭니다. */
+    .apcard{display:flex;align-items:center;gap:11px;width:100%;margin:0 0 10px;padding:12px 13px;box-sizing:border-box;
+      background:#fff;border:1px solid #EDE5DC;border-radius:16px;box-shadow:0 1px 3px rgba(140,100,70,.05);
+      font-family:inherit;text-align:left;cursor:pointer}
+    .apcard:active{background:#FBF4EC}
+    .apico{flex:0 0 auto;width:36px;height:36px;border-radius:12px;background:#E1F2EE;color:#2D7366;display:flex;align-items:center;justify-content:center;font-size:17px}
+    .aptx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .aptx b{font-size:14px;font-weight:800;color:#2B2118}
+    .aptx small{font-size:11px;color:#8E857A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .apgo{flex:0 0 auto;color:#C3B6A6;font-size:20px;line-height:1}
+    /* 급여명세 서브탭 바 (관리자 전용 · JS 동적 생성) — .pn.subon iframe 은 이 바(40px) 아래에서 시작합니다. */
+    .psub{position:fixed;left:0;right:0;top:0;height:40px;z-index:31;display:flex;align-items:center;gap:6px;
+      padding:0 10px;background:#FBF7F2;border-bottom:1px solid #EFE6DB;box-sizing:border-box}
+    .psub[hidden]{display:none}
+    .psub .psubbtn{flex:1 1 0;height:29px;border:1px solid #E6DACB;background:#fff;color:#5A4F44;border-radius:10px;
+      font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;white-space:nowrap}
+    .psub .psubbtn.on{background:linear-gradient(180deg,#FFA18B 0%,#F67A62 100%);border-color:#F0836C;color:#fff}
+    .pn.subon{top:40px;height:calc(100vh - var(--bnav-h) - 40px);height:calc(100dvh - var(--bnav-h) - 40px)}
+    /* ══ v80.9 로딩 스켈레톤 — 순희 님 첨부 「스켈레톤 버전」을 Tailwind 없이 순수 CSS 로 이식 (2026-12-31 17:32~17:34)
+       · 하단 5탭(#bnav, z-index 40)보다 아래(z-index 34)라 로딩 중에도 하단 버튼은 항상 선명·클릭 가능.
+       · .loadov[hidden] 이면 표시하지 않고, 완료 시 .off 로 부드럽게 사라집니다. */
+    @keyframes skShimmer{0%{background-position:-400px 0}100%{background-position:400px 0}}
+    @keyframes skBounceDot{0%,80%,100%{transform:translateY(0) scale(.9);opacity:.6}40%{transform:translateY(-7px) scale(1.1);opacity:1}}
+    @keyframes skProgInd{0%{transform:translateX(-105%)}50%{transform:translateX(0)}100%{transform:translateX(105%)}}
+    .loadov{position:fixed;left:0;right:0;top:0;bottom:var(--bnav-h);z-index:34;background:#FAF7F2;overflow-y:auto;
+      -webkit-overflow-scrolling:touch;padding:6px 14px 18px;box-sizing:border-box;opacity:1;transition:opacity .2s ease}
+    .loadov.off{opacity:0;pointer-events:none}
+    .loadov[hidden]{display:none}
+    .ldwrap{width:100%;max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:10px}
+    .ldcard{background:rgba(255,255,255,.95);border:1px solid #ECE6DC;border-radius:16px;box-shadow:0 1px 3px rgba(45,42,38,.06);
+      padding:16px;display:flex;flex-direction:column;align-items:center;text-align:center;margin:2px 0}
+    .lddots{display:flex;align-items:center;gap:8px;height:20px;margin-bottom:10px}
+    .lddots i{width:10px;height:10px;border-radius:50%;display:block}
+    .lddots .dot-1{background:#E87A5D;animation:skBounceDot 1.2s infinite ease-in-out 0s}
+    .lddots .dot-2{background:#4CA69E;animation:skBounceDot 1.2s infinite ease-in-out .18s}
+    .lddots .dot-3{background:#E9B872;animation:skBounceDot 1.2s infinite ease-in-out .36s}
+    .ldttl{margin:0 0 4px;font-size:13px;font-weight:700;color:#2D2A26;letter-spacing:-.01em}
+    .ldsub{margin:0 0 12px;font-size:11px;color:#8B8378;line-height:1.45}
+    .ldbar{width:100%;max-width:220px;height:6px;background:#F2ECE2;border-radius:999px;overflow:hidden}
+    .ldbar i{display:block;height:100%;width:60%;border-radius:999px;
+      background:linear-gradient(90deg,#E87A5D 0%,#E9B872 50%,#4CA69E 100%);animation:skProgInd 1.8s ease-in-out infinite}
+    .ldskel{display:flex;flex-direction:column;gap:8px}
+    .skcard{background:#fff;border:1px solid #ECE6DC;border-radius:16px;padding:10px 14px;box-shadow:0 2px 8px rgba(45,42,38,.03)}
+    .skcard:nth-child(2){opacity:.88}.skcard:nth-child(3){opacity:.76}.skcard:nth-child(4){opacity:.64}.skcard:nth-child(5){opacity:.52}
+    .skr1{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;gap:8px}
+    .skr1 .skl{display:flex;align-items:center;gap:8px;min-width:0}
+    .skr2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+    .skb{display:block;flex:0 0 auto;border-radius:6px;background:linear-gradient(90deg,#F0EAE0 0%,#FAF7F2 40%,#F7F3EC 60%,#F0EAE0 100%);
+      background-size:800px 100%;animation:skShimmer 1.6s infinite linear}
+    .skname{width:48px;height:16px}
+    .skline{flex:0 0 auto;width:28px;height:2px;border-radius:2px;background:#EFEAE1}
+    .skpill{width:64px;height:16px;border-radius:999px}
+    .skdate{width:80px;height:14px}
+    .skbadges{display:flex;align-items:center;gap:4px;justify-content:flex-end;min-width:0}
+    .skbadge{width:44px;height:16px}
+    .skbadge.b2{width:48px}
+    /* 목록형 스켈레톤(자동문자·통화문자 조치·결재함·설정) — 아이콘 자리 + 두 줄 글자 바 + 오른쪽 배지 */
+    .skav{width:34px;height:34px;border-radius:11px}
+    .skcol{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:6px}
+    .skt1{width:42%;height:13px}
+    .skt2{width:68%;height:11px}
+    .skend{width:46px;height:18px;border-radius:7px}
   </style>
 </head>
 <body>
@@ -1555,6 +1657,24 @@
        탭을 옮겨도 파괴하지 않고 hidden 만 바꿔 입력 상태·스크롤을 보존합니다. 하단바 위(--bnav-h)에서 끝납니다. -->
   <iframe class="pn" id="pnEsign" title="전자계약" hidden></iframe>
   <iframe class="pn" id="pnPayslip" title="급여명세" hidden></iframe>
+
+  <!-- ══ v80.9 (2026-12-31 순희 님 지시): 자동문자 · 설정 = 바텀시트가 아닌 독립 전체 페이지 (하단 5탭은 항상 고정)
+       내용은 JS(schedPagePaint_ · openSettingsSheet_)가 그리고, 관리자 전용 요소(4개 앱 카드·iframe·서브탭)는 isAdmin_() 일 때만 JS 로 동적으로 만듭니다. -->
+  <div class="bpage" id="pgSms" hidden><div class="bpwrap" id="pgSmsBox"></div></div>
+  <div class="bpage" id="pgSettings" hidden><div class="bpwrap" id="pgSettingsBox"></div></div>
+
+  <!-- ══ v80.9 로딩 스켈레톤 — 3색 바운스 점 + 제목·부제 + 그라데이션 진행 바 + 페이지별 스켈레톤 (순수 CSS) -->
+  <div class="loadov" id="loadOv" hidden aria-live="polite" aria-busy="true">
+    <div class="ldwrap">
+      <div class="ldcard">
+        <div class="lddots" aria-hidden="true"><i class="dot-1"></i><i class="dot-2"></i><i class="dot-3"></i></div>
+        <p class="ldttl" id="loadTtl">데이터를 불러오는 중...</p>
+        <p class="ldsub" id="loadSub">배정 현황과 계약 상태를 확인하고 있어요</p>
+        <div class="ldbar" aria-hidden="true"><i></i></div>
+      </div>
+      <div class="ldskel" id="loadSkel" aria-hidden="true"></div>
+    </div>
+  </div>
 
   <div class="modal" id="modal">
     <div class="sheetbox" id="sheetbox"></div>
@@ -1809,6 +1929,7 @@
     function canVtypeNotice_() { return ROLE === 'admin' || ROLE === 'viewer_hold'; }
     function setRole_(role) {
       ROLE = (role === 'admin' || role === 'viewer_hold') ? role : 'viewer';   // v79.14: viewer_hold 보존
+      try { bnavAdminExtras_(); } catch (eX) {}   // v80.9: 관리자일 때만 4개 앱 iframe·급여명세 서브탭 생성(비관리자는 제거)
       var b = document.getElementById('roleBadge');
       if (!b) return;
       var admin = ROLE === 'admin';
@@ -1948,7 +2069,7 @@
     }
     function showLock(msg, isErr) {
       PIN = '';
-      try { bnavDestroyPanels_(); bnavSet_('home'); } catch (eP) {}   // v80.2: 잠그면 내장 패널도 내림(권한 바뀐 채 남지 않게)
+      try { bnavDestroyPanels_(); bnavAdminExtrasDestroy_(); bnavSet_('home'); } catch (eP) {}   // v80.2/v80.9: 잠그면 내장 패널·관리자 전용 요소까지 전부 내림(권한 바뀐 채 남지 않게)
       lockMsg(msg || '', !!isErr);
       pwEnabled(true);
       pwEyeSet(false);
@@ -3710,11 +3831,24 @@
       h += '</div>';
       return h;
     }
+    function eduSrc_() {   // v80.9: 자동문자 페이지의 🎓 교육·문의 — trainees/eduAsks 가 들어 있는 payload
+      var c = [DATA, payloadOf('upcoming'), ALL.today, ALL.ended], i;
+      for (i = 0; i < c.length; i++) if (c[i] && ((c[i].trainees && c[i].trainees.length) || (c[i].eduAsks && c[i].eduAsks.length))) return c[i];
+      return DATA || {};
+    }
+    function callActHtml_() {   // v80.9: 관리자 전용 — 📞 통화·문자 조치 카드 (isAdmin_() 이 아니면 문자열 자체를 만들지 않습니다)
+      if (!isAdmin_()) return '';
+      return '<button type="button" class="apcard" id="openCallAction">' +
+        '<span class="apico">📞</span>' +
+        '<span class="aptx"><b>통화·문자 조치</b><small>최근 통화·문자 조치 내역을 확인하고 처리합니다</small></span>' +
+        '<span class="apgo">›</span></button>';
+    }
     function schedPagePaint_() {
       if (!(MODAL && MODAL.kind === 'sched')) return;
-      var box = document.getElementById('sheetbox');
+      var box = document.getElementById('pgSmsBox');
       if (!box) return;
-      var keep = box.scrollTop;
+      var sc = document.getElementById('pgSms');
+      var keep = sc ? sc.scrollTop : 0;
       var all = mgBuildItems_(), c = { plan: 0, past: 0, all: all.length }, i;
       for (i = 0; i < all.length; i++) { if (mgIsPlan_(all[i])) c.plan++; else c.past++; }
       var list = [];
@@ -3737,18 +3871,20 @@
       box.innerHTML =
         '<h2>💬 자동문자</h2>' +
         '<div class="meta">단체 문자 발송과 예약된 문자를 한 곳에서 보고 관리합니다.</div>' +
-        cgSectionHtml_() +   /* v80.5: 종료 화면에서 옮겨 온 '👥 전체 관리사' 카드 — 관리자만 그려집니다(cgSectionHtml_ 안에서 권한 확인) */
+        cgSectionHtml_() +   /* v80.5: '👥 전체 관리사' 카드 — 관리자만 그려집니다(cgSectionHtml_ 안에서 권한 확인) */
+        eduAllSection(eduSrc_()) +   /* v80.9: '🎓 교육·문의' — 예정 탭에서 옮겨 온 섹션(기존 권한·기능 그대로) */
         '<h2 class="subh2">⏰ 예약 문자 관리</h2>' +
         '<div class="meta">이 기기의 로컬 예약과 원격 문자 예약 큐(문자예약큐)를 한 곳에서 보고 관리합니다.</div>' +
         mgRemotePanelHtml_() +
         remoteNote +
         mgFilterBarHtml_(c) +
         '<div class="mglist" id="mgList">' + mgListHtml_(list) + '</div>' +
+        callActHtml_() +   /* v80.9: 관리자 전용 — 📞 통화·문자 조치 */
         '<div class="smactions">' +
           '<button type="button" class="smsbtn" id="mgRefresh">↻ 새로고침</button>' +
-          '<button type="button" class="smsbtn" id="closeModal">닫기</button>' +
+          '<button type="button" class="smsbtn" id="pageClose">닫기</button>' +
         '</div>';
-      box.scrollTop = keep;
+      if (sc) sc.scrollTop = keep;
     }
     function schedPageMaybePaint_() { if (MODAL && MODAL.kind === 'sched') schedPagePaint_(); }
     function schedDetailReload_() {
@@ -3762,7 +3898,7 @@
       return MG.local;
     }
     function mgFetchRemote_() {
-      if (!isAdmin_() || !PIN) { MG.remote = { ok: false, loading: false, jobs: [], error: '' }; schedPageMaybePaint_(); return; }
+      if (!isAdmin_() || !PIN) { MG.remote = { ok: false, loading: false, jobs: [], error: '' }; schedPageMaybePaint_(); bpageDone_('sms'); return; }
       MG.remote.loading = true;
       callApi({ action: 'smsQueueList', pin: PIN }).then(function (r) {
         if (r && r.ok !== false) {
@@ -3772,9 +3908,11 @@
           MG.remote = { ok: false, loading: false, jobs: [], error: (r && (r.message || r.error)) || '원격 예약 큐를 불러오지 못했어요.' };
         }
         schedPageMaybePaint_();
+        bpageDone_('sms');   // v80.9: 로딩 스켈레톤 숨김
       }, function (e) {
         MG.remote = { ok: false, loading: false, jobs: [], error: (e && e.message) || '원격 예약 큐를 불러오지 못했어요.' };
         schedPageMaybePaint_();
+        bpageDone_('sms');
       });
     }
     function schedPageFetch_() {
@@ -3788,8 +3926,9 @@
       MODAL = { kind: 'sched', key: 'page' };
       MG.editing = ''; MG.busy = false;
       if (!MG.filter) MG.filter = 'plan';
+      bpageShow_('sms');                                  // v80.9: 바텀시트가 아닌 독립 전체 페이지
+      if (!BPAGE_LOADED.sms) loadShow_('sms');            // 첫 진입 로딩 스켈레톤(원격 큐 응답 후 숨김 · 최대 12초)
       schedPageFetch_();
-      document.getElementById('modal').classList.add('open');
     }
     function mgStartEdit_(key) {
       var it = mgFindItem_(key);
@@ -4128,9 +4267,10 @@
     function cgRepaint_() {
       var el = document.getElementById('cgSec');
       if (!el) return;
-      var y = 0; try { y = window.scrollY || window.pageYOffset || 0; } catch (e) {}
+      var sc = document.getElementById('pgSms');
+      var y = 0; try { y = sc ? sc.scrollTop : (window.scrollY || window.pageYOffset || 0); } catch (e) {}
       el.outerHTML = cgSectionHtml_();
-      try { window.scrollTo(0, y); } catch (e2) {}
+      try { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); } catch (e2) {}
     }
 
     /* ══ v79.6: 전체 관리사 일괄 문자 시트 (MODAL.kind === 'cgsms') ════════════════════════════ */
@@ -4722,7 +4862,7 @@
       } else if (VIEW.isFuture) {
         // v30.1: 시작 예정 · 계속 진행 인원 요약은 유지, 교육대기는 v29 상세 카드로 복구 (예찬님 지시)
         // v31: 요약 카드 아래에 폴라리스 통합시트 예정 산모 목록, 교육대기는 맨 뒤 (예찬님 지시)
-        html = planSumHtml(data) + polarisSection(data) + eduAllSection(data);   // v49: 🎓 교육대기 + 📞 교육문의 통합
+        html = planSumHtml(data) + polarisSection(data);   // v80.9: 🎓 교육·문의 섹션은 자동문자 페이지로 이동(순희 님 지시 17:29)
       } else if (!data.items || !data.items.length) {
         // v28: 주말(토·일)은 캘린더 기간을 무시하고 실제 근무표 기록만 보므로, 비어 있는 게 정상입니다.
         html = calChgHtml_(data) + (IS_WEEKEND   // v79.15: 목록이 비어 있어도 [오늘] 최상단 '📅 캘린더 변경' 배너
@@ -5801,8 +5941,8 @@
          · 색은 기존 규칙 그대로(vtypeBadgeCls_ — 값이 있으면 ok·일반 ok·없으면 wait), 누르면 안내문자(data-vni). */
       var sCol = String(p.sCol == null ? '' : p.sCol).trim();
       var typeVal = (vtype && sCol) ? (vtype + ' ' + sCol) : (vtype || sCol || '');
-      var typeTxt = typeVal || '유형 -';
-      var vtbCls = vtypeBadgeCls_(typeVal, p.voucher);
+      var typeTxt = typeVal || '바우처 미등록';   // v80.9 (17:38 순희 님 정정): 유형·S열 둘 다 비면 '유형 -' 대신 '바우처 미등록'
+      var vtbCls = typeVal ? vtypeBadgeCls_(typeVal, p.voucher) : 'wait';   // 둘 다 빈 경우는 대기/앰버 색
       var vnAttr = (typeof vi === 'number' && vi >= 0) ? ' data-vni="' + vi + '"' : '';
       var typeTitle = '관리현황 J열 바우처유형' + (sCol ? ' · S열 유형구분 ' + sCol : '') + (canVtypeNotice_() ? ' · 눌러서 안내문자 보기' : '');
       var typeBadge = '<button type="button" class="pbadge vtypebadge ' + vtbCls + '"' + vnAttr +
@@ -6290,30 +6430,62 @@
       return (cur + dir >= 0) && (cur + dir < nv.length);
     }
 
+    /* v80.9 (2026-12-31 17:47 순희 님 지시): 종료·오늘·예정 탭 버튼도 클릭 즉시 하이라이트 + 스켈레톤 로딩 표시 */
+    function navLoaderKey_(date) {
+      var nv = (DATA && DATA.nav) || [], i, t;
+      for (i = 0; i < nv.length; i++) {
+        if (nv[i].date !== date) continue;
+        t = String(nv[i].title || '');
+        if (t.indexOf('종료') >= 0) return 'dayEnded';
+        if (t.indexOf('예정') >= 0) return 'dayUpcoming';
+        return 'dayToday';
+      }
+      return 'dayToday';
+    }
+    function navHighlight_(date) {
+      var els = document.querySelectorAll('#daynav .dbtn'), i;
+      for (i = 0; i < els.length; i++) {
+        if (els[i].getAttribute('data-day') === date) els[i].classList.add('on'); else els[i].classList.remove('on');
+      }
+    }
+    function navLoaderTop_() {   // 스켈레톤은 상단 탭(#daynav) 아래부터 덮어, 방금 누른 탭 하이라이트가 계속 보이게
+      var n = document.getElementById('daynav');
+      if (!n) return 0;
+      try { return Math.max(0, Math.round(n.getBoundingClientRect().bottom)); } catch (e) { return 0; }
+    }
     function goDay(date, dir) {
       if (!PIN || !date || DAY_BUSY) return;
       if (VIEW && date === VIEW.date) { if (!SLIDE_BUSY) slideBack_(); return; }
       if (!dir) dir = navDir_(date);
-      // v30: 세 탭은 이미 받아 두었으므로 서버를 부르지 않고 바로 그립니다. (0초)
+      navHighlight_(date);                          // ① 탭 하이라이트 즉시 전환
+      loadShow_(navLoaderKey_(date), navLoaderTop_());   // ② 스켈레톤 로딩 즉시 표시
+      // v30: 세 탭은 이미 받아 두었으므로 서버를 부르지 않고 그립니다. (프레임 분리 후 교체)
       var p = findPayload(date);
       if (p) {
-        slidePaint_(dir, function () { render(p); loadStats(false); refreshModal(); });
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            render(p); loadStats(false); refreshModal(); loadHide_();   // ③ 다음 프레임에 실제 화면으로 교체
+          });
+        });
         return;
       }
       // 메모리에 없는 날짜(예: 자정을 넘겨 날짜가 바뀐 직후)만 서버에서 그 날짜만 받습니다.
       DAY_BUSY = true;
-      document.getElementById('list').innerHTML = '<div class="empty">불러오는 중…</div>';
       callApi({ action: 'load', pin: PIN, date: date }).then(function (r) {
         DAY_BUSY = false;
-        if (!r || r.ok === false) { toast((r && r.message) || '불러오지 못했어요'); load(); return; }
-        slidePaint_(dir, function () { render(r); loadStats(false); refreshModal(); });
+        if (!r || r.ok === false) { loadHide_(); toast((r && r.message) || '불러오지 못했어요'); load(); return; }
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            render(r); loadStats(false); refreshModal(); loadHide_();
+          });
+        });
       }, function (e) {
         DAY_BUSY = false;
+        loadHide_();
         toast((e && e.message) || '불러오지 못했어요');
         load();
       });
     }
-
 
     /* ══ v53: 종료 ↔ 오늘 ↔ 예정 좌우 스와이프 ══════════════════════════
        예찬님 지시: "종료 · 오늘 · 예정 좌우 스와이프로 탭 넘기기"
@@ -6527,7 +6699,7 @@
       var total = tr.length + ask.length;
       /* v53: 기본 5명만 — 교육대기를 먼저 번호 순서대로 채우고, 남는 칸에 문의를 넣습니다. */
       var show = (EDU_MORE || total <= MORE_N) ? total : MORE_N;
-      var html = '<section class="tsec" id="eduAllSec" style="border-top:0;margin-top:2px;padding-top:0">' +
+      var html = '<section class="tsec" id="eduAllSec">' +
         '<div class="thead"><span class="ttl edu">🎓 교육·문의 (' + totalAll + '명)</span>' +
         '<span class="tsub">교육대기 ' + trAll.length + ' · 문의 ' + askAll.length +
           ' · 발송완료 ' + nSent + ' · 미발송 ' + nUnsent + (nExc ? ' · 발송제외 ' + nExc : '') + (nSch ? ' · 예정 ' + nSch : '') + '</span></div>' +
@@ -6544,9 +6716,12 @@
       EDU_MORE = !EDU_MORE;
       var el = document.getElementById('eduAllSec');
       if (!el || !DATA) return;
+      var sc = document.getElementById('pgSms');
+      var y = sc ? sc.scrollTop : 0;
       var tmp = document.createElement('div');
-      tmp.innerHTML = eduAllSection(DATA);
+      tmp.innerHTML = eduAllSection(eduSrc_());
       swapMore_(el, tmp.firstChild);
+      try { if (sc) sc.scrollTop = y; } catch (e) {}
     }
 
     /* ══ v49.5: 목록 위 바깥 컨트롤 (예찬님 지시 12-02) ══════════════════
@@ -6693,9 +6868,10 @@
     function repaintEdu_() {
       var el = document.getElementById('eduAllSec');
       if (!el) return;
-      var y = window.pageYOffset || document.documentElement.scrollTop || 0;
-      el.outerHTML = eduAllSection(DATA);
-      try { window.scrollTo(0, y); } catch (e) {}
+      var sc = document.getElementById('pgSms');
+      var y = sc ? sc.scrollTop : (window.pageYOffset || document.documentElement.scrollTop || 0);
+      el.outerHTML = eduAllSection(eduSrc_());
+      try { if (sc) sc.scrollTop = y; else window.scrollTo(0, y); } catch (e) {}
     }
     function eduTplSave_() {
       var ta = document.getElementById('eduTplMsg');
@@ -6736,7 +6912,8 @@
        · H열 처리상태(state) 문자발송·발송제외·예정은 기본 제외 — 미발송만 체크할 수 있습니다.
        · 문구는 교육 안내문(사람마다 교육일 자동 치환) — [보낼 문자 수정]의 저장본을 씁니다. */
     function eduSmsCandidates_() {
-      var tr = (DATA && DATA.trainees) || [], ask = (DATA && DATA.eduAsks) || [];
+      var D0 = eduSrc_();   // v80.9: 자동문자 페이지의 목록과 같은 payload
+      var tr = (D0 && D0.trainees) || [], ask = (D0 && D0.eduAsks) || [];
       var out = [], seen = {}, i, it, st, n, dup;
       for (i = 0; i < tr.length; i++) {
         it = tr[i]; n = String(it.phone || '').replace(/[^0-9]/g, ''); st = eduStateOf_(it);
@@ -7375,9 +7552,12 @@
 
     function load() {
       if (!PIN) return;
+      HOME_LOADING = true;
+      if (!BPAGE && !panelVisible_()) loadShow_('home', 0);   // v80.9: 홈 데이터 갱신 로딩 스켈레톤
       document.getElementById('list').innerHTML = '<div class="empty">불러오는 중…</div>';
       callAll(PIN).then(function (r) {
-        if (!r || r.ok === false) { lockNow((r && r.message) || '다시 잠갔습니다.', !!(r && r.locked)); return; }
+        HOME_LOADING = false;
+        if (!r || r.ok === false) { lockNow((r && r.message) || '다시 잠겼습니다.', !!(r && r.locked)); return; }
         applyResponse(r);                 // v30: 세 탭을 한 번에
         // v36.1: 위젯에서 지정한 탭이 남아 있으면 그 탭부터
         var k1 = (START_TAB && payloadOf(START_TAB)) ? START_TAB : viewKey_();
@@ -7385,7 +7565,10 @@
         renderPayload(k1);
         loadStats(false);
         refreshModal();
+        if (!BPAGE && !panelVisible_()) loadHide_();
       }, function (e) {
+        HOME_LOADING = false;
+        if (!BPAGE && !panelVisible_()) loadHide_();
         document.getElementById('list').innerHTML = '<div class="empty">불러오지 못했습니다.<br>' + esc(e.message || e) + '</div>';
       });
     }
@@ -7780,9 +7963,18 @@
       // v80.0 (#88204): 하단 고정 5탭
       var bnb = ev.target.closest ? ev.target.closest('[data-bnav]') : null;
       if (bnb) { bnavClick_(bnb.getAttribute('data-bnav')); return; }
-      // v80.0: 설정 바텀시트 — 새로고침 · 잠금/권한 변경
-      if (ev.target.id === 'stRefresh') { closeModal(); toast('새로고침 중…'); load(); return; }
-      if (ev.target.id === 'stLock') { closeModal(); lockNow(); return; }
+      // v80.9: 설정 페이지 — 새로고침 · 잠금/권한 변경 · 닫기, 관리자 전용 4개 앱 카드, 급여명세 서브탭
+      var stb = ev.target.closest ? ev.target.closest('#stRefresh,#stLock') : null;
+      if (stb) { if (stb.id === 'stRefresh') { toast('새로고침 중…'); load(); } else lockNow(); return; }
+      if (ev.target.id === 'pageClose') { closePageToHome_(); return; }
+      var apc = ev.target.closest ? ev.target.closest('#openCallAction,#openApproval,#openRemote') : null;
+      if (apc) {
+        var apk = apc.id === 'openCallAction' ? 'callAction' : (apc.id === 'openApproval' ? 'approval' : 'remote');
+        if (isAdmin_() && document.getElementById(BNAV_IFR[apk])) bnavPanel_(apk);
+        return;
+      }
+      var psub = ev.target.closest ? ev.target.closest('[data-psub]') : null;
+      if (psub) { bnavSubTab_(psub.getAttribute('data-psub')); return; }
       // v79.7: cgsms·edusms — 새 발송 회차 · 발송 이력 · 문구 보관함 버튼/칩
       if (smsTplLibEvent_(ev)) return;
       // v79.15: [오늘] 최상단 '📅 캘린더 변경' 배너 — 접기 / 더보기
@@ -7913,7 +8105,7 @@
       var schedit = ev.target.closest ? ev.target.closest('[data-schededit]') : null;
       if (schedit) { schedEditStart_(schedit.getAttribute('data-schededit')); return; }
       // v79.11: 전용 「예약 문자 관리」 페이지 — 진입 · 필터 · 펼치기 · 수정/취소 · 원격 토글/동기화
-      if (ev.target.id === 'schedOpen' || ev.target.id === 'smsSchedCnt' || ev.target.id === 'schedPageOpen') { openSchedPage_(); return; }
+      if (ev.target.id === 'schedOpen' || ev.target.id === 'smsSchedCnt' || ev.target.id === 'schedPageOpen') { bnavSet_('sms'); openSchedPage_(); return; }
       if (ev.target.id === 'mgRefresh') { schedPageFetch_(); return; }
       var mgfilter = ev.target.closest ? ev.target.closest('[data-mgfilter]') : null;
       if (mgfilter) { MG.filter = mgfilter.getAttribute('data-mgfilter') || 'plan'; schedPagePaint_(); return; }
@@ -8027,7 +8219,8 @@
        v49.5: 교육 안내·교육 시작일·보낼 문자·문자 보내기·안내문 복사는 모달에서 빼고
        목록 위 [교육일 설정]·[보낼 문자 수정]으로 옮겼습니다. (오늘 탭 서류 모달처럼 가볍게) */
     function openEdu(kind, idx) {
-      var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
+      var D0 = eduSrc_();   // v80.9: 자동문자 페이지의 목록과 같은 payload
+      var list = (kind === 'ask') ? (D0.eduAsks || []) : (D0.trainees || []);
       var tr = list[idx];
       if (!tr) return;
       MODAL = { kind: 'edu', key: tr.name };
@@ -8128,21 +8321,24 @@
     function loadAutomations(force) {
       if (!PIN || !isAdmin_()) return;
       if (AUTOS_BUSY) return;
-      if (!force && AUTOS && Date.now() - AUTOS_AT < AUTOS_GAP) { paintAutos(); return; }
+      if (!force && AUTOS && Date.now() - AUTOS_AT < AUTOS_GAP) { paintAutos(); bpageDone_('settings'); return; }
       AUTOS_BUSY = true;
       callApi({ action: 'getAutomations', pin: PIN }).then(function (r) {
         AUTOS_BUSY = false;
-        if (!r) return;
+        if (!r) { bpageDone_('settings'); return; }
         if (r.ok === false) {
           autoError_('목록을 받지 못했어요', r.message);
+          bpageDone_('settings');
           return;
         }
         AUTOS = r.automations || [];
         AUTOS_AT = Date.now();
         paintAutos();
+        bpageDone_('settings');   // v80.9: 설정 페이지 로딩 스켈레톤 숨김
       }, function () {
         AUTOS_BUSY = false;
         autoError_('연결하지 못했어요', '잠시 후 [설정] 탭을 다시 열어 주세요.');
+        bpageDone_('settings');
       });
     }
 
@@ -8361,7 +8557,8 @@
       return eduSwapDates_(EDU_TPL || EDU_LETTER, eduTokens_(EDU_LETTER_BASE_DATE), eduTokens_(d));
     }
     function eduQuick_(type, kind, idx) {
-      var list = (kind === 'ask') ? (DATA.eduAsks || []) : (DATA.trainees || []);
+      var D0 = eduSrc_();   // v80.9: 자동문자 페이지의 목록과 같은 payload
+      var list = (kind === 'ask') ? (D0.eduAsks || []) : (D0.trainees || []);
       var tr = list[idx];
       if (!tr) { toast('대상자를 찾지 못했어요. 잠시 후 다시 눌러 주세요.'); return; }
       // v52: 💬 — 하이브리드 앱에서는 카카오톡에서 그 이름 채팅방까지, 웹에서는 카카오 공유창(v64)
@@ -8574,14 +8771,20 @@
        홈 = 지금 오늘현황 화면(종료·오늘·예정) · 자동문자발송 = 기존 [⏰ 예약 문자 관리] 페이지(openSchedPage_)
        전자계약 = esign/ · 급여명세 = payslip/ · 설정 = 새로고침·잠금/권한 변경·현재 버전 바텀시트. */
     var BNAV_ON = 'home';
-    /* v80.2 (#88383): 전자계약·급여명세는 오늘앱 안의 iframe 패널로 엽니다(같은 출처 · 하단바 유지 · 무재로그인) */
+    /* v80.2 (#88383): 전자계약·급여명세는 오늘앱 안의 iframe 패널로 엽니다(같은 출처 · 하단바 유지 · 무재로그인)
+       v80.9 (2026-12-31 순희 님 지시 17:29): 관리자 전용 4개 앱(제공인력 급여관리·최종 결재함·통화·문자 조치·가온누리 리모컨)의 iframe 은
+       정적 HTML 에 두지 않고 isAdmin_() 일 때만 JS 로 만들어(createElement) 됩니다. 비관리자 DOM 에는 이름·버튼·iframe 모두 0건. */
     var BNAV_URL = {
       esign: 'esign/admin.html?embed=1&v=805',
-      payslip: 'payslip/?embed=1&v=805'
+      payslip: 'payslip/?embed=1&v=805',
+      voucherPay: 'payslip/voucher-pay/?embed=1&v=809',
+      callAction: 'call-action/?embed=1&v=809',
+      approval: 'approval/?embed=1&v=809',
+      remote: 'https://script.google.com/macros/s/AKfycbzy3kukBf140DjxAkA0ki-rnZu7pA_qvYoEd87FARdjgJSMp3z8EhYsF7Ln3h0Kv-g/exec'
     };
-    var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
-    var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.8';
+    var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
+    var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
+    var APP_VER = 'v80.9';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
@@ -8619,16 +8822,179 @@
         bnavSendAuth_(ifr, d.app);
       });
     } catch (eL) {}
+    /* ══ v80.9 (2026-12-31 순희 님 지시 17:29~17:36): 하단 5탭 즉시 전환 · 독립 전체 페이지(자동문자·설정) · 관리자 전용 4개 앱 · 로딩 스켈레톤 ══
+       · 레이어: .bpage(전체 페이지 z25) < .pn(iframe 패널 z30) < .loadov(로딩 스켈레톤 z34) < #bnav(하단 5탭 z40) < #modal(시트 z50).
+       · BPAGE = 지금 보이는 독립 페이지('' | 'sms' | 'settings'). 페이지 위에 .pn 이 덮일 때도 BPAGE 는 그대로라, 하단 탭을 다시 누르면 페이지로 돌아옵니다. */
+    var BPAGE = '';
+    var BPAGE_LOADED = { sms: false, settings: false };   // 한 번 불러온 페이지는 재진입 시 로딩 없이 즉시 표시
+    var BNAV_SUBTAB = 'payslip';                            // 급여명세 서브탭: 'payslip' | 'voucherPay'
+    var HOME_LOADING = false;                               // 홈 데이터를 서버에서 다시 읽는 중
+    var LOAD_TXT = {
+      home: ['데이터를 불러오는 중...', '배정 현황과 계약 상태를 확인하고 있어요', 'card', 5],
+      sms: ['문자 화면을 준비하는 중...', '전체 관리사·교육문의·예약 현황을 확인하고 있어요', 'list', 4],
+      esign: ['전자계약 불러오는 중...', '계약 목록과 진행 상태를 확인하고 있어요', 'card', 4],
+      payslip: ['급여명세 준비하는 중...', '명세서와 복사 이력 화면을 열고 있어요', 'card', 3],
+      voucherPay: ['급여관리 불러오는 중...', '근무표와 바우처 단가 정산 화면을 열고 있어요', 'card', 3],
+      callAction: ['통화·문자 조치 불러오는 중...', '최근 통화·문자 조치 내역을 열고 있어요', 'list', 4],
+      approval: ['최종 결재함 불러오는 중...', '결재 대기 문서 목록을 확인하고 있어요', 'list', 4],
+      remote: ['리모컨 연결하는 중...', '원격 제어 화면을 불러오고 있어요', 'card', 3],
+      settings: ['설정을 불러오는 중...', '자동화·연동 상태를 확인하고 있어요', 'list', 3],
+      dayEnded: ['데이터를 불러오는 중...', '종료 현황과 서류 상태를 확인하고 있어요', 'card', 5],
+      dayToday: ['데이터를 불러오는 중...', '오늘 배정과 카드체크 현황을 확인하고 있어요', 'card', 5],
+      dayUpcoming: ['데이터를 불러오는 중...', '예정 산모와 계약 상태를 확인하고 있어요', 'card', 5]
+    };
+    var LD_TIMER = null, LD_FADE = null;
+    function loadSkelHtml_(kind, n) {
+      var out = '', i;
+      if (kind === 'list') {   // 목록형: 아이콘 자리 + 두 줄 글자 바 + 오른쪽 배지
+        for (i = 0; i < n; i++) {
+          out += '<div class="skcard"><div class="skr1" style="margin-bottom:0">' +
+            '<span class="skb skav"></span>' +
+            '<span class="skcol"><span class="skb skt1"></span><span class="skb skt2"></span></span>' +
+            '<span class="skb skend"></span></div></div>';
+        }
+        return out;
+      }
+      for (i = 0; i < n; i++) {   // 2줄 컴팩트 카드형(홈·전자계약·급여명세 등)
+        out += '<div class="skcard">' +
+          '<div class="skr1"><span class="skl"><span class="skb skname"></span><span class="skline"></span><span class="skb skname"></span></span>' +
+            (i === 3 ? '<span class="skb skpill"></span>' : '') + '</div>' +
+          '<div class="skr2"><span class="skb skdate"></span>' +
+            '<span class="skbadges"><span class="skb skbadge"></span><span class="skb skbadge b2"></span><span class="skb skbadge"></span><span class="skb skbadge"></span></span>' +
+          '</div></div>';
+      }
+      return out;
+    }
+    function loadShow_(key, topPx) {
+      var o = document.getElementById('loadOv'); if (!o) return;
+      var cfg = LOAD_TXT[key] || LOAD_TXT.home;
+      var t = document.getElementById('loadTtl'); if (t) t.textContent = cfg[0];
+      var s = document.getElementById('loadSub'); if (s) s.textContent = cfg[1];
+      var sk = document.getElementById('loadSkel');
+      if (sk) sk.innerHTML = loadSkelHtml_(cfg[2], cfg[3]);
+      o.style.top = (topPx || 0) + 'px';
+      if (LD_FADE) { try { clearTimeout(LD_FADE); } catch (e) {} LD_FADE = null; }
+      o.classList.remove('off');
+      o.hidden = false;
+      if (LD_TIMER) { try { clearTimeout(LD_TIMER); } catch (e1) {} }
+      LD_TIMER = setTimeout(function () { LD_TIMER = null; loadHide_(); }, 12000);   // 최대 12초 안전 타임아웃
+    }
+    function loadHide_() {
+      if (LD_TIMER) { try { clearTimeout(LD_TIMER); } catch (e) {} LD_TIMER = null; }
+      var o = document.getElementById('loadOv'); if (!o || o.hidden) return;
+      o.classList.add('off');
+      if (LD_FADE) { try { clearTimeout(LD_FADE); } catch (e1) {} }
+      LD_FADE = setTimeout(function () { LD_FADE = null; o.hidden = true; o.classList.remove('off'); }, 200);
+    }
+    function bpageDone_(k) { BPAGE_LOADED[k] = true; if (BPAGE === k && !panelVisible_()) loadHide_(); }
+    function panelVisible_() {
+      var ps = document.querySelectorAll('.pn'), i;
+      for (i = 0; i < ps.length; i++) if (!ps[i].hidden) return true;
+      return false;
+    }
+    function bnavFrameLoad_(ifr) {
+      if (!ifr || ifr.__gnBound) return;
+      ifr.__gnBound = true;
+      ifr.addEventListener('load', function () {
+        var s = ifr.getAttribute('src') || '';
+        if (!s || s === 'about:blank') return;
+        ifr.__gnLoaded = true;
+        if (!ifr.hidden) loadHide_();   // 지금 보고 있는 패널이 준비되면 로딩 스켈레톤을 걷습니다
+      });
+    }
+    (function () {
+      bnavFrameLoad_(document.getElementById('pnEsign'));
+      bnavFrameLoad_(document.getElementById('pnPayslip'));
+    })();
+    function bnavSubShow_(on) {
+      var bar = document.getElementById('payslipSubtabs'); if (!bar) return;
+      bar.hidden = !on;
+      var a = document.getElementById('pnPayslip'), b = document.getElementById('pnVoucherPay');
+      if (a) a.classList.toggle('subon', !!on);
+      if (b) b.classList.toggle('subon', !!on);
+    }
+    function bnavSubPaint_() {
+      var btns = document.querySelectorAll('#payslipSubtabs [data-psub]'), i;
+      for (i = 0; i < btns.length; i++) btns[i].classList.toggle('on', btns[i].getAttribute('data-psub') === BNAV_SUBTAB);
+    }
+    function bnavSubTab_(t) {   // v80.9: 급여명세 서브탭 [급여명세서 | 제공인력 급여관리] 전환 (관리자 전용)
+      if (!isAdmin_()) return;
+      var a = document.getElementById('pnPayslip'), b = document.getElementById('pnVoucherPay');
+      if (!a || !b) return;
+      BNAV_SUBTAB = (t === 'voucherPay') ? 'voucherPay' : 'payslip';
+      bnavSubPaint_();
+      var open = BNAV_SUBTAB === 'voucherPay' ? b : a, other = BNAV_SUBTAB === 'voucherPay' ? a : b;
+      other.hidden = true;
+      open.hidden = false;
+      document.getElementById('app').classList.add('panel-open');
+      document.body.classList.add('panel-open');
+      var srcNow = open.getAttribute('src') || '';
+      if (!(open.__gnLoaded && srcNow && srcNow !== 'about:blank')) {
+        loadShow_(BNAV_SUBTAB, 40);
+        if (!srcNow || srcNow === 'about:blank') open.setAttribute('src', BNAV_URL[BNAV_SUBTAB]);
+      } else {
+        if (BNAV_APP[BNAV_SUBTAB]) bnavSendAuth_(open, BNAV_APP[BNAV_SUBTAB]);
+        loadHide_();
+      }
+    }
+    function bnavAdminExtrasDestroy_() {   // 잠그거나 비관리자가 되면 관리자 전용 요소를 DOM 에서 통째로 지웁니다
+      var ids = ['payslipSubtabs', 'pnVoucherPay', 'pnCallAction', 'pnApproval', 'pnRemote'], i, el;
+      for (i = 0; i < ids.length; i++) { el = document.getElementById(ids[i]); if (el && el.parentNode) el.parentNode.removeChild(el); }
+      BNAV_SUBTAB = 'payslip';
+    }
+    function bnavAdminExtras_() {   // isAdmin_() 일 때만 4개 앱 iframe 과 급여명세 서브탭 바를 JS 로 생성
+      if (!isAdmin_()) { if (document.getElementById('pnVoucherPay') || document.getElementById('payslipSubtabs')) bnavAdminExtrasDestroy_(); return; }
+      if (document.getElementById('pnVoucherPay')) return;
+      var nav = document.getElementById('bnav');
+      if (!nav || !document.body) return;
+      var bar = document.createElement('div');
+      bar.id = 'payslipSubtabs'; bar.className = 'psub'; bar.hidden = true;
+      bar.setAttribute('role', 'tablist'); bar.setAttribute('aria-label', '급여명세 구분');
+      bar.innerHTML = '<button type="button" class="psubbtn on" data-psub="payslip">급여명세서</button>' +
+                      '<button type="button" class="psubbtn" data-psub="voucherPay">제공인력 급여관리</button>';
+      document.body.insertBefore(bar, nav);
+      var apps = [['pnVoucherPay', '제공인력 급여관리'], ['pnCallAction', '통화·문자 조치'], ['pnApproval', '최종 결재함'], ['pnRemote', '가온누리 리모컨']], i, f;
+      for (i = 0; i < apps.length; i++) {
+        f = document.createElement('iframe');
+        f.className = 'pn'; f.id = apps[i][0]; f.title = apps[i][1]; f.hidden = true;
+        document.body.insertBefore(f, nav);
+        bnavFrameLoad_(f);
+      }
+    }
+    function bpageShow_(k) {   // k: 'sms' | 'settings' | '' — 독립 전체 페이지 표시(그 위의 .pn iframe 은 내림)
+      var i, ps = document.querySelectorAll('.pn');
+      for (i = 0; i < ps.length; i++) ps[i].hidden = true;
+      var want = k === 'sms' ? 'pgSms' : (k === 'settings' ? 'pgSettings' : '');
+      var pgs = document.querySelectorAll('.bpage'), j;
+      for (j = 0; j < pgs.length; j++) pgs[j].hidden = (pgs[j].id !== want);
+      bnavSubShow_(false);
+      BPAGE = want ? k : '';
+      if (want) {
+        document.getElementById('app').classList.add('panel-open');
+        document.body.classList.add('panel-open');
+      } else {
+        document.getElementById('app').classList.remove('panel-open');
+        document.body.classList.remove('panel-open');
+        loadHide_();
+      }
+    }
     function bnavHome_() {
       try {
         document.getElementById('app').classList.remove('panel-open');
         document.body.classList.remove('panel-open');
         var ps = document.querySelectorAll('.pn'), i;
         for (i = 0; i < ps.length; i++) ps[i].hidden = true;
+        var pg = document.querySelectorAll('.bpage'), j;
+        for (j = 0; j < pg.length; j++) pg[j].hidden = true;
+        bnavSubShow_(false);
+        BPAGE = '';
+        loadHide_();
       } catch (e) {}
     }
     function bnavPanel_(key) {
-      var open = document.getElementById(BNAV_IFR[key]);
+      var k = key;
+      if (k === 'payslip' && isAdmin_() && document.getElementById('payslipSubtabs') && BNAV_SUBTAB === 'voucherPay') k = 'voucherPay';
+      var open = document.getElementById(BNAV_IFR[k]);
       if (!open) return;
       try { bnavMeasure_(); } catch (e0) {}
       var ps = document.querySelectorAll('.pn'), i;
@@ -8636,83 +9002,118 @@
       document.getElementById('app').classList.add('panel-open');
       document.body.classList.add('panel-open');
       open.hidden = false;
+      bnavSubShow_(key === 'payslip' && isAdmin_() && !!document.getElementById('payslipSubtabs'));
+      bnavSubPaint_();
       var srcNow = open.getAttribute('src') || '';
-      if (!srcNow || srcNow === 'about:blank') {
-        open.setAttribute('src', BNAV_URL[key]);          // 처음 열 때 한 번만 불러옴(다음부터는 그대로 유지)
-      } else {
-        bnavSendAuth_(open, BNAV_APP[key]);               // 이미 열린 패널에도 현재 권한을 다시 알림
+      var loaded = !!open.__gnLoaded && !!srcNow && srcNow !== 'about:blank';
+      if (!loaded) {   // 아직 load 전이면 로딩 스켈레톤을 보여 주고(최대 12초) load 이벤트에 숨깁니다
+        loadShow_(k, (k === 'payslip' || k === 'voucherPay') && isAdmin_() ? 40 : 0);
+        if (!srcNow || srcNow === 'about:blank') open.setAttribute('src', BNAV_URL[k]);   // 처음 열 때 한 번만 불러옴
+      } else {         // 이미 로드된 프레임은 재진입 시 로딩 없이 즉시
+        if (BNAV_APP[k]) bnavSendAuth_(open, BNAV_APP[k]);
+        loadHide_();
       }
     }
     function bnavDestroyPanels_() {
       var ps = document.querySelectorAll('.pn'), i;
       for (i = 0; i < ps.length; i++) {
         ps[i].hidden = true;
+        ps[i].__gnLoaded = false;
         try { if (ps[i].getAttribute('src')) ps[i].setAttribute('src', 'about:blank'); } catch (e) {}
       }
+      bnavSubShow_(false);
+      BPAGE_LOADED = { sms: false, settings: false };
       bnavHome_();
     }
     function bnavClick_(key) {
       if (!PIN) return;
-      CG_BACK_SCHED = false;   // v80.5: 하단 탭으로 이동할 때는 모달을 그대로 닫습니다(자동문자 페이지로 되돌리지 않음)
+      CG_BACK_SCHED = false;   // v80.5: 하단 탭으로 이동할 때는 모달을 그대로 닫습니다
       if (key === 'home') {
-        if (MODAL) closeModal();
+        if (MODAL) closeModal(true);   // v80.9: 탭 이동은 페이지로 되돌리지 않고 시트만 닫음
         bnavHome_();
         bnavSet_('home');
+        if (HOME_LOADING) loadShow_('home', 0);   // 홈 데이터를 다시 읽는 중이면 스켈레톤 유지
         try { window.scrollTo(0, 0); } catch (e) {}
         return;
       }
       if (key === 'sms') {
-        if (MODAL) closeModal();
-        bnavHome_();
+        if (MODAL) closeModal(true);
         bnavSet_('sms');
-        openSchedPage_();
+        openSchedPage_();   // 독립 전체 페이지 · .pn(통화·문자 조치) 위에서 재탭하면 이 페이지로 복귀
         return;
       }
       if (key === 'esign' || key === 'payslip') {
-        if (MODAL) closeModal();
+        if (MODAL) closeModal(true);
+        bpageShow_('');
         bnavSet_(key);
         bnavPanel_(key);
         return;
       }
       if (key === 'settings') {
-        if (MODAL) closeModal();
-        bnavHome_();
+        if (MODAL) closeModal(true);
         bnavSet_('settings');
-        openSettingsSheet_();
+        openSettingsSheet_();   // 독립 전체 페이지 · .pn(결재함·리모컨) 위에서 재탭하면 이 페이지로 복귀
         return;
       }
     }
-    function openSettingsSheet_() {
-      if (!PIN) return;
-      MODAL = { kind: 'settings', key: 'v80' };
+    function appRowsHtml_() {   // v80.9: 관리자 전용 — ⚖️ 최종 결재함 · 🎛️ PC 오토클리커 리모컨 (비관리자는 문자열 자체를 만들지 않습니다)
+      if (!isAdmin_()) return '';
+      return '<div class="stlist" id="adminApps">' +
+        '<button type="button" class="strow" id="openApproval"><span class="stico">⚖️</span><span class="sttx"><b>최종 결재함</b><small>결재 대기 문서를 확인하고 승인·반려합니다</small></span><span class="stgo">›</span></button>' +
+        '<button type="button" class="strow" id="openRemote"><span class="stico">🎛️</span><span class="sttx"><b>PC 오토클리커 리모컨</b><small>현장 PC의 자동화를 켜고 끕니다</small></span><span class="stgo">›</span></button>' +
+      '</div>';
+    }
+    function settingsPageHtml_() {
       var roleTxt = isAdmin_() ? '관리자' : (isViewerHold_() ? '보기 전용 (지급보류 포함)' : '보기 전용');
-      document.getElementById('sheetbox').innerHTML =
-        '<h2>⚙️ 설정</h2>' +
+      return '<h2>⚙️ 설정</h2>' +
         '<div class="meta">가온누리 오늘 현황 · ' + esc(roleTxt) + '</div>' +
         '<div class="stlist">' +
           '<button type="button" class="strow" id="stRefresh"><span class="stico">↻</span><span class="sttx"><b>새로고침</b><small>시트에서 최신 현황을 다시 불러옵니다</small></span><span class="stgo">›</span></button>' +
           '<button type="button" class="strow" id="stLock"><span class="stico">🔒</span><span class="sttx"><b>잠금 / 권한 변경</b><small>잠그고 다른 비밀번호로 다시 로그인합니다</small></span><span class="stgo">›</span></button>' +
         '</div>' +
-        autoSectionHtml() +   /* v80.5: 종료 화면에서 옮겨 온 '⚙️ 자동화 ON/OFF'·'🔗 연동 ON/OFF' — 관리자만(autoSectionHtml 안에서 권한 확인) */
+        appRowsHtml_() +
+        autoSectionHtml() +   /* v80.5: '⚙️ 자동화 ON/OFF'·'🔗 연동 ON/OFF' — 관리자만(autoSectionHtml 안에서 권한 확인) */
         '<div class="stfoot">현재 버전 <b>' + esc(APP_VER) + '</b></div>' +
-        '<div class="actions"><button class="btn" id="closeModal">닫기</button></div>';
-      document.getElementById('modal').classList.add('open');
-      if (isAdmin_()) loadAutomations(false);   // v80.5: 설정 시트를 열 때 자동화·연동 목록을 받아 그립니다(60초 캐시)
+        '<div class="actions"><button class="btn" id="pageClose">닫기</button></div>';
+    }
+    function openSettingsSheet_() {   // v80.9: 설정 = 독립 전체 페이지
+      if (!PIN) return;
+      MODAL = { kind: 'settings', key: 'v80' };
+      var box = document.getElementById('pgSettingsBox');
+      if (!box) return;
+      box.innerHTML = settingsPageHtml_();
+      bpageShow_('settings');
+      if (isAdmin_()) {
+        if (!BPAGE_LOADED.settings && !(AUTOS && Date.now() - AUTOS_AT < AUTOS_GAP)) loadShow_('settings');
+        loadAutomations(false);   // v80.5: 설정을 열 때 자동화·연동 목록을 받아 그립니다(60초 캐시)
+      } else {
+        bpageDone_('settings');
+      }
     }
 
-    function closeModal() {
+    function closeModal(skipPage) {
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
       try { if (MODAL && MODAL.kind === 'cgsms') cgSmsTplAutoSave_(true); } catch (e1) {}   // v79.6: 전체 관리사 단체 문자 문구도 저장
       if (SCHED_EDIT_ID) { try { schedEditCancel_(); } catch (e2) {} }   // v79.10: 수정 중 닫으면 문구·상태 되돌림
-      var backSched = !!(MODAL && MODAL.kind === 'cgsms' && CG_BACK_SCHED);   // v80.5: 자동문자 탭에서 연 일괄 문자 시트 → 자동문자 페이지로
       CG_BACK_SCHED = false;
       MODAL = null;
       SMS_WARN = null;
       SCHED_BUSY = false;
       VN_BUSY = false;   // v79.13: 유형 안내문자 발송 대기 해제
-      if (backSched) { openSchedPage_(); return; }   // v80.5: 자동문자 탭 유지(하단 탭도 '자동문자' 그대로)
       document.getElementById('modal').classList.remove('open');
-      if (BNAV_ON !== 'home') bnavSet_('home');   // v80.0: 모달을 닫으면 하단 탭은 홈으로
+      /* v80.9: 자동문자·설정 페이지 위에서 연 시트(일괄 문자·교육 모달 등)를 닫으면 그 페이지로 자연스럽게 복귀합니다. */
+      if (!skipPage && BPAGE) {
+        if (BPAGE === 'sms') { MODAL = { kind: 'sched', key: 'page' }; schedPagePaint_(); }
+        else if (BPAGE === 'settings') { openSettingsSheet_(); }
+        return;
+      }
+      if (!skipPage && BNAV_ON !== 'home') bnavSet_('home');   // v80.0: 모달을 닫으면 하단 탭은 홈으로
+    }
+    function closePageToHome_() {   // 페이지의 [닫기] — 홈 탭으로
+      if (MODAL) closeModal(true);
+      bnavHome_();
+      bnavSet_('home');
+      try { window.scrollTo(0, 0); } catch (e) {}
     }
 
     /* ── v17: 지난 날짜 소급 추가 ─────────────────────────────────────
