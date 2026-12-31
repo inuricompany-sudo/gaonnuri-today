@@ -41,6 +41,14 @@
        결과: 390·360px 모두 이름 말줄임 0 · overflowX 0 (v80.6 전에는 신상이·이주연 + 논산(예정) 배지에서 잘렸음 —
        v80.6 으로 '(예정)' 배지가 짧아진 뒤에도 긴 배지가 와도 이름이 안 잘리게 폭을 확보).
        기능·데이터·권한·v80.4 캘린더 변경 박스·v80.5/v80.6 변경·하단 5탭·무재로그인 그대로 · 백엔드(웹앱.gs v84.1) 변경 없음. -->
+  <!-- v80.8 (2026-12-31 순희 님 지시 17:01·17:02): [예정] 탭 산모 카드 — 유형 위치·관리현황 S열 결합·바우처 미등록·2줄 컴팩트
+       "유형은 주민번호 없음 위치로 옮기고 관리현황 s열과 묶어 A통합1 연장 과 같이 표시되게 해줘 / 바우처- 도 바우처 미등록 으로 보이게 해주고 / 이 이미지와 같이 여백을 줄여"
+       ① 유형 배지를 둘째 줄 배지 묶음에서 빼서 1줄 오른쪽(주민번호 없음 배지 자리)으로 옮깁니다 — 1줄: 산모명 — 관리사 ··· [유형] [주민번호 없음].
+          관리현황 S열 유형구분(polarisUpcoming[].sCol — 연장/표준/단축)을 공백 1칸으로 이어 붙여 'A통합1 연장' 처럼 적습니다.
+          (둘 다 있으면 'A통합1 연장' · 유형만 'A통합1' · S열만 '연장' · 둘 다 없으면 '유형 -' · 색 규칙 ok/wait 그대로)
+       ② 바우처 값이 비었거나 '-'·'없음' 등 미등록이면 '바우처 -' 대신 '바우처 미등록'(대기색 .wait). 논산·논산(예정)·일반 등은 그대로.
+       ③ 2줄(.pmeta): 시작일·기간 + 오른쪽 [바우처] [계약서] [예약금] [자부담] 4개 한 줄. 카드 패딩·줄 간격·카드 사이 여백을 목표 이미지 수준으로 줄입니다.
+       · [오늘]·[종료]·다른 탭과 배지 색·기능·데이터·권한은 그대로입니다. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1443,6 +1451,39 @@
     .pcard .pterm{line-height:1.2}
     .thead .psort{padding:1px 7px;line-height:1.5}
     .morebtn{padding:7px 10px}
+    /* ══ v80.8 (2026-12-31 순희 님 지시 17:01·17:02): [예정] 탭 산모 카드 2줄 컴팩트 ═══════════════════════════
+       · 1줄(.ptop): 산모명 — 관리사 + 오른쪽 [유형(S열 결합)] [주민번호 없음] (flex 나란히 · 겹침 없음)
+       · 2줄(.pmeta): 시작일·기간 + 오른쪽 [바우처] [계약서] [예약금] [자부담] 4개 한 줄
+       · 카드 패딩 10/12/9 → 7/10/8 · 줄 간격 4 → 2 · 카드 사이 8 → 6 · 모서리 15 → 14 로 줄여 한 화면에 더 많은 카드.
+       · 색 규칙(.ok 민트 / .wait 앰버 / .rrnmiss 빨강)과 [오늘]·[종료] 탭은 건드리지 않습니다. */
+    .pcard{padding:7px 10px 8px;margin:0 0 6px;border-radius:14px}
+    .pcard .ptop{display:flex;align-items:center;gap:5px;min-width:0}
+    .pcard .ptop .pws{flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:5px}
+    .pcard .ptop .pname{flex:0 0 60px;min-width:0;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .pcard .ptop .pline{flex:1 1 8px;min-width:8px}
+    .pcard .ptop .pcarewrap{flex:0 1 auto;min-width:0;overflow:hidden}
+    .pcard .ptop .pname,.pcard .ptop .pcare{padding:0;line-height:1.25}
+    .pcard .ptop .ptype{flex:0 0 auto;min-width:0;margin-left:auto;flex-wrap:nowrap;gap:3px;justify-content:flex-end}
+    .pcard .pmeta{margin-top:2px;gap:0}
+    .pcard .pmetarow{gap:4px}
+    .pcard .pterm{flex:0 0 auto;line-height:1.2}
+    .pcard .pmetarow .pbadges{flex:1 1 auto;min-width:0;margin-left:auto;gap:3px;justify-content:flex-end}
+    /* 폰 폭 배지 치수 — 목표 이미지(4:43)처럼 배지 여백을 조금 더 줄여 390px은 여유있게, 360px도 2줄이 한 줄에 들어가게 */
+    @media (max-width:420px){
+      .pcard .pbadges{gap:2px 3px}
+      .pcard .pbadges .pbadge{font-size:9.5px;padding:1.5px 3.5px;letter-spacing:-.02em;min-width:40px}
+    }
+    @media (max-width:395px){
+      .pcard .pbadges{gap:2px}
+      .pcard .pbadges .pbadge{font-size:9px;letter-spacing:-.04em;padding:1.5px 3px;min-width:40px}
+    }
+    @media (max-width:380px){
+      .pcard{padding-left:8px;padding-right:8px}
+      .pcard .ptop .pname{flex-basis:56px}
+      .pcard .pterm{font-size:10.5px}
+      .pcard .pterm b{font-size:11px}
+      .pcard .pbadges .pbadge{font-size:8.5px;letter-spacing:-.04em;padding:1.5px 3px;min-width:38px}
+    }
   </style>
 </head>
 <body>
@@ -4949,6 +4990,11 @@
            (논산(예정)·계룡(예정)·세종예정·(예정) 등)는 확정이 아니므로 초록(ok) 대신
            계약서 '대기' 배지와 같은 대기색(.wait)으로 통일합니다. '예정' 없는 논산·계룡·세종·일반·대기는 기존 규칙 그대로. */
         var vk = /예정/.test(t) ? 'wait' : voucherKey_(t);
+        /* v80.7 (2026-12-31 순희 님 지시): '바우처 -' 대신 '바우처 미등록' — 값이 비었거나 없음·미등록·미신청·미정·'-' 인 경우만.
+           논산·논산(예정)·일반·대기 등 값이 있는 경우는 기존 문구 그대로입니다. */
+        if (!t || VOUCHER_NONE_RE.test(t)) {
+          return '<span class="pbadge ' + vk + '">' + esc('바우처 미등록') + '</span>';
+        }
         return '<span class="pbadge ' + vk + '">' + esc(label + ' ' + (voucherText_(t) || '-')) + '</span>';
       }
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
@@ -5748,12 +5794,19 @@
       /* v74: 예정산모 유형 — 서버가 polarisUpcoming.vtype 을 실어 주면 그 값을,
          아니면 오늘·예정·종료 자료·배정정보에서 같은 산모의 유형을 찾습니다. */
       var vtype = String(p.vtype == null ? '' : p.vtype).trim() || vtypeOf_(p.name);
-      /* v79.13: 유형 있음 · 일반 산모 → 초록(.ok), 유형 없음('-') → 연갈색(.wait). 누르면 안내문자(data-vni). */
-      var vtbCls = vtypeBadgeCls_(vtype, p.voucher);
+      if (vtype === '-') vtype = '';
+      /* v80.7 (2026-12-31 순희 님 지시): 유형 배지를 2줄 배지 묶음에서 1줄 오른쪽(주민번호 없음 자리)으로 옮기고,
+         관리현황 S열 유형구분(p.sCol — 연장/표준/단축)을 공백 1칸으로 이어 붙여 'A통합1 연장' 처럼 적습니다.
+         · 둘 다 있으면 'A통합1 연장' · 유형만 'A통합1' · S열만 '연장' · 둘 다 없으면 '유형 -'
+         · 색은 기존 규칙 그대로(vtypeBadgeCls_ — 값이 있으면 ok·일반 ok·없으면 wait), 누르면 안내문자(data-vni). */
+      var sCol = String(p.sCol == null ? '' : p.sCol).trim();
+      var typeVal = (vtype && sCol) ? (vtype + ' ' + sCol) : (vtype || sCol || '');
+      var typeTxt = typeVal || '유형 -';
+      var vtbCls = vtypeBadgeCls_(typeVal, p.voucher);
       var vnAttr = (typeof vi === 'number' && vi >= 0) ? ' data-vni="' + vi + '"' : '';
+      var typeTitle = '관리현황 J열 바우처유형' + (sCol ? ' · S열 유형구분 ' + sCol : '') + (canVtypeNotice_() ? ' · 눌러서 안내문자 보기' : '');
       var typeBadge = '<button type="button" class="pbadge vtypebadge ' + vtbCls + '"' + vnAttr +
-        ' title="' + esc('관리현황 J열 바우처유형' + (canVtypeNotice_() ? ' · 눌러서 안내문자 보기' : '')) + '">' +
-        esc('유형 ' + (vtype || '-')) + '</button>';
+        ' title="' + esc(typeTitle) + '">' + esc(typeTxt) + '</button>';
       var cardBadge = (!works.length && cards.length)
         ? '<span class="pbadge none" title="카드 건 — 실근무 관리사가 아닙니다">' + esc(cards.join(' · ')) + '</span>'
         : '';
@@ -5766,21 +5819,25 @@
       var rrnBadge = (p.hasRrn === false && !generalMom)
         ? '<span class="pbadge rrnmiss" title="산모정보에 주민등록번호 13자리가 없어 전자바우처 조회가 되지 않습니다">주민번호 없음</span>'
         : '';
+      /* v80.7 (2026-12-31 순희 님 지시 17:01·17:02): 2줄 컴팩트 — 1줄: 산모명 — 관리사 ··· [유형(S열 결합)] [주민번호 없음],
+         2줄: 시작일·기간 ··· [바우처] [계약서] [예약금] [자부담]. (카드 건 배지는 2줄 배지 맨 앞 · 기존과 같음) */
       return '<div class="pcard">' +
-        '<div class="pws">' +
-          '<span class="pname">' + esc(p.name) + '</span>' +
-          '<span class="pline"></span>' +
-          '<span class="pcarewrap">' + chips + '</span>' +
+        '<div class="ptop">' +
+          '<div class="pws">' +
+            '<span class="pname">' + esc(p.name) + '</span>' +
+            '<span class="pline"></span>' +
+            '<span class="pcarewrap">' + chips + '</span>' +
+          '</div>' +
+          '<span class="pbadges ptype">' + typeBadge + rrnBadge + '</span>' +
         '</div>' +
         '<div class="pmeta">' +
           '<div class="pmetarow">' +
             '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
-            rrnBadge +
+            '<span class="pbadges">' + cardBadge +
+              pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
+              pBadge_('자부담', p.selfPay) +
+            '</span>' +
           '</div>' +
-          '<span class="pbadges">' + typeBadge + cardBadge +
-            pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
-            pBadge_('자부담', p.selfPay) +
-          '</span>' +
         '</div>' +
       '</div>';
     }
@@ -8524,7 +8581,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.7';
+    var APP_VER = 'v80.8';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
