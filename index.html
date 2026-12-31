@@ -20,6 +20,13 @@
        관리사 변경(O열) 또는 시작일 변경(F열) · I열 확정 지사(논산/계룡 정확히 일치) · 기존 O열 매칭됨 · 수정 건만.
        종료일·진행현황·바우처·카드만·지역/성명 변경, O열 빈칸→최초배정, I열 (예정)/세종/일반/빈칸, 신규·취소·삭제는 박스에서 빠집니다
        (원본 _캘린더동기화로그 기록은 그대로 — 감사 추적 보존 · 백엔드 웹앱.gs 변경 없음). 0건이면 배너 자체를 숨깁니다. -->
+  <!-- v80.5 (2026-12-31 순희 님 지시: "및에 두 카테고리는 설정으로 옮기고 문자보내기는 자동문자로 넘겨"):
+       종료 화면(홈 > 종료) 맨 아래에 있던 두 카테고리를 설정 탭으로, 전체 관리사 문자 보내기를 자동문자 탭으로 옮깁니다.
+       · '⚙️ 자동화 ON/OFF' · '🔗 연동 ON/OFF' 카드 → [설정] 바텀시트(새로고침·잠금/권한 변경 아래). 관리자만 보입니다(그대로).
+         설정 시트를 열 때 action:'getAutomations' 로 목록을 받습니다(기존 60초 캐시·toggleAutomation 그대로).
+       · '👥 전체 관리사' 카드([열기] 명단·검색·[📮 일괄 문자 보내기]) → [자동문자] 탭(예약 문자 관리) 맨 위. 관리자만 보입니다(그대로).
+         자동문자 탭에서 연 일괄 문자 시트를 닫으면 예약 문자 관리 페이지로 돌아옵니다.
+       · 종료 화면은 요약(어제 카드체크) + 종료 서류만. 기능·이벤트·API·권한·다른 탭은 그대로입니다. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1328,6 +1335,12 @@
     .stgo{flex:0 0 auto;color:#C3B6A6;font-size:20px;line-height:1}
     .stfoot{margin:14px 2px 0;font-size:11.5px;color:#9A9186}
     .stfoot b{color:#2D7366;font-weight:800}
+    /* ══ v80.5 (2026-12-31 순희 님 지시): '👥 전체 관리사' → 자동문자 탭 · '⚙️ 자동화 ON/OFF'·'🔗 연동 ON/OFF' → 설정 탭
+       · 바텀시트 안으로 들어온 카드의 좌우 여백을 시트 패딩(16px)에 맞추고, 자동문자 페이지의 '예약 문자 관리' 소제목을 둡니다. */
+    .sheetbox .cgsec{margin:2px 0 12px}
+    .sheetbox .autosec{margin:12px 0 10px}
+    .sheetbox .autosec.linksec{margin-top:0}
+    .sheetbox h2.subh2{font-size:14px;margin:14px 0 2px;padding-top:12px;border-top:1px solid #F1E9DF}
     /* 하단 고정 내비게이션 5탭 (v80.0 #88204) — 반투명 흰 바 + 얇은 상단 테두리 + safe-area */
     .bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;
       background:rgba(255,253,250,.94);-webkit-backdrop-filter:saturate(1.2) blur(10px);backdrop-filter:saturate(1.2) blur(10px);
@@ -3657,7 +3670,10 @@
       else if (MG.remote.loading) remoteNote = '<div class="mgpnote" id="mgRemoteNote">원격 예약 큐를 불러오는 중…</div>';
       else if (!MG.remote.ok && MG.remote.error) remoteNote = '<div class="mgpnote warn" id="mgRemoteNote">원격 예약 큐: ' + esc(MG.remote.error) + '</div>';
       box.innerHTML =
-        '<h2>⏰ 예약 문자 관리</h2>' +
+        '<h2>💬 자동문자</h2>' +
+        '<div class="meta">단체 문자 발송과 예약된 문자를 한 곳에서 보고 관리합니다.</div>' +
+        cgSectionHtml_() +   /* v80.5: 종료 화면에서 옮겨 온 '👥 전체 관리사' 카드 — 관리자만 그려집니다(cgSectionHtml_ 안에서 권한 확인) */
+        '<h2 class="subh2">⏰ 예약 문자 관리</h2>' +
         '<div class="meta">이 기기의 로컬 예약과 원격 문자 예약 큐(문자예약큐)를 한 곳에서 보고 관리합니다.</div>' +
         mgRemotePanelHtml_() +
         remoteNote +
@@ -3823,13 +3839,14 @@
        "관리사는 매번 추가되니까 일회성으로 받아오면 안돼 / 시트에 직접 연결하는 방법을 찾아"
        · 명단은 서버 loadAll(오늘현황_웹앱 v72) 루트의 allCaregivers[{name, phone, jisa, status, working}]를 그대로 씁니다.
          (loadAll 마다 '관리사총인원리스트' 탭 실시간 직결 — 정적 배열·하드코딩 없음. 관리자 응답에만 값, viewer 는 [])
-       · 섹션은 관리자(isAdmin_)에게만 — [종료] 탭 종료 서류 아래, 자동화 ON/OFF 위.
+       · 섹션은 관리자(isAdmin_)에게만 — v80.5 부터 [종료] 탭이 아니라 [자동문자] 탭(schedPagePaint_) 맨 위에 그립니다(순희 님 지시).
        · 기본은 접힌 카드 — 헤더에 인원·근무·번호있음 요약, [열기/닫기], [📮 일괄 문자 보내기].
        · 펼치면 검색·상태 칩·지사 칩(동적)·줄마다 이름·지역·상태 배지·전화번호·[📞]/[💬].
        · 단체 문자 시트는 기존 [오늘]/[기타] 시트의 안전장치·브리지(window.GaonnuriSms.confirmBatch)를 그대로 쓰고,
          문구는 전용 localStorage 키(gn_cg_msg_v1)에만 저장합니다.
        · 발송 키 'cg:bulk:YYYY-MM-DD'·단건 'cg:single' 은 edu:* 가 아니므로 markEduSmsSent 를 부르지 않습니다. */
     var CG_OPEN = false;          // 기본 접힘
+    var CG_BACK_SCHED = false;    // v80.5: 자동문자 탭에서 연 전체 관리사 일괄 문자 시트 → 닫으면 예약 문자 관리 페이지로 돌아감
     var CG_Q = '';                // 검색어
     var CG_SF = 'all';            // 상태 필터
     var CG_JF = 'all';            // 지사 필터
@@ -4124,7 +4141,7 @@
         smsRoundBarHtml_('cg', c.sent) +   // v79.7: 현재 회차 바 + [새 발송 시작] + [🕘 발송 이력]
         smsRoundHistHtml_('cg') +          // v79.7: 최근 발송 회차 목록(집계만)
         schedListHtml_('cg') +             // v79.10: 예약 발송 목록(대기·최근)
-        '<div class="meta">[종료] 탭 전체 관리사 · 전체 ' + c.all + '명 · 미발송 ' + c.unsent +
+        '<div class="meta">자동문자 · 전체 관리사 · 전체 ' + c.all + '명 · 미발송 ' + c.unsent +
           ' · 발송 완료 ' + c.sent + (c.excl ? ' · 퇴사·미계약 ' + c.excl : '') +
           (c.dup ? ' · 중복 ' + c.dup : '') + (c.bad ? ' · 번호 없음/오류 ' + c.bad : '') + '</div>' +
         '<div class="smactions">' +
@@ -4175,6 +4192,7 @@
     function openCgSmsSheet_() {
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
       if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      CG_BACK_SCHED = (BNAV_ON === 'sms');   // v80.5: 자동문자 탭에서 열었으면 닫을 때 예약 문자 관리 페이지로
       CG_SMS_BUSY = false; SMS_WARN = null;
       SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
       SMS_KIT_UI.cg.lib = false; SMS_KIT_UI.cg.hist = false; SMS_KIT_UI.cg.loaded = '';
@@ -4635,7 +4653,7 @@
       var html = '';
       if (VIEW.isPast) {
         // v30.1: 총 인원 요약 카드는 유지, 종료 서류는 v23~v26 상세 목록으로 복구 (예찬님 지시)
-        html = endSumHtml(data) + closeDocsHtml(data) + cgSectionHtml_() + autoSectionHtml();   // v34: 맨 아래 자동화 ON/OFF (관리자만) · v79.6: 그 위에 '👥 전체 관리사'(관리자만)
+        html = endSumHtml(data) + closeDocsHtml(data);   // v80.5: '👥 전체 관리사' → 자동문자 탭 · '자동화 ON/OFF'·'연동 ON/OFF' → 설정 탭으로 이동
       } else if (VIEW.isFuture) {
         // v30.1: 시작 예정 · 계속 진행 인원 요약은 유지, 교육대기는 v29 상세 카드로 복구 (예찬님 지시)
         // v31: 요약 카드 아래에 폴라리스 통합시트 예정 산모 목록, 교육대기는 맨 뒤 (예찬님 지시)
@@ -4696,7 +4714,7 @@
       // v79: [오늘] 맨 아래 한 카드 — '📮 문자 발송' 막대 + '문자 안내 문구'
       var smsCard = document.getElementById('smscard');
       if (smsCard && mboxEarly) smsCard.appendChild(mboxEarly);
-      if (VIEW.isPast && isAdmin_()) loadAutomations(false);   // v34: 자동화 ON/OFF 는 이때만 따로 받습니다
+      // v80.5: 자동화·연동 스위치는 [설정] 탭을 열 때 loadAutomations 로 받습니다(종료 화면에서는 받지 않음)
       var cEl = document.getElementById('count');
       if (VIEW.isToday) { updateCount(); paintDays_(); }
       else if (cEl) cEl.innerHTML = VIEW.isPast
@@ -7959,7 +7977,7 @@
     }
     /* ══ v34: [종료] 탭 하단 자동화 ON/OFF ══════════════════════════
        · 관리자 PIN 일 때만 그립니다. (보기 전용에는 목록 자체를 내려보내지 않습니다)
-       · 첫 화면(loadAll)에는 넣지 않고, [종료] 탭을 열 때 action:'getAutomations' 로 따로 받습니다.
+       · 첫 화면(loadAll)에는 넣지 않고, v80.5 부터는 [설정] 탭(openSettingsSheet_)을 열 때 action:'getAutomations' 로 따로 받습니다(그 전에는 [종료] 탭).
        · 토글은 action:'toggleAutomation' — 서버가 관리자 PIN 인지 다시 확인합니다.
        v56 (2026-12-05 예찬님 "토글은 오늘앱에 종료탭 하단에 넣어놔"):
        캘린더 연동(calendar_sync)·시트간 연동(sheet_sync) 은 자동화 목록에서 빼서
@@ -8028,7 +8046,7 @@
         paintAutos();
       }, function () {
         AUTOS_BUSY = false;
-        autoError_('연결하지 못했어요', '잠시 후 [종료] 탭을 다시 열어 주세요.');
+        autoError_('연결하지 못했어요', '잠시 후 [설정] 탭을 다시 열어 주세요.');
       });
     }
 
@@ -8459,12 +8477,12 @@
     var BNAV_ON = 'home';
     /* v80.2 (#88383): 전자계약·급여명세는 오늘앱 안의 iframe 패널로 엽니다(같은 출처 · 하단바 유지 · 무재로그인) */
     var BNAV_URL = {
-      esign: 'esign/admin.html?embed=1&v=803',
-      payslip: 'payslip/?embed=1&v=803'
+      esign: 'esign/admin.html?embed=1&v=805',
+      payslip: 'payslip/?embed=1&v=805'
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.4';
+    var APP_VER = 'v80.5';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
@@ -8536,6 +8554,7 @@
     }
     function bnavClick_(key) {
       if (!PIN) return;
+      CG_BACK_SCHED = false;   // v80.5: 하단 탭으로 이동할 때는 모달을 그대로 닫습니다(자동문자 페이지로 되돌리지 않음)
       if (key === 'home') {
         if (MODAL) closeModal();
         bnavHome_();
@@ -8575,19 +8594,24 @@
           '<button type="button" class="strow" id="stRefresh"><span class="stico">↻</span><span class="sttx"><b>새로고침</b><small>시트에서 최신 현황을 다시 불러옵니다</small></span><span class="stgo">›</span></button>' +
           '<button type="button" class="strow" id="stLock"><span class="stico">🔒</span><span class="sttx"><b>잠금 / 권한 변경</b><small>잠그고 다른 비밀번호로 다시 로그인합니다</small></span><span class="stgo">›</span></button>' +
         '</div>' +
+        autoSectionHtml() +   /* v80.5: 종료 화면에서 옮겨 온 '⚙️ 자동화 ON/OFF'·'🔗 연동 ON/OFF' — 관리자만(autoSectionHtml 안에서 권한 확인) */
         '<div class="stfoot">현재 버전 <b>' + esc(APP_VER) + '</b></div>' +
         '<div class="actions"><button class="btn" id="closeModal">닫기</button></div>';
       document.getElementById('modal').classList.add('open');
+      if (isAdmin_()) loadAutomations(false);   // v80.5: 설정 시트를 열 때 자동화·연동 목록을 받아 그립니다(60초 캐시)
     }
 
     function closeModal() {
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
       try { if (MODAL && MODAL.kind === 'cgsms') cgSmsTplAutoSave_(true); } catch (e1) {}   // v79.6: 전체 관리사 단체 문자 문구도 저장
       if (SCHED_EDIT_ID) { try { schedEditCancel_(); } catch (e2) {} }   // v79.10: 수정 중 닫으면 문구·상태 되돌림
+      var backSched = !!(MODAL && MODAL.kind === 'cgsms' && CG_BACK_SCHED);   // v80.5: 자동문자 탭에서 연 일괄 문자 시트 → 자동문자 페이지로
+      CG_BACK_SCHED = false;
       MODAL = null;
       SMS_WARN = null;
       SCHED_BUSY = false;
       VN_BUSY = false;   // v79.13: 유형 안내문자 발송 대기 해제
+      if (backSched) { openSchedPage_(); return; }   // v80.5: 자동문자 탭 유지(하단 탭도 '자동문자' 그대로)
       document.getElementById('modal').classList.remove('open');
       if (BNAV_ON !== 'home') bnavSet_('home');   // v80.0: 모달을 닫으면 하단 탭은 홈으로
     }
