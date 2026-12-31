@@ -251,3 +251,36 @@ button[disabled]{opacity:.55;cursor:default}
 /* v3.7 (2026-12-31): 오늘현황 하단탭 내장(embed=1) — 중복된 '돌아가기' 링크 숨김(하단바는 오늘현황 것이 항상 보임) */
 html.embed .gate-foot a{display:none}
 html.embed .bar2 > a[href="../"]{display:none}
+
+/* ── v3.9 (2026-12-31): 관리자 복사 이력 화면 · 빈 양식 분기 ── */
+.admTabs{position:sticky;top:0;z-index:40;display:flex;gap:6px;align-items:center;padding:8px 0 7px;
+  background:rgba(246,241,236,.98);border-bottom:1px solid var(--line)}
+.vtab{flex:1 1 0;min-width:0;border:1.5px solid var(--line);background:#fff;color:var(--sub);border-radius:10px;
+  padding:9px 4px;font-size:12.5px;font-weight:700;letter-spacing:-.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vtab.on{background:var(--brand);border-color:var(--brand);color:#fff}
+.vlock{flex:0 0 auto;height:36px;border:1px solid var(--line);background:#fff;border-radius:10px;padding:0 11px;
+  font-size:12.5px;font-weight:600;color:#6f6259}
+html.adm .bar{top:47px}
+.copyLogs{padding:10px 0 24px}
+.clHead{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 6px}
+.clHead h2{margin:0;font-size:16.5px;letter-spacing:-.3px}
+.clSub{margin:0 2px 10px;font-size:11.5px;color:var(--sub);line-height:1.5;word-break:keep-all}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 1px 8px}
+.chip{flex:0 0 auto;border:1px solid var(--line);background:#fff;color:var(--sub);border-radius:999px;
+  padding:7px 11px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.on{background:var(--peach);border-color:var(--brand2);color:var(--brand)}
+.clSum{margin:0 3px 8px;font-size:11.5px;color:#96735c}
+.clSum:empty{display:none}
+.logList{display:flex;flex-direction:column;gap:8px}
+.lrow{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;box-shadow:0 1px 4px rgba(120,90,70,.04)}
+.lrow .l1{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.lactor{font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 7px;letter-spacing:-.1px}
+.lactor.a-admin{background:#f6e3d8;color:#8c4a2a}
+.lactor.a-general{background:#e2ecf5;color:#2c5b85}
+.lactor.a-hold{background:#efe6f5;color:#6a4189}
+.lop{font-size:11.5px;font-weight:700;color:var(--brand)}
+.ltime{margin-left:auto;font-size:11px;color:#a58c7a;font-variant-numeric:tabular-nums}
+.lname{font-size:14.5px;font-weight:800;color:var(--ink)}
+.lmeta{font-size:11.5px;color:var(--sub);line-height:1.5;margin-top:2px;word-break:keep-all}
+.lamt{font-size:12px;font-weight:700;color:#6f6259;margin-top:3px;font-variant-numeric:tabular-nums}
+

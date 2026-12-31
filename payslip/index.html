@@ -12,7 +12,7 @@
 <meta property="og:url" content="https://inuricompany-sudo.github.io/gaonnuri-today/payslip/">
 <meta name="theme-color" content="#f7efe9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Ctext y='32' font-size='32'%3E%F0%9F%A7%BE%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="payslip.css?v=31">
+<link rel="stylesheet" href="payslip.css?v=32">
 </head>
 <body>
 
@@ -34,8 +34,15 @@
 <!-- ─────────────── 본문 ─────────────── -->
 <div id="app" class="app hidden">
 
+  <!-- v3.9 (2026-12-31): 관리자(admin) 전용 화면 전환 — 기본은 「복사 이력」, 필요할 때 「명세서 작성」 -->
+  <nav id="admTabs" class="admTabs hidden" aria-label="관리자 화면 전환">
+    <button type="button" id="admTabLogs" class="vtab on" data-view="logs">📋 복사 이력</button>
+    <button type="button" id="admTabEdit" class="vtab" data-view="edit">🧾 명세서 작성</button>
+    <button type="button" id="admLock" class="vlock" title="잠금">잠금</button>
+  </nav>
+
   <!-- 상단 미니 바 (관리사 · 귀속월 · 불러오기 / 이력·새로·잠금) -->
-  <header class="bar">
+  <header class="bar" id="topBar">
     <div class="bar1">
       <span class="logo" aria-hidden="true">🧾</span>
       <input id="f-name" class="nameIn" list="adminList" placeholder="관리사 성명" autocomplete="off" aria-label="관리사 성명">
@@ -53,7 +60,24 @@
 
   <div id="offlineBar" class="banner hidden">서버에 연결하지 못했습니다 — 명세서 만들기·이미지 저장은 되지만 <b>근무표 불러오기·이력 저장은 안 됩니다.</b></div>
 
-  <main class="stage">
+  <!-- v3.9: 급여명세서 복사 이력 (관리자 전용) — 어떤 로그인(admin/general/hold)에서 언제 어떤 명세서를 복사·공유·저장했는지 -->
+  <section id="copyLogs" class="copyLogs hidden" aria-label="급여명세서 복사 이력">
+    <div class="clHead">
+      <h2>📋 급여명세서 복사 이력</h2>
+      <button type="button" id="btnLogsRefresh" class="mini">새로고침</button>
+    </div>
+    <p class="clSub">어떤 로그인(<b>admin</b> · <b>general</b> · <b>hold</b>)에서 언제 어떤 명세서를 복사·공유·저장했는지 <b>최신 200건</b>입니다.</p>
+    <div id="logChips" class="chips" aria-label="로그인 구분 필터">
+      <button type="button" class="chip on" data-actor="all">전체</button>
+      <button type="button" class="chip" data-actor="admin">관리자(admin)</button>
+      <button type="button" class="chip" data-actor="general">일반(general)</button>
+      <button type="button" class="chip" data-actor="hold">보류(hold)</button>
+    </div>
+    <p class="clSum" id="logSum"></p>
+    <div id="logList" class="logList"></div>
+  </section>
+
+  <main class="stage" id="slipStage">
     <div class="tipRow">
       <span class="tip">값을 눌러 고칩니다 · 회색 글씨는 산모별 내역</span>
     </div>
@@ -205,6 +229,6 @@
 
 <script src="vendor/html2canvas.min.js"></script>
 <!-- v3.5: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
-<script src="payslip.js?v=42"></script>
+<script src="payslip.js?v=43"></script>
 </body>
 </html>
