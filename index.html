@@ -6569,7 +6569,12 @@
     }, { passive: true });
 
     document.addEventListener('touchend', function (ev) {
-      if (!SW.on) return;
+      if (!SW.on) {
+        /* v80.10: 두 손가락 등으로 스와이프가 중간에 끊겨 #list 에 인라인 transform 이 남았으면 제자리로 되돌립니다 */
+        var le0 = listEl_();
+        if (le0 && le0.style.transform && !SLIDE_BUSY) slideBack_();
+        return;
+      }
       SW.on = false;
       var t = ev.changedTouches && ev.changedTouches[0];
       if (!t) { slideBack_(); return; }
