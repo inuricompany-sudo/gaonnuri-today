@@ -5,6 +5,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>가온누리 오늘 현황</title>
+  <!-- v80.0 (2026-12-31 이예찬 님 지시 — #88192·#88204·#88215·#88226): 따뜻한 코랄·아이보리 리뉴얼 + 하단 고정 5탭(홈·자동문자발송·전자계약·급여명세·설정)
+       HTML/CSS 위주 · 외부/래스터 이미지 없음(그라데이션·그림자 + 최소 인라인 SVG) · 백엔드(웹앱.gs) 그대로 · 기능·데이터·권한 100% 유지 -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1055,6 +1057,279 @@
       .morefade,.rowin{animation:none !important}
       .daynav .dbtn,.daynav .dbtn:active{transition:none;transform:none}
     }
+
+    /* ══ v80.0 (2026-12-31 이예찬 님 지시 — #88192·#88204·#88215·#88226): 따뜻한 코랄·아이보리 리뉴얼 ══════════
+       · 시안 그대로 — 아이보리 배경(#FBF7F2) · 코랄 활성 탭(#FFA18B→#F67A62) · 딥틸 카운터/완료 배지(#358476/#E1F2EE)
+         · 샌드 대기 배지(#FCECD1/#94601A) · 연베이지 비활성(#F2ECE4) · 화이트 카드 + 따뜻한 얇은 테두리(#EDE5DC)
+       · 외부·래스터 이미지 없음: 그라데이션·그림자·모서리는 순수 CSS, 도넛 링·제목 로고·하단 5탭 아이콘은 최소 인라인 SVG.
+       · HTML/CSS 위주 · 백엔드(웹앱.gs) 그대로 · 기능·데이터·권한(viewer/viewer_hold/admin) 100% 유지.
+       · v79.15~v79.19 규칙(탭별 날짜·캘린더 변경 배너·예정 카드 5배지 한 줄·주민번호 없음 위치·(예정) 대기색)은 폭·크기 조정 없이 색만 바꿉니다. */
+    html,body{background:#FBF7F2;color:#2B2118}
+    header{padding:14px 14px 8px}
+    h1{margin:0 0 11px;font-size:18px;letter-spacing:-.02em;color:#2B2118;display:flex;align-items:center;gap:8px;font-weight:800}
+    h1 .hlogo{width:32px;height:32px;flex:0 0 auto;display:block;margin-left:-3px}
+    .rolebadge{font-size:11px;font-weight:800;border-radius:9px;padding:2px 8px;line-height:1.5}
+    .rolebadge.admin{color:#2D7366;background:#E1F2EE;border-color:#BDE2D8}
+    .rolebadge.viewer{color:#94601A;background:#FCECD1;border-color:#F0DBB4}
+    .sub{font-size:13.5px;color:#4E453C;font-weight:700;gap:8px;align-items:center}
+    .sub #dateLabel{font-size:14px;font-weight:800;color:#4A4037;letter-spacing:-.01em}
+    .count{color:#2B2118;font-weight:800;font-size:13.5px}
+    .count .plus{color:#E96D56;font-weight:800;margin-left:2px}
+    /* 상단 3탭 — 둥근 필: 활성 코랄 그라데이션 + 흰 글씨 + 코랄 그림자 / 비활성 연베이지 */
+    .daynav{display:flex;gap:8px;margin:2px 10px 11px}
+    .daynav .dbtn{padding:10px 2px;border-radius:13px;border:1px solid #EFE5D9;background:#F2ECE4;box-shadow:none;color:#78695A}
+    .daynav .dbtn .dt{font-size:14px;font-weight:800;color:#78695A;letter-spacing:-.01em}
+    .daynav .dbtn.on{background:linear-gradient(180deg,#FFA18B 0%,#F67A62 100%);border-color:#F58C76;
+      box-shadow:0 4px 11px rgba(233,109,86,.30),inset 0 1px 0 rgba(255,255,255,.42)}
+    .daynav .dbtn.on .dt{color:#fff}
+    /* 요약 카드 — 화이트→연피치 그라데이션 · 큰 딥틸 카운터 + 도넛 링 · 지급보류 합산은 코랄 */
+    .sumcard{background:#fff;border:1px solid #EDE5DC;border-radius:16px;padding:14px 16px 13px;margin:0 10px 9px;
+      box-shadow:0 1px 4px rgba(140,100,70,.06)}
+    .sumcard.green,.sumcard.amber,.sumcard.edu{background:linear-gradient(100deg,#F1FAF7 0%,#FDF8F3 46%,#FCEBE1 100%);
+      border-color:#F3D8CA;box-shadow:0 3px 12px rgba(214,130,100,.10)}
+    .sumcard .sttl{font-size:13px;font-weight:800;color:#2C5D53;letter-spacing:-.01em}
+    .sumcard.edu .sttl{color:#2D7366}
+    .sumcard .sttl .hint{color:#9A9186}
+    .sumbig{display:flex;align-items:center;gap:1px;margin-top:3px}
+    .sumbig b{font-size:38px;line-height:1.02;font-weight:800;color:#358476;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+    .sumbig span{font-size:16px;font-weight:700;color:#7B908B}
+    .sumbig .ring{flex:0 0 auto;margin-left:8px;display:block}
+    .sumsub{margin-top:8px;font-size:12.5px;color:#6D655B;font-weight:600;line-height:1.45}
+    .sumhold{color:#4A4038;font-weight:600;padding-top:0}
+    .sumhold .holdline.htot{margin-top:2px;color:#DD6450;font-weight:800;font-size:clamp(10.5px,3.35vw,12.5px)}
+    .sumhold .holdline.hupd{color:#9C9388}
+    .sumline{border-top-color:#F0E8DF}
+    .sumline .snm{color:#4A4038;font-weight:700}
+    .snum{color:#358476;font-weight:800}
+    .snum.miss{color:#DD6450}
+    /* 섹션 머리말 */
+    .tsec{margin:14px 10px 4px;padding-top:12px;border-top:1px dashed #E7DCD0}
+    .thead{margin:0 2px 8px}
+    .thead .ttl{font-size:13px;font-weight:800;color:#7B4A3A;letter-spacing:-.01em}
+    .thead .ttl.green{color:#7B4A3A}
+    .thead .ttl.polaris{color:#2D7366}
+    .thead .ttl.edu{color:#3F6076}
+    .thead .ttl.ask{color:#94601A}
+    .thead .tsub{font-size:11px;color:#9C9388;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    /* [오늘] 줄 카드 */
+    .row{background:#fff;border:1px solid #EDE5DC;border-radius:14px;box-shadow:0 1px 3px rgba(140,100,70,.05);
+      padding:9px 10px;margin:0 10px 8px}
+    .row.next{background:#FEF8F1;border-color:#F0E2CE;margin:0 0 8px}
+    .line,.cdws .cdline,.pcard .pline{background:#DCD0C2}
+    .mother{color:#2B2118;font-weight:700}
+    .mother.end{color:#D9534A}
+    .mother.s-miss{color:#D2453B}
+    .mother.s-sent{color:#9E3A31}
+    .care{color:#332B23;font-weight:700}
+    .care.bad{color:#D2453B}
+    .care .dot{color:#D2453B}
+    .sms{border-color:#EADFD3;border-radius:9px;background:#FFFDFB}
+    .sms.sent{background:#E1F2EE;border-color:#8FCBBE}
+    .chk .mark{border-color:#D8CBBE;border-radius:8px;color:transparent}
+    .chk input:checked + .mark{background:#358476;border-color:#358476;color:#fff}
+    .chk.fixed .mark{background:#358476;border-color:#358476;color:#fff}
+    .days{color:#8C8277}
+    .enddate{background:#F1ECE5;border-color:#E2D8CB;color:#7A7064}
+    .vtag.ok{background:#E1F2EE;color:#2D7366}
+    .vtag.wait{background:#FCECD1;color:#94601A}
+    .vtag.none{background:#F0EAE1;color:#8B8175}
+    .bg.none{background:#F2EBDD;color:#6E6152}
+    .vbadge.ok{background:#E1F2EE;color:#2D7366;border-color:#BDE2D8}
+    .vbadge.wait{background:#FCECD1;color:#94601A;border-color:#F0DBB4}
+    .vtype{background:#EAF0F3;color:#3F6076;border-color:#D5E0E7}
+    /* 종료 · 예정 카드 */
+    .cdrow{background:#fff;border:1px solid #EDE5DC;border-radius:15px;box-shadow:0 1px 3px rgba(140,100,70,.05);
+      padding:12px 12px 11px;margin:0 0 9px}
+    .cdrow.today{background:#FFF9F3;border-color:#F2DCCB}
+    .cdws .cm{color:#2B2118;font-weight:700}
+    .cdws .cdcare{color:#332B23;font-weight:700}
+    .cdtop .cm{color:#2B2118;font-weight:700}
+    .cdmeta .cdt{color:#5F574E;font-weight:600}
+    .cdmeta .bg{border-radius:7px}
+    .cdue{background:#FCECD1;color:#94601A;border-radius:7px}
+    .cdvx{background:#FDF6EA;border-color:#F1E1C8;color:#94601A}
+    .cdnx{color:#9A9186}
+    .payico{opacity:.55}
+    .pcard{background:#fff;border:1px solid #EDE5DC;border-radius:15px;box-shadow:0 1px 3px rgba(140,100,70,.05);
+      padding:10px 10px 10px;margin:0 0 9px}
+    .pcard .pname{color:#2B2118;font-weight:700}
+    .pcard .pcare{color:#332B23;font-weight:700}
+    .pcard .pcare.miss{color:#94601A;background:#FCECD1;border-color:#F0DBB4}
+    .pcard .pcare.miss .mt{color:#94601A}
+    .pcard .pterm{color:#948B80}
+    .pcard .pterm b{color:#4B433A}
+    /* v79.19: 폭·글자 크기는 그대로 두고 색만 교체 */
+    .pbadge.ok{background:#E1F2EE;color:#2D7366}
+    .pbadge.wait{background:#FCECD1;color:#94601A}
+    .pbadge.none{background:#F0EAE1;color:#8B8175}
+    .pbadge.rrnmiss{background:#FBE3E0;color:#B3473C;box-shadow:inset 0 0 0 1px #E99A92}
+    .psort{color:#2D7366;background:#E1F2EE;border-color:#BDE2D8}
+    /* 배지(보건소메일·종료안내문·일반산모 제외 등) */
+    .bg.ok{background:#E1F2EE;color:#2D7366}
+    .bg.miss{background:#FBE3E0;color:#B3473C}
+    .bg.wait{background:#FCECD1;color:#94601A}
+    /* 더보기 · 목록 */
+    .morebtn{border:1px dashed #E0D3C3;background:#FBF5EE;color:#2D7366;border-radius:12px}
+    .morebtn .mn{color:#9A9186}
+    .morebtn .mup{color:#6B6157}
+    .morebtn:active{background:#F3E9DE}
+    .empty{color:#9A9186}
+    /* 교육·문의 */
+    .edurow,.askrow{background:#fff;border:1px solid #EDE5DC;border-radius:13px;padding:9px 12px;margin:0 0 7px;
+      box-shadow:0 1px 3px rgba(140,100,70,.04)}
+    .edurow .ename,.askrow .aname{color:#2B2118}
+    .edurow .ejisa,.askrow .anote{color:#948B80}
+    .edurow .edoc{color:#2D7366}
+    .edurow .edoc.bad{color:#B3473C}
+    .qbtn{border-color:#EADFD3;border-radius:9px;background:#FFFDFB}
+    .qbtn:active{background:#F7EFE7}
+    .edubar .ebtn{color:#2D7366;background:#E1F2EE;border-color:#BDE2D8}
+    .edubar .ebtn:active{background:#D3EBE4}
+    .edubar .ebtn.on{background:#358476;border-color:#358476;color:#fff}
+    .edubar .esum{color:#94601A;background:#FCECD1}
+    .edunote{color:#9A9186}
+    .edupanel{background:#FDF8F2;border-color:#F0E2D1}
+    .edupanel .pttl{color:#7B4A3A}
+    .edumrow input[type=date],.edupanel textarea.edumsg{border-color:#EADFD3}
+    .nextbadge{background:#FCECD1;color:#94601A}
+    .nextbadge.edu{background:#E8F0F3;color:#3F6076}
+    .nextbadge.ask{background:#FCECD1;color:#94601A}
+    .row.next.edu{background:#F8FAFC;border-color:#DFE6EC}
+    .row.next.edu .line{background:#DFE6EC}
+    .tnames .tn{color:#4A4038}
+    .row.next .mother{color:#4A4038}
+    /* 발송 상태 배지 */
+    .smsbadge{border-color:#EADFD3;border-radius:7px}
+    .smsbadge.sent{background:#E1F2EE;border-color:#9BD2C6;color:#2D7366}
+    .smsbadge.unsent{background:#FCECD1;border-color:#EED8AE;color:#94601A}
+    .smsbadge.scheduled{background:#EAF0F6;border-color:#C9D9EA;color:#3D5E7C}
+    .smsbadge.failed{background:#FBE3E0;border-color:#EDB3AD;color:#B3473C}
+    .smsbadge.dup{background:#FCECD1;border-color:#EED8AE;color:#94601A}
+    /* [오늘] 📅 캘린더 변경 배너 — 따뜻한 톤 */
+    .calchg{background:linear-gradient(100deg,#FFFBF6 0%,#FDF1E9 100%);border:1px solid #F1DCCB;border-radius:16px;
+      box-shadow:0 1px 4px rgba(140,100,70,.05);margin:0 10px 10px}
+    .calchg .ccttl{color:#8A4E36}
+    .calchg .cccnt{color:#A05A3C;background:#FBE5D7}
+    .calchg .cchint{color:#A39A8F}
+    .calchg .ccrow{border-top-color:#F6E8DC}
+    .calchg .cckind{border-radius:6px}
+    .calchg .cckind.new{background:#E1F2EE;color:#2D7366}
+    .calchg .cckind.mod{background:#FCECD1;color:#94601A}
+    .calchg .cckind.del{background:#FBE3E0;color:#B3473C}
+    .calchg .ccname{color:#2B2118}
+    .calchg .cctxt{color:#6B6258}
+    .calchg .cctime{color:#9A7E6B}
+    .calchg .ccmore{border-color:#F1D4C1;background:#FFF8F2;color:#A0583C}
+    /* 문자 발송 카드·안내 문구 */
+    .smscard{background:#fff;border:1px solid #EDE5DC;border-radius:16px;box-shadow:0 1px 3px rgba(140,100,70,.05)}
+    .smsbar{border-color:#F0E6DB;color:#5A4F44}
+    .smsbar .sbt{color:#7B4A3A}
+    .smsbar .sbs{color:#9A9186}
+    .smscard .smsbar{border-bottom-color:#F2EAE0}
+    .smsfilter,.smsbtn{border-color:#E6DACB;color:#5A4F44;background:#fff;border-radius:9px}
+    .smsfilter.on{background:#358476;border-color:#358476;color:#fff}
+    .smsbtn.primary{background:linear-gradient(180deg,#FA9580 0%,#EF7158 100%);border-color:#F0836C;color:#fff}
+    .msgbox .mlbl{color:#8E857A}
+    .msgbox .mhint{color:#A39A8F}
+    .msgbox textarea{border-color:#EADFD3;background:#FFFDFB;color:#3A322A}
+    /* 전체 관리사 · 자동화 ON/OFF */
+    .cgsec{background:#fff;border:1px solid #EDE5DC;border-radius:16px;box-shadow:0 1px 3px rgba(140,100,70,.05)}
+    .cgttl{color:#2B2118}
+    .cgttl b{color:#2D7366}
+    .cgsub{color:#9A9186}
+    .cgtoggle{border-color:#E6DACB;color:#5A4F44}
+    .cgbody{border-top-color:#F2EAE0}
+    .cgsearch{border-color:#EADFD3;background:#FFFDFB}
+    .cglist{border-top-color:#F2EAE0}
+    .cgrow{border-bottom-color:#F4EDE5}
+    .cgrow .cgnm{color:#2B2118}
+    .cgrow .cgjisa{background:#E1F2EE;color:#2D7366}
+    .cgrow .cgstag{background:#F0EAE1;color:#7A7064}
+    .cgrow .cgstag.work{background:#E1F2EE;color:#2D7366}
+    .cgrow .cgstag.edu{background:#E8F0F3;color:#3F6076}
+    .cgrow .cgstag.wait{background:#FCECD1;color:#94601A}
+    .cgrow .cgib{border-color:#EADFD3;color:#2D7366;background:#FFFDFB}
+    .rmtbar{border-color:#CFE4DD;background:#F2FAF7}
+    .rmtinfo{color:#2C5D53}
+    .rmtinfo b{color:#2D7366}
+    .tplchipwrap{border-color:#D8E5DF;background:#fff}
+    .tplchipwrap.on{border-color:#358476;background:#E1F2EE}
+    .tplchip{color:#2C5D53}
+    .histbox{background:#FDF9F4;border-color:#EFE5D9}
+    .histrow{border-bottom-color:#F4EDE5}
+    .histrow .htitle{color:#7B4A3A}
+    .autosec{background:#fff;border:1px solid #EDE5DC;border-radius:16px;box-shadow:0 1px 3px rgba(140,100,70,.05)}
+    .autosec.linksec{border-color:#F0E2D1;background:#FFFDFA}
+    .autosec .ahead{color:#2B2118}
+    .autosec .asub{color:#9A9186}
+    .aurow{border-top-color:#F2EAE0}
+    .aurow .an b{color:#2B2118}
+    .aurow .an span{color:#9A9186}
+    .autog{background:#F0EAE1;border-color:#E0D5C7}
+    .autog.on{background:#358476;border-color:#358476}
+    /* 모달 · 잠금 화면 */
+    .modal{background:rgba(60,40,28,.40)}
+    .sheetbox{background:#FFFDFA;border-radius:20px 20px 0 0;box-shadow:0 -6px 24px rgba(100,70,50,.16)}
+    .sheetbox h2{color:#2B2118}
+    .sheetbox .meta{color:#8E857A}
+    .docs{border-top-color:#F2EAE0}
+    .doc{border-bottom-color:#F4EDE5}
+    .doc .dt{color:#9A9186}
+    .mdsplit,.paybox{background:#FBF7F1;border-color:#EFE5D9}
+    .payrow{border-top-color:#F2EAE0}
+    .mday,.mlisthead{border-bottom-color:#F4EDE5;border-top-color:#F2EAE0}
+    .mday .cw,.chip .cn{color:#2D7366}
+    .mday .tag{color:#2D7366;background:#E1F2EE}
+    .nnote{background:#FBF6F0;border-color:#EFE5D9}
+    .retro{background:#FBF6F0;border-color:#EFE5D9}
+    .retro .rtitle{color:#7B4A3A}
+    .retro input[type=date],.retro select,.mgfin,.edumrow input[type=date],.smtpl,.edumsg{border-color:#EADFD3}
+    .retro .rbtn{background:linear-gradient(180deg,#FA9580 0%,#EF7158 100%);border-color:#F0836C}
+    .btn{border-color:#E6DACB;color:#4A4038;background:#fff;border-radius:12px}
+    .btn.primary{background:linear-gradient(180deg,#FA9580 0%,#EF7158 100%);border-color:#F0836C;color:#fff}
+    .st-ok,.st.ok{background:#E1F2EE;color:#2D7366}
+    .st.expired{background:#FBE3E0;color:#B3473C}
+    .chip .x{background:#FBF6F0;border-color:#EADFD3;color:#8E857A}
+    .chip .x.arm{background:#FBE3E0;border-color:#EDB3AD;color:#B3473C}
+    .sumline+.sumline{border-top-color:#F2EAE0}
+    .lock{background:linear-gradient(180deg,#FDF9F4 0%,#FBF3EC 100%)}
+    .locktitle{color:#2B2118}
+    .lockicon{color:#E96D56}
+    .locksub{color:#8E857A}
+    .pwbox{border-color:#E6D8C8;border-radius:14px}
+    .pwbox:focus-within{border-color:#E96D56;box-shadow:0 0 0 3px rgba(233,109,86,.14)}
+    .pwgo{background:linear-gradient(180deg,#FA9580 0%,#EF7158 100%);border-radius:13px}
+    .pwgo:active{background:#E4634C}
+    .remember{color:#8E857A}
+    .remember input{accent-color:#E96D56}
+    .toast{background:rgba(58,44,34,.94);border-radius:12px}
+    /* 설정 바텀시트 */
+    .stlist{margin:12px 0 0;border-top:1px solid #F1E9DF}
+    .strow{display:flex;align-items:center;gap:10px;width:100%;padding:13px 2px;border:0;border-bottom:1px solid #F1E9DF;
+      background:none;font-family:inherit;text-align:left;cursor:pointer}
+    .strow:active{background:#FBF4EC}
+    .stico{flex:0 0 auto;width:34px;height:34px;border-radius:11px;background:#E1F2EE;color:#2D7366;display:flex;align-items:center;justify-content:center;font-size:16px}
+    .sttx{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px}
+    .sttx b{font-size:14px;font-weight:800;color:#2B2118}
+    .sttx small{font-size:11px;color:#8E857A;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .stgo{flex:0 0 auto;color:#C3B6A6;font-size:20px;line-height:1}
+    .stfoot{margin:14px 2px 0;font-size:11.5px;color:#9A9186}
+    .stfoot b{color:#2D7366;font-weight:800}
+    /* 하단 고정 내비게이션 5탭 (v80.0 #88204) — 반투명 흰 바 + 얇은 상단 테두리 + safe-area */
+    .bnav{display:none;position:fixed;left:0;right:0;bottom:0;z-index:40;
+      background:rgba(255,253,250,.94);-webkit-backdrop-filter:saturate(1.2) blur(10px);backdrop-filter:saturate(1.2) blur(10px);
+      border-top:1px solid #EFE6DB;box-shadow:0 -2px 12px rgba(120,90,70,.06);
+      padding:5px 4px calc(5px + env(safe-area-inset-bottom,0px))}
+    #app.show ~ .bnav{display:flex}
+    .bnav .bn{flex:1 1 0;min-width:0;border:0;background:none;padding:4px 1px 3px;display:flex;flex-direction:column;
+      align-items:center;gap:2px;font-family:inherit;color:#A99C8E;cursor:pointer;line-height:1}
+    .bnav .bn svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.85;
+      stroke-linecap:round;stroke-linejoin:round}
+    .bnav .bn span{font-size:9.5px;font-weight:700;letter-spacing:-.03em;white-space:nowrap;line-height:1.2}
+    .bnav .bn.on{color:#E96D56}
+    .bnav .bn.on span{font-weight:800}
+    .bnav .bn:active{transform:scale(.94)}
+    #app.show{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
   </style>
 </head>
 <body>
@@ -1080,7 +1355,8 @@
   <div class="app" id="app">
     <header>
       <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
-      <h1>가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
+      <!-- v80.0 (#88226): 제목 왼쪽 따뜻한 코랄 엄마·아기 로고(인라인 SVG 32px — 이미지 파일 없음) -->
+      <h1><svg class="hlogo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#FBE6DE"/><path d="M8 31.5c0-7.6 4.6-12 9.8-12 5 0 8.6 3.8 9.6 9.2.2 1.3-.8 2.8-2.4 2.8H8z" fill="#F2917B"/><circle cx="17" cy="14.2" r="5.4" fill="#F2917B"/><path d="M14.6 12.3c1-1.9 3.6-2.3 5-.7" stroke="#E0674F" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="26.2" cy="23.4" r="4.3" fill="#FFF4EE" stroke="#F2917B" stroke-width="1.6"/><path d="M24.2 22.6c1.1-1.2 2.8-1.2 4 0" stroke="#E0674F" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
         <span class="count" id="count">카드체크 0/0</span>
@@ -1094,6 +1370,32 @@
       <textarea id="msg" rows="2" placeholder="안녕하세요 관리사님, 오늘 바우처 카드 체크 확인 부탁드립니다."></textarea>
     </section>
   </div>
+
+  <!-- ══ v80.0 (2026-12-31 이예찬 님 지시 — #88204): 하단 고정 내비게이션 5탭 ══════════════════
+       홈 = 오늘현황(종료·오늘·예정) · 자동문자발송 = 기존 [⏰ 예약 문자 관리] 페이지(openSchedPage_) · 전자계약 = esign/ · 급여명세 = payslip/ · 설정 = 바텀시트
+       아이콘은 전부 최소 인라인 SVG(24px) · 색은 currentColor. 잠금 화면(#app 이 .show 가 아닐 때)에서는 CSS 로 숨김(#app.show ~ .bnav). -->
+  <nav class="bnav" id="bnav" aria-label="하단 메뉴">
+    <button type="button" class="bn on" data-bnav="home" aria-label="홈">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path style="fill:currentColor;stroke:none" d="M4.1 10.5 12 3.9l7.9 6.6V19a1.3 1.3 0 0 1-1.3 1.3h-4.1v-5.4H9.5v5.4H5.4A1.3 1.3 0 0 1 4.1 19z"/></svg>
+      <span>홈</span>
+    </button>
+    <button type="button" class="bn" data-bnav="sms" aria-label="자동문자발송">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 5.4h15.6a1 1 0 0 1 1 1v9.3a1 1 0 0 1-1 1h-9.4l-4.3 3.4v-3.4H4.2a1 1 0 0 1-1-1V6.4a1 1 0 0 1 1-1z"/></svg>
+      <span>자동문자</span>
+    </button>
+    <button type="button" class="bn" data-bnav="esign" aria-label="전자계약">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.5h7l4.2 4.2V20a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M13.8 3.5v4.3h4.4M9.4 12.6h5.4M9.4 16.1h5.4"/></svg>
+      <span>전자계약</span>
+    </button>
+    <button type="button" class="bn" data-bnav="payslip" aria-label="급여명세">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.2 3.4h11.6v17.2l-1.9-1.3-1.95 1.3-1.95-1.3-1.95 1.3-1.95-1.3-1.9 1.3z"/><path d="M9 8h6M9 11.4h6M9 14.8h3.6"/></svg>
+      <span>급여명세</span>
+    </button>
+    <button type="button" class="bn" data-bnav="settings" aria-label="설정">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.1"/><circle cx="12" cy="12" r="6.7"/><path d="M12 2.6v2.1M12 19.3v2.1M2.6 12h2.1M19.3 12h2.1M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M18.7 5.3l-1.5 1.5M6.8 17.2l-1.5 1.5"/></svg>
+      <span>설정</span>
+    </button>
+  </nav>
 
   <div class="modal" id="modal">
     <div class="sheetbox" id="sheetbox"></div>
@@ -1368,8 +1670,9 @@
       // v79.9: 일반 산모는 체크박스 대신 종료일 칩(.enddate[data-normal])으로 그려집니다.
       var normal = document.querySelectorAll('.chk input[data-normal], .row .enddate[data-normal]').length;
       // v28: 주말에 근무표 기록이 없으면 카드체크 0/0 대신 '주말 휴무'로 보여 줍니다.
-      document.getElementById('count').textContent = (IS_WEEKEND && !all && !normal) ? '주말 휴무'
-        : '카드체크 ' + on + '/' + all + (normal ? ' +' + normal : '');
+      /* v80.0: '+N'(일반 산모 수)을 코랄 강조 span 으로 */
+      document.getElementById('count').innerHTML = (IS_WEEKEND && !all && !normal) ? '주말 휴무'
+        : '카드체크 ' + on + '/' + all + (normal ? ' <span class="plus">+' + normal + '</span>' : '');
     }
 
     /* ── v65 (2026-12-11 이예찬 님 지시): [오늘] 줄마다 '근무일수/총일수' NN/NN ──
@@ -4194,7 +4497,9 @@
       /* v79.17 (2026-12-30 이예찬 님 지시): 탭마다 그 탭의 해당 날짜(YYYY-MM-DD (요일))를 헤더 왼쪽에 표시합니다.
          종료 = 전일(2026-12-29 (화)) · 오늘 = 오늘(2026-12-30 (수)) · 예정 = 익일(2026-12-31 (목)).
          서버가 탭별 payload 의 view.label·dateLabel 에 그 탭의 날짜 라벨을 내려줍니다(v79.15 에서 쓰던 today.label 고정을 되돌림). */
-      if (dl) dl.textContent = (VIEW && VIEW.label) || data.dateLabel || (data.today && data.today.label) || '';
+      /* v80.0 (#88192): 헤더 왼쪽 날짜는 시안처럼 MM/DD (요일) — 서버 라벨(YYYY-MM-DD (요일))에서 연도만 떼고, 형식이 다르면 그대로 둡니다. */
+      var lblRaw = (VIEW && VIEW.label) || data.dateLabel || (data.today && data.today.label) || '';
+      if (dl) dl.textContent = String(lblRaw).replace(/^\d{4}-(\d{1,2})-(\d{1,2})\s*/, function (m, mo, da) { return pad2_(Number(mo)) + '/' + pad2_(Number(da)) + ' '; });
       var nav = document.getElementById('daynav');
       if (nav) nav.innerHTML = navHtml(data);
       var list = document.getElementById('list');
@@ -4265,9 +4570,9 @@
       if (VIEW.isPast && isAdmin_()) loadAutomations(false);   // v34: 자동화 ON/OFF 는 이때만 따로 받습니다
       var cEl = document.getElementById('count');
       if (VIEW.isToday) { updateCount(); paintDays_(); }
-      else if (cEl) cEl.textContent = VIEW.isPast
+      else if (cEl) cEl.innerHTML = VIEW.isPast
         ? cardCountText_(data)                       // v34: 어제도 '카드체크 X/Y' (일반 산모는 +N)
-        : ('예정 ' + planCare_(data) + '명' + planNormalSuffix_(data));   // v65: 일반 산모 '+M'
+        : ('예정 ' + planCare_(data) + '명' + (planNormal_(data) ? ' <span class="plus">+' + planNormal_(data) + '</span>' : ''));   // v65: 일반 산모 '+M' · v80.0 코랄 강조
       // v34: 문자 안내 문구창은 [오늘] 탭에서만 보입니다. (종료·예정 탭에서는 감춥니다)
       var mbox = document.querySelector('.msgbox');
       if (mbox) mbox.style.display = VIEW.isToday ? '' : 'none';
@@ -4311,7 +4616,7 @@
     }
     function cardCountText_(d) {
       var c = cardNums_(d);
-      return '카드체크 ' + c.checked + '/' + c.total + (c.normal ? ' +' + c.normal : '');
+      return '카드체크 ' + c.checked + '/' + c.total + (c.normal ? ' <span class="plus">+' + c.normal + '</span>' : '');   // v80.0: +N 코랄
     }
 
     /* v75 (2026-12-22 이예찬 님 지시): [종료] 탭 '어제 카드체크' 카드 오른쪽 위 —
@@ -4368,9 +4673,21 @@
       var tip = updRaw ? ' title="지급보류 갱신 ' + esc(updRaw) + '"' : '';
       return '<div class="sumhold"' + tip + '>' +
         '<div class="holdline">논산(' + cell(ns) + ')+계룡(' + cell(gy) + ')</div>' +
-        '<div class="holdline htot">합산(' + cell(tt) + ')</div>' +
+        '<div class="holdline htot">합산 ' + cell(tt) + '</div>' +
         (upd ? '<div class="holdline hupd">' + esc(upd) + '</div>' : '') +   // v79.12: 마지막 갱신 시각(작은 회색 글씨)
       '</div>';
+    }
+
+    /* v80.0 (#88192): 요약 카드 도넛 링(인라인 SVG 34px) — 완료 비율 딥틸 #358476, 남은 비율 코랄 #F79680, 0일 때는 회색 트랙 */
+    function ringSvg_(on, total) {
+      var p = (total > 0) ? Math.max(0, Math.min(1, on / total)) : 0;
+      var r = 13, c = 2 * Math.PI * r;
+      var baseCol = (total > 0 && p > 0) ? '#F79680' : '#E6E0D7';
+      var dash = (c * p).toFixed(2);
+      return '<svg class="ring" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">' +
+        '<circle cx="17" cy="17" r="' + r + '" fill="none" stroke="' + baseCol + '" stroke-width="4.5"/>' +
+        (p > 0 ? '<circle cx="17" cy="17" r="' + r + '" fill="none" stroke="#358476" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + c.toFixed(2) + '" transform="rotate(-90 17 17)"/>' : '') +
+      '</svg>';
     }
 
     function endSumHtml(data) {
@@ -4386,7 +4703,7 @@
           '<div class="sumtop">' +
             '<div class="sumleft">' +
               '<div class="sttl">어제 카드체크</div>' +
-              '<div class="sumbig"><b>' + c.checked + '</b><span>/' + c.total + '</span></div>' +
+              '<div class="sumbig"><b>' + c.checked + '</b><span>/' + c.total + '</span>' + ringSvg_(c.checked, c.total) + '</div>' +
             '</div>' +
             holdPayHtml_(data) +
           '</div>' +
@@ -6873,6 +7190,7 @@
       if (MODAL.kind === 'edusms') return;   // v79: 기타 일괄 문자 시트도 같은 이유로 유지
       if (MODAL.kind === 'cgsms') return;    // v79.6: 전체 관리사 단체 문자 시트도 발송 이벤트로만 다시 그림
       if (MODAL.kind === 'sched') return;     // v79.11: 전용 예약 문자 관리 페이지도 그대로
+      if (MODAL.kind === 'settings') return;   // v80.0: 설정 바텀시트
       if (MODAL.kind === 'vnotice') return;   // v79.13: 유형 안내문자 — 편집 중인 문구를 자동 동기화로 덮지 않음
       var list = DATA.items || [], idx = -1, i;
       for (i = 0; i < list.length; i++) {
@@ -7216,6 +7534,12 @@
     }
 
     document.addEventListener('click', function (ev) {
+      // v80.0 (#88204): 하단 고정 5탭
+      var bnb = ev.target.closest ? ev.target.closest('[data-bnav]') : null;
+      if (bnb) { bnavClick_(bnb.getAttribute('data-bnav')); return; }
+      // v80.0: 설정 바텀시트 — 새로고침 · 잠금/권한 변경
+      if (ev.target.id === 'stRefresh') { closeModal(); toast('새로고침 중…'); load(); return; }
+      if (ev.target.id === 'stLock') { closeModal(); lockNow(); return; }
       // v79.7: cgsms·edusms — 새 발송 회차 · 발송 이력 · 문구 보관함 버튼/칩
       if (smsTplLibEvent_(ev)) return;
       // v79.15: [오늘] 최상단 '📅 캘린더 변경' 배너 — 접기 / 더보기
@@ -8000,6 +8324,50 @@
       document.getElementById('modal').classList.add('open');
     }
 
+    /* ══ v80.0 (2026-12-31 이예찬 님 지시 — #88204): 하단 고정 5탭 동작 ═══════════════════════
+       홈 = 지금 오늘현황 화면(종료·오늘·예정) · 자동문자발송 = 기존 [⏰ 예약 문자 관리] 페이지(openSchedPage_)
+       전자계약 = esign/ · 급여명세 = payslip/ · 설정 = 새로고침·잠금/권한 변경·현재 버전 바텀시트. */
+    var BNAV_ON = 'home';
+    var BNAV_URL = {
+      esign: 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/',
+      payslip: 'https://inuricompany-sudo.github.io/gaonnuri-today/payslip/'
+    };
+    var APP_VER = 'v80.0';
+    function bnavSet_(key) {
+      BNAV_ON = key || 'home';
+      var els = document.querySelectorAll('#bnav .bn'), i;
+      for (i = 0; i < els.length; i++) {
+        if (els[i].getAttribute('data-bnav') === BNAV_ON) els[i].classList.add('on'); else els[i].classList.remove('on');
+      }
+    }
+    function bnavClick_(key) {
+      if (!PIN) return;
+      if (key === 'home') {
+        if (MODAL) closeModal();
+        bnavSet_('home');
+        try { window.scrollTo(0, 0); } catch (e) {}
+        return;
+      }
+      if (key === 'sms') { bnavSet_('sms'); openSchedPage_(); return; }
+      if (key === 'esign' || key === 'payslip') { try { window.location.href = BNAV_URL[key]; } catch (e1) {} return; }
+      if (key === 'settings') { bnavSet_('settings'); openSettingsSheet_(); return; }
+    }
+    function openSettingsSheet_() {
+      if (!PIN) return;
+      MODAL = { kind: 'settings', key: 'v80' };
+      var roleTxt = isAdmin_() ? '관리자' : (isViewerHold_() ? '보기 전용 (지급보류 포함)' : '보기 전용');
+      document.getElementById('sheetbox').innerHTML =
+        '<h2>⚙️ 설정</h2>' +
+        '<div class="meta">가온누리 오늘 현황 · ' + esc(roleTxt) + '</div>' +
+        '<div class="stlist">' +
+          '<button type="button" class="strow" id="stRefresh"><span class="stico">↻</span><span class="sttx"><b>새로고침</b><small>시트에서 최신 현황을 다시 불러옵니다</small></span><span class="stgo">›</span></button>' +
+          '<button type="button" class="strow" id="stLock"><span class="stico">🔒</span><span class="sttx"><b>잠금 / 권한 변경</b><small>잠그고 다른 비밀번호로 다시 로그인합니다</small></span><span class="stgo">›</span></button>' +
+        '</div>' +
+        '<div class="stfoot">현재 버전 <b>' + esc(APP_VER) + '</b></div>' +
+        '<div class="actions"><button class="btn" id="closeModal">닫기</button></div>';
+      document.getElementById('modal').classList.add('open');
+    }
+
     function closeModal() {
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsTplAutoSave_(true); } catch (e) {}   // v79.3: 닫기 전에 문구 자동 보관분 저장
       try { if (MODAL && MODAL.kind === 'cgsms') cgSmsTplAutoSave_(true); } catch (e1) {}   // v79.6: 전체 관리사 단체 문자 문구도 저장
@@ -8009,6 +8377,7 @@
       SCHED_BUSY = false;
       VN_BUSY = false;   // v79.13: 유형 안내문자 발송 대기 해제
       document.getElementById('modal').classList.remove('open');
+      if (BNAV_ON !== 'home') bnavSet_('home');   // v80.0: 모달을 닫으면 하단 탭은 홈으로
     }
 
     /* ── v17: 지난 날짜 소급 추가 ─────────────────────────────────────
