@@ -7,6 +7,11 @@
   <title>가온누리 오늘 현황</title>
   <!-- v80.0 (2026-12-31 이예찬 님 지시 — #88192·#88204·#88215·#88226): 따뜻한 코랄·아이보리 리뉴얼 + 하단 고정 5탭(홈·자동문자발송·전자계약·급여명세·설정)
        HTML/CSS 위주 · 외부/래스터 이미지 없음(그라데이션·그림자 + 최소 인라인 SVG) · 백엔드(웹앱.gs) 그대로 · 기능·데이터·권한 100% 유지 -->
+  <!-- v80.1 (2026-12-31 이예찬 님 지시 — #88360): 종료 탭 여백·시안 로고·도넛 색 정리
+       ① 제목 옆 엄마·아기 아이콘 = 시안 캡처에서 PIL 로 잘라 투명 배경으로 정리한 assets/logo-icon.png(96×96, 수 KB) 를 <img> 로.
+       ② 요약 카드 도넛 링 = 완료 호 분홍/코랄(#F58B7B) · 남은 트랙 연회색(#CFDFD9), 24px.
+       ③ [종료] 카드 = 1행 '산모(왼쪽 정렬) ——— 관리사' / 2행 '12/24 종료 | 계룡 [10]' + 오른쪽 서류 배지 (시안 밀도, 카드 ~61px·간격 8px).
+          상단 헤더→날짜→3탭→요약 카드 사이 세로 여백도 시안처럼 줄입니다. 기능·데이터·권한·하단 5탭·v79.19 예정탭 규칙은 그대로. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1330,6 +1335,45 @@
     .bnav .bn.on span{font-weight:800}
     .bnav .bn:active{transform:scale(.94)}
     #app.show{padding-bottom:calc(78px + env(safe-area-inset-bottom,0px))}
+    /* ══ v80.1 (2026-12-31 이예찬 님 지시 — #88360): 종료 탭 여백 정리 · 시안 로고 · 도넛 분홍+회색 ══════════
+       · 제목 옆 아이콘: 시안에서 크롭한 엄마·아기 일러스트(assets/logo-icon.png 96×96, 아이보리 배경 투명).
+       · 도넛 링: 완료 호 #F58B7B(분홍/코랄) + 남은 트랙 #CFDFD9(연회색) — 시안 픽셀 색.
+       · [종료] 카드: 1행 산모(왼쪽 정렬) ——— 관리사 / 2행 '12/24 종료 | 계룡 [10]' + 오른쪽 서류 배지.
+         시안과 같은 밀도(카드 약 61px · 카드 사이 8px)로 상단 여백까지 함께 줄입니다.
+       · 그 밖의 v80.0 기능·하단 5탭·v79.19 예정탭 규칙·백엔드(웹앱.gs)는 그대로. */
+    h1 .hlogo{width:30px;height:30px;margin-left:-1px;object-fit:contain}
+    header{padding:13px 14px 8px}
+    h1{margin:0 0 11px}
+    .daynav{margin:14px 10px 14px}
+    .daynav .dbtn{padding:6.5px 2px}
+    .sumwrap{padding:0 0 4px}
+    .sumcard{margin:0 10px 6px;padding:12px 16px 11px}
+    .sumbig{margin-top:2px}
+    .sumbig b{font-size:33px}
+    .sumbig .ring{margin-left:5px}
+    .sumsub{margin-top:5px}
+    .tsec{margin:14px 10px 2px;padding-top:11px}
+    .thead{margin:0 2px 8px}
+    /* [종료] 카드 — 시안처럼 촘촘하게: 산모 왼쪽 정렬 · 연결선 · 관리사 */
+    .cdrow{padding:10px 12px 9px;margin:0 0 8px;border-radius:15px}
+    .cdws{grid-template-columns:minmax(0,16%) 9% minmax(0,1fr);column-gap:6px;align-items:center}
+    .cdws .cm{text-align:left;font-weight:700;line-height:1.33}
+    .cdws .cdline{align-self:center;margin-top:0;width:100%;background:#D9CFC2}
+    .cdws .cdcwrap{gap:1px 0}
+    .cdws .cdcare{padding:0;line-height:1.33}
+    .cdws .cdcare .payico{font-size:11px;line-height:1}
+    .cdmeta{margin-top:5px;gap:4px}
+    .cdmeta .cdt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .cdmeta .cdsep{margin:0 4px;color:#C8BCAE;font-weight:500}
+    .cdmeta .cdbs{flex:0 0 auto;gap:4px;margin-left:auto;margin-top:0}
+    .cdvx{margin-top:4px}
+    /* 360px 폰처럼 좁은 화면: 배지가 두 개여도 2행(종료일|지사·배지 한 줄)에서 넘치지 않게 배지만 살짝 줄입니다 */
+    @media (max-width:380px){
+      .cdrow{padding-left:11px;padding-right:11px}
+      .cdmeta{gap:3px}
+      .cdmeta .cdbs{gap:3px}
+      .cdmeta .bg{font-size:9.5px;padding:1px 5px}
+    }
   </style>
 </head>
 <body>
@@ -1355,8 +1399,8 @@
   <div class="app" id="app">
     <header>
       <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
-      <!-- v80.0 (#88226): 제목 왼쪽 따뜻한 코랄 엄마·아기 로고(인라인 SVG 32px — 이미지 파일 없음) -->
-      <h1><svg class="hlogo" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#FBE6DE"/><path d="M8 31.5c0-7.6 4.6-12 9.8-12 5 0 8.6 3.8 9.6 9.2.2 1.3-.8 2.8-2.4 2.8H8z" fill="#F2917B"/><circle cx="17" cy="14.2" r="5.4" fill="#F2917B"/><path d="M14.6 12.3c1-1.9 3.6-2.3 5-.7" stroke="#E0674F" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="26.2" cy="23.4" r="4.3" fill="#FFF4EE" stroke="#F2917B" stroke-width="1.6"/><path d="M24.2 22.6c1.1-1.2 2.8-1.2 4 0" stroke="#E0674F" stroke-width="1.4" fill="none" stroke-linecap="round"/></svg>가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
+      <!-- v80.1 (#88360): 제목 왼쪽 엄마·아기 아이콘 — 시안 캡처에서 크롭한 assets/logo-icon.png(96×96, 투명 배경) -->
+      <h1><img class="hlogo" src="assets/logo-icon.png?v=801" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
         <span class="count" id="count">카드체크 0/0</span>
@@ -4678,15 +4722,14 @@
       '</div>';
     }
 
-    /* v80.0 (#88192): 요약 카드 도넛 링(인라인 SVG 34px) — 완료 비율 딥틸 #358476, 남은 비율 코랄 #F79680, 0일 때는 회색 트랙 */
+    /* v80.1 (#88360): 요약 카드 도넛 링(인라인 SVG 24px) — 시안처럼 완료 호는 분홍/코랄 #F58B7B, 남은 트랙은 연회색 #CFDFD9 */
     function ringSvg_(on, total) {
       var p = (total > 0) ? Math.max(0, Math.min(1, on / total)) : 0;
-      var r = 13, c = 2 * Math.PI * r;
-      var baseCol = (total > 0 && p > 0) ? '#F79680' : '#E6E0D7';
+      var r = 9.6, c = 2 * Math.PI * r;
       var dash = (c * p).toFixed(2);
-      return '<svg class="ring" width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">' +
-        '<circle cx="17" cy="17" r="' + r + '" fill="none" stroke="' + baseCol + '" stroke-width="4.5"/>' +
-        (p > 0 ? '<circle cx="17" cy="17" r="' + r + '" fill="none" stroke="#358476" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + c.toFixed(2) + '" transform="rotate(-90 17 17)"/>' : '') +
+      return '<svg class="ring" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">' +
+        '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="#CFDFD9" stroke-width="3.4"/>' +
+        (p > 0 ? '<circle cx="12" cy="12" r="' + r + '" fill="none" stroke="#F58B7B" stroke-width="3.4" stroke-linecap="round" stroke-dasharray="' + dash + ' ' + c.toFixed(2) + '" transform="rotate(-90 12 12)"/>' : '') +
       '</svg>';
     }
 
@@ -7053,12 +7096,13 @@
             '<span class="cdline"></span>' +
             '<span class="cdcwrap">' + cChips + '</span>' +
           '</div>' +
+          /* v80.1 (#88360): 시안처럼 '12/24 종료 | 계룡 [10]' 한 줄 — 지사·일수(note)를 종료일 뒤에 '|' 로 이어 붙입니다. 넘치면 말줄임(title 에 전문). */
           '<div class="cdmeta">' +
-            '<span class="cdt">' + esc(c.endShort) + ' 종료</span>' + due +
+            '<span class="cdt"' + (c.note ? ' title="' + esc(c.endShort + ' 종료 | ' + c.note) + '"' : '') + '>' + esc(c.endShort) + ' 종료' +
+              (c.note ? '<span class="cdsep">|</span>' + esc(c.note) : '') + '</span>' + due +
             '<span class="cdbs">' + docBadges + '</span>' +
           '</div>' +
           (gapBits.length ? '<div class="cdvx">💳 ' + esc(gapBits.join(' / ')) + ' · 급여는 실근무 기준</div>' : '') +
-          (c.note ? '<div class="cdnote">' + esc(c.note) + '</div>' : '') +
         '</div>';
       }
       return h +
@@ -8332,7 +8376,7 @@
       esign: 'https://inuricompany-sudo.github.io/gaonnuri-today/esign/',
       payslip: 'https://inuricompany-sudo.github.io/gaonnuri-today/payslip/'
     };
-    var APP_VER = 'v80.0';
+    var APP_VER = 'v80.1';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
