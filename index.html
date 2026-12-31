@@ -27,6 +27,13 @@
        · '👥 전체 관리사' 카드([열기] 명단·검색·[📮 일괄 문자 보내기]) → [자동문자] 탭(예약 문자 관리) 맨 위. 관리자만 보입니다(그대로).
          자동문자 탭에서 연 일괄 문자 시트를 닫으면 예약 문자 관리 페이지로 돌아옵니다.
        · 종료 화면은 요약(어제 카드체크) + 종료 서류만. 기능·이벤트·API·권한·다른 탭은 그대로입니다. -->
+  <!-- v80.6 (2026-12-31 순희 님 지시 16:36·16:40): [오늘] 바우처 '(예정)' 배지 + [종료] 관리사 여러 명 가로 배치
+       ① [오늘] 탭 바우처 배지에 '(예정)'이 붙은 값(논산(예정)·계룡(예정) 등)은 '(예정)'을 떼고 지사명만('논산'·'계룡') 적고,
+          색은 [예정] 탭 '바우처 논산(예정)' 배지와 같은 대기색(.vtag.wait = 배경 #FCECD1 · 글자 #94601A)으로 바꿉니다.
+          확정 논산·계룡·일반 배지(.vtag.ok 초록 #E1F2EE·#2D7366)와 [예정] 탭 pBadge_ 규칙·문구는 그대로입니다.
+          [오늘] 산모 상세 모달의 바우처 배지(.vbadge)도 같은 규칙(논산(예정) → '바우처 논산' 대기색)으로 맞춥니다.
+       ② [종료] 탭 종료 서류 카드에서 관리사가 여럿이면(.cdws .cdcwrap) 세로로 쌓지 않고 가로로 나란히(flex row wrap).
+          이름+🧾(급여명세서) 단추의 클래스·동작(data-pay)은 그대로. [예정] 탭 .pcarewrap 은 원래부터 가로(· 구분)입니다. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -678,9 +685,10 @@
     /* v62.4: 카드가 찍힌 관리사가 여럿이면 이름이 다음 줄로 접히게 합니다(넘쳐 잘리지 않게).
        이름+구분점을 한 묶음(.cdunit)으로 두어 구분점만 다음 줄에 남는 일이 없게 합니다. */
     /* v68 (2026-12-15 이예찬 님 지시): 관리사가 둘 이상이면 한 줄에 하나씩 내려 씁니다.
-       예전에는 '이명숙 · 이소원' 처럼 옆으로 붙어서 두 번째 관리사 이름만 세로라인이 어긋났습니다.
-       → [오늘] 쌍둥이 줄처럼 한 명씩 쌓아, 모든 관리사 이름이 같은 x 에서 시작하게 합니다. */
-    .cdws .cdcwrap{display:grid;grid-auto-rows:auto;gap:1px 0;min-width:0}
+       → v80.6 (2026-12-31 순희 님 지시 "관리사가 여러명일때 아래로 내리지 말고 옆으로 붙여줘"):
+         다시 가로로 나란히(flex row wrap). 이름+🧾(.cdunit)을 옆으로 붙이고, 폭이 모자랄 때만 다음 줄로 접힙니다.
+         예: 유수진 — 이수연🧾 강현영🧾 김성옥🧾 / 신예슬 — 김순자🧾 조진숙🧾 */
+    .cdws .cdcwrap{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
     .cdws .cdunit{display:flex;align-items:center;gap:4px;min-width:0;white-space:nowrap}
     .cdws .cdcare{flex:0 1 auto;min-width:0;max-width:100%;font-family:inherit;font-size:13.5px;font-weight:600;color:#3c4043;
       background:none;border:0;padding:2px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
@@ -1389,7 +1397,7 @@
     .cdws{grid-template-columns:minmax(0,16%) 9% minmax(0,1fr);column-gap:6px;align-items:center}
     .cdws .cm{text-align:left;font-weight:700;line-height:1.33}
     .cdws .cdline{align-self:center;margin-top:0;width:100%;background:#D9CFC2}
-    .cdws .cdcwrap{gap:1px 0}
+    .cdws .cdcwrap{gap:2px 8px}   /* v80.6: 관리사 여러 명 가로 배치(줄바꿈 시 행 간 2px · 이름 사이 8px) */
     .cdws .cdcare{padding:0;line-height:1.33}
     .cdws .cdcare .payico{font-size:11px;line-height:1}
     .cdmeta{margin-top:5px;gap:4px}
@@ -4994,11 +5002,26 @@
     function vKey_(v) {
       return voucherKey_(v);                           // v55: 규칙은 voucherKey_ 한 곳에
     }
+    /* ── v80.6 (2026-12-31 순희 님 지시): [오늘] 탭 바우처 '(예정)' 배지 ──────────────
+       "오늘탭 논산(예정)은 논산만 기재하고 배경색을 예정탭 바우처 논산(예정)처럼 바꿔줘"
+       · 값에 '예정'이 든 값(논산(예정)·계룡(예정)·세종예정·일반예정 …)은 아직 미확정이라
+         ① 표기는 '(예정)'·'예정' 꼬리를 떼고 지사명만(논산(예정)→논산, 세종예정→세종)
+         ② 색은 [예정] 탭 바우처 배지 pBadge_(vk='wait')와 같은 대기색(.vtag.wait = #FCECD1 · #94601A)
+       · 확정 논산·계룡·일반·대기(.vtag.ok 초록 #E1F2EE·#2D7366)와 [예정] 탭 pBadge_ 규칙은 그대로입니다. */
+    function voucherPend_(v) { return /예정/.test(String(v == null ? '' : v)); }
+    function voucherPendText_(v) {             // 논산(예정) → 논산 · 세종예정 → 세종
+      return String(v == null ? '' : v).trim()
+        .replace(/\(\s*예정\s*\)/g, '')
+        .replace(/예정$/, '')
+        .trim();
+    }
     /* [오늘] 줄 — 이름 옆 작은 pill. 폭을 아끼려고 값만 쓰고 전체 표기는 툴팁에 담습니다. */
     function vTag_(v) {
       if (v === undefined || v === null) return '';     // 서버가 아직 안 보낸 옛 캐시면 그리지 않음
-      var t = voucherText_(v);
-      return '<span class="vtag ' + vKey_(v) + '" title="바우처 ' + esc(t || '없음') + '">' + esc(t || '-') + '</span>';
+      var pend = voucherPend_(v);                       // v80.6: '(예정)'은 지사명만 + 대기색
+      var t = pend ? voucherPendText_(v) : voucherText_(v);
+      var k = pend ? 'wait' : vKey_(v);
+      return '<span class="vtag ' + k + '" title="바우처 ' + esc(voucherText_(v) || '없음') + '">' + esc(t || '-') + '</span>';
     }
     /* [종료] 카드 바우처 배지 — v60(2026-12-07)부터 [종료] 창에서는 그리지 않습니다.
        (예찬님: "바우처 논산,계룡은 이 창에서는 안보여도 돼") 되살릴 때를 위해 함수는 둡니다. */
@@ -8349,7 +8372,10 @@
       var asv = (DATA.motherAssign || {})[it.mother] || null;
       var vc = (asv && asv.voucher) || it.voucher || '';
       // v55: 색은 voucherKey_, 표기는 '예정'을 뗀 지역명 (일반·대기도 준비 완료 = 초록)
-      var vHtml = '<div class="vbadge ' + voucherKey_(vc) + '">바우처 ' + esc(voucherText_(vc) || '미등록') + '</div>' +
+      // v80.6: '(예정)' 값은 [오늘] 줄 배지와 같이 '(예정)'을 떼고 대기색(.wait)으로 — 논산(예정) → '바우처 논산'
+      var vcPend = voucherPend_(vc);
+      var vHtml = '<div class="vbadge ' + (vcPend ? 'wait' : voucherKey_(vc)) + '">바우처 ' +
+          esc((vcPend ? voucherPendText_(vc) : voucherText_(vc)) || '미등록') + '</div>' +
         vtypeHtml_(it.vtype);        // v61: 관리현황 J열 바우처유형 (예: A-통합-➁형 표준)
       var st = (DATA.motherStats || {})[it.mother] || null;
       // v19: 일수 집계가 아직 안 왔으면 잠깐 로딩을 보여 주고 바로 채웁니다.
@@ -8482,7 +8508,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.5';
+    var APP_VER = 'v80.6';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
