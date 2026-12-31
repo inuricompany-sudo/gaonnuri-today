@@ -1374,6 +1374,21 @@
       .cdmeta .cdbs{gap:3px}
       .cdmeta .bg{font-size:9.5px;padding:1px 5px}
     }
+    /* ══ v80.1 후속 (#88433 이예찬 님 지시): [예정] 탭도 [종료] 탭과 같은 컴팩트한 밀도 ══════════
+       · 출근 예정 요약 카드의 두 줄(새로 시작·계속 진행) 간격을 종료 탭 요약처럼 조입니다.
+       · 예정 산모 카드: 패딩·카드 간격을 종료 카드와 같게, 1행은 종료 탭처럼 '산모(왼쪽 정렬) ——— 관리사'.
+       · v79.19 규칙(주민번호 없음 오른쪽 정렬 · 배지 5개 360~430px 한 줄·잘림 0 · '(예정)' 대기색)은 그대로. */
+    .sumcard .sumline{padding:5px 0;margin-top:4px}
+    .sumcard .sttl + .sumline{margin-top:6px}
+    .pcard{padding:10px 12px 9px;margin:0 0 8px;border-radius:15px}
+    .pcard .pws{grid-template-columns:minmax(0,16%) 9% minmax(0,1fr);column-gap:6px;align-items:center}
+    .pcard .pname{text-align:left;font-weight:700;line-height:1.33}
+    .pcard .pline{align-self:center}
+    .pcard .pcare{padding:0;line-height:1.33}
+    .pcard .pmeta{margin-top:4px;gap:3px}
+    .pcard .pterm{line-height:1.2}
+    .thead .psort{padding:1px 7px;line-height:1.5}
+    .morebtn{padding:7px 10px}
   </style>
 </head>
 <body>
