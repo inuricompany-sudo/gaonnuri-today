@@ -1,4 +1,7 @@
-/* 가온누리 급여명세서 — v3.7 (2026-12-31 · 탄야깐)
+/* 가온누리 급여명세서 — v3.8 (2026-12-31 · 탄야깐)
+ *  v3.8: 오늘현황 viewer_hold(보기+지급보류)도 general 권한으로 자동 진입 — 부모 role viewer_hold 를 general 로 매핑합니다.
+ *        단, 급여명세 백엔드 meta 버전이 2.5.0 이상일 때만 그 비밀번호를 서버 login 으로 보냅니다(그 전 백엔드는 오입력을 전역으로 세어
+ *        5회면 10분 잠금이라 위험 — 미만이면 기존처럼 자체 로그인 화면). 백엔드 v2.5.0 이 viewer_hold 비밀번호를 general 로 판정합니다.
  *  v3.7: 오늘현황 하단탭 내장(?embed=1) — 오늘현황 로그인 비밀번호를 같은 출처 부모에서 받아 서버 login 으로 세션 생성(무재로그인, 코드에 비밀번호 없음).
  *        부모 앱 권한(admin/viewer)과 다른 세션은 버림. boot 에 남아 있던 미정의 kakaoInit() 참조 제거.
  *  v3.6.3: `(소급)` 은 카드를 늦게 찍었을 뿐 실제 근무라 **급여 일수에 포함**합니다(예찬 님 확정 2026-12-22: "소급은 카드를 늦게 찍었을 뿐 급여는 정상적으로 나가는거야").
@@ -29,7 +32,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.7';
+  var VER = 'v3.8';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
@@ -170,6 +173,14 @@
      · 같은 출처의 부모(오늘현황)만 postMessage 를 주고받습니다. 코드에 비밀번호는 없습니다.
      · 부모가 넘겨준 비밀번호를 이 앱 서버(login)가 검증해 세션을 만듭니다. 부모 권한과 다른 세션은 버립니다. */
   function sessRole_(tok) { var p = String(tok || '').split('.'); return (p[0] === 'admin' || p[0] === 'general') ? p[0] : ''; }
+  /* v3.8: 서버 meta.version 이 기준 버전 이상인지 (예: 2.5.0) */
+  function embVerAtLeast_(v, a, b, c) {
+    var m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
+    if (!m) return false;
+    var x = [Number(m[1]), Number(m[2]), Number(m[3])], y = [a, b, c];
+    for (var i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
+    return true;
+  }
   function embedAsk_() {
     if (!EMBED) return;
     try { document.documentElement.classList.add('embed'); } catch (e) {}
@@ -184,16 +195,30 @@
       if (!d || typeof d !== 'object' || d.type !== 'gn-embed-auth') return;
       clearTimeout(timer);
       var pin = String(d.pin || '');
-      var want = d.role === 'admin' ? 'admin' : (d.role === 'viewer' ? 'general' : '');
+      var isHold = (d.role === 'viewer_hold');                          // v3.8: viewer_hold(보기+지급보류) → general
+      var want = d.role === 'admin' ? 'admin' : ((d.role === 'viewer' || isHold) ? 'general' : '');
       if (SESS && want && sessRole_(SESS) && sessRole_(SESS) !== want) lock();   // 권한이 바뀌었으면 세션 버리고 잠금 화면으로
       if (SESS || !pin || EMBED_TRIED) { if (!SESS) { if (btn) btn.disabled = false; gateMsg(''); } return; }
-      EMBED_TRIED = true;
-      gateMsg('확인 중…');
-      api('login', { password: pin }).then(function (r) {
-        if (!r || !r.ok || (want && r.role && r.role !== want)) { if (btn) btn.disabled = false; gateMsg(''); return; }
-        setSession(r.session, false, r.exp);
-        enter(false);
-      }).catch(function () { if (btn) btn.disabled = false; gateMsg(''); });
+      var go = function () {
+        if (EMBED_TRIED) { if (!SESS) { if (btn) btn.disabled = false; gateMsg(''); } return; }
+        EMBED_TRIED = true;
+        gateMsg('확인 중…');
+        api('login', { password: pin }).then(function (r) {
+          if (!r || !r.ok || (want && r.role && r.role !== want)) { if (btn) btn.disabled = false; gateMsg(''); return; }
+          setSession(r.session, false, r.exp);
+          enter(false);
+        }).catch(function () { if (btn) btn.disabled = false; gateMsg(''); });
+      };
+      /* v3.8: viewer_hold 비밀번호는 백엔드가 general 로 받아줄 때(meta 버전 2.5.0 이상)만 보냅니다.
+         그 전 백엔드는 이 비밀번호를 오입력으로 세어(5회면 전체 10분 잠금) 위험하므로, 기존처럼 자체 로그인 화면만 띄웁니다. */
+      if (isHold) {
+        api('meta').then(function (mm) {
+          if (embVerAtLeast_(mm && mm.version, 2, 5, 0)) go();
+          else { if (btn) btn.disabled = false; gateMsg(''); }
+        }).catch(function () { if (btn) btn.disabled = false; gateMsg(''); });
+        return;
+      }
+      go();
     });
   }
 
