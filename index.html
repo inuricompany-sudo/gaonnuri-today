@@ -34,6 +34,13 @@
           [오늘] 산모 상세 모달의 바우처 배지(.vbadge)도 같은 규칙(논산(예정) → '바우처 논산' 대기색)으로 맞춥니다.
        ② [종료] 탭 종료 서류 카드에서 관리사가 여럿이면(.cdws .cdcwrap) 세로로 쌓지 않고 가로로 나란히(flex row wrap).
           이름+🧾(급여명세서) 단추의 클래스·동작(data-pay)은 그대로. [예정] 탭 .pcarewrap 은 원래부터 가로(· 구분)입니다. -->
+  <!-- v80.7 (2026-12-31 이예찬 님 지시 · #89010/#89016): [오늘] 줄 산모 이름이 '이…'처럼 말줄임되지 않게 —
+       산모 칸만 --mwmom(calc(var(--mw) + min(20px, 5vw))) 로 조금 넓히고(390px 89.9→109.4px),
+       관리사 칸(--mw)과 📩·체크·일수 칸은 그대로 두어 관리사 이름 세로 정렬은 유지(남는 연결선 1fr 에서 폭을 가져옴).
+       360px 폰(≤380px)에서는 [오늘] 줄 바우처 배지(vtag) 글씨 9px·여백 1px 3px 로 살짝 줄임.
+       결과: 390·360px 모두 이름 말줄임 0 · overflowX 0 (v80.6 전에는 신상이·이주연 + 논산(예정) 배지에서 잘렸음 —
+       v80.6 으로 '(예정)' 배지가 짧아진 뒤에도 긴 배지가 와도 이름이 안 잘리게 폭을 확보).
+       기능·데이터·권한·v80.4 캘린더 변경 박스·v80.5/v80.6 변경·하단 5탭·무재로그인 그대로 · 백엔드(웹앱.gs v84.1) 변경 없음. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -263,9 +270,13 @@
     body{--g:8px;--sms:26px;--chk:26px;--dys:34px;
       --side:calc(var(--sms) + var(--g) + var(--chk) + var(--g) + var(--dys) + var(--g));
       --mw:calc(31% - 18px);
+      /* v80.7 (2026-12-31 이예찬 님 지시): [오늘] 줄 산모 칸만 조금 넓게 — '이…' 말줄임 방지.
+         이름 3글자(42px) + '논산(예정)' 배지(53px)가 390px 에서 89.9px 칸에 안 들어가 이름이 잘렸습니다.
+         관리사 칸(--mw)은 그대로 두어 세로 정렬은 유지하고, 남는 연결선(1fr)에서만 폭을 가져옵니다. */
+      --mwmom:calc(var(--mw) + min(20px, 5vw));
       /* v68: 관리사 칸 + 📩 + 체크 + 일수 = 한 덩어리 폭 (2인 서비스 줄과 같은 식) */
       --carecol:calc(var(--mw) + var(--side))}
-    .row{display:grid;grid-template-columns:var(--mw) minmax(6px,1fr) var(--mw) var(--sms) var(--chk) var(--dys);
+    .row{display:grid;grid-template-columns:var(--mwmom) minmax(6px,1fr) var(--mw) var(--sms) var(--chk) var(--dys);
       column-gap:var(--g);align-items:center;
       background:#fff;border:1px solid #e8eae6;border-radius:12px;
       padding:9px 10px;margin:0 10px 7px;min-height:46px}
@@ -384,6 +395,11 @@
     .mcell .mline{display:flex;align-items:center;justify-content:flex-end;gap:3px;min-width:0}
     .vtag{flex:0 0 auto;font-size:9.5px;font-weight:700;border-radius:6px;padding:1px 4px;line-height:1.4;
       white-space:nowrap;letter-spacing:-.02em}
+    /* v80.7 (2026-12-31): 360px 폰처럼 좁은 화면에서는 [오늘] 줄 바우처 배지 글씨·여백을 살짝 줄여
+       산모 이름 3글자가 '이…'처럼 말줄임되지 않고 온전히 보이게 합니다(예: 신상이·이주연 + 논산(예정)). */
+    @media (max-width:380px){
+      .row .mwrap .vtag{font-size:9px;padding:1px 3px}
+    }
     .vtag.ok{background:#e8f3e6;color:#2e6b2e}
     .vtag.wait{background:#fdf3e0;color:#8a5300}
     .vtag.none{background:#f1f3f0;color:#8a8f8a}
@@ -8508,7 +8524,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.6';
+    var APP_VER = 'v80.7';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
