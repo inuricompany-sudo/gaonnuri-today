@@ -177,6 +177,13 @@ html.embed .lock{margin-top:6vh}
 
 <script>
 if (/[?&]embed=1(&|$)/.test(location.search)) document.documentElement.classList.add('embed');
+/* 2026-12-31: 오늘앱 내장(?embed=1) · 무재로그인 — esign/payslip 과 같은 규칙
+   · 같은 출처(location.origin)의 부모 창(window.parent)이 보낸 gn-embed-auth 메시지만 받습니다.
+   · 오늘앱이 admin 권한일 때만 그 비밀번호로 서버 login 을 한 번 시도합니다(코드에 비밀번호 없음).
+   · 실패하면 조용히 기존 잠금(로그인) 화면만 보여 줍니다(재시도·오류 팝업 없음).
+   · 저장된 세션(6시간 토큰)·수동 로그인·로그아웃은 그대로입니다. 내장 안에서 로그아웃하면 다시 자동 로그인하지 않습니다. */
+var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+var EMBED_PIN = '', EMBED_TRIED = false, EMBED_BUSY = false, EMBED_BLOCK = false, EMBED_TIMER = null;
 var API = 'https://script.google.com/macros/s/AKfycbxs_KaYc_uRVozseapEUYued4tt7aEvqmwkPIZMttW3-ertN1MnQs6lxAv3YxIC34CPhQ/exec';
 var SID = localStorage.getItem('ca_tok') || sessionStorage.getItem('ca_tok') || '';
 var ROLE = localStorage.getItem('ca_role') || sessionStorage.getItem('ca_role') || '';
@@ -347,6 +354,46 @@ function showLock(msg){
   $('pw1').value=''; $('msg').textContent = msg || '';
   try{ $('pw1').focus(); }catch(e){}
 }
+/* ── 오늘앱 내장(?embed=1) 자동 로그인 ── */
+function embedAsk(){
+  if(!EMBED) return;
+  try{ document.documentElement.classList.add('embed'); }catch(e){}
+  try{ if(window.parent !== window) window.parent.postMessage({type:'gn-embed-auth-request', app:'callAction'}, location.origin); }catch(e){}
+  clearTimeout(EMBED_TIMER);
+  EMBED_TIMER = setTimeout(function(){ if(!SID && !EMBED_BUSY) $('msg').textContent=''; }, 6000);
+}
+function embedLogin(pin){
+  if(!EMBED || EMBED_BLOCK || EMBED_TRIED || EMBED_BUSY || SID) return;
+  if(!pin) return;
+  EMBED_TRIED = true; EMBED_BUSY = true;
+  $('msg').textContent = '오늘현황 로그인으로 연결하고 있습니다…';
+  api({action:'login',password:pin}).then(function(r){
+    EMBED_BUSY = false;
+    if(!r || !r.ok || r.role !== 'admin'){ $('msg').textContent=''; return; }   // 관리자 세션만 — 다른 권한은 버림
+    clearTimeout(EMBED_TIMER);
+    saveSession(r.sid, r.role, true);
+    AUTO = r.auto || 'OFF';
+    $('pw1').value=''; $('msg').textContent='';
+    showApp(); load(true,true);
+  }).catch(function(){ EMBED_BUSY=false; $('msg').textContent=''; });
+}
+function embedApplyAuth(d){
+  if(EMBED_BLOCK) return;                      // 내장 안에서 로그아웃한 뒤에는 다시 자동 로그인하지 않습니다
+  if(d.role !== 'admin') return;               // 관리자 권한일 때만
+  EMBED_PIN = String(d.pin || '');
+  if(SID) return;                              // 저장된 세션이 있으면 그대로
+  embedLogin(EMBED_PIN);
+}
+if(EMBED){
+  window.addEventListener('message', function(ev){
+    if(ev.origin !== location.origin) return;                               // 같은 출처만
+    if(window.parent === window || ev.source !== window.parent) return;     // 부모 창만
+    var d = ev.data;
+    if(!d || typeof d !== 'object' || d.type !== 'gn-embed-auth') return;
+    if(d.app && d.app !== 'callAction') return;
+    embedApplyAuth(d);
+  });
+}
 function saveSession(t, role, keep){
   SID = t; ROLE = role;
   try{
@@ -487,7 +534,10 @@ function load(force,queue){
   api({action:'load',sid:SID,fresh:true,ts:Date.now()}).then(function(r){
     LOADING=false;
     if(!r.ok){
-      if(r.error==='unauthorized'){ logout(); }
+      if(r.error==='unauthorized'){
+        if(EMBED){ clearSession(); EMBED_TRIED=false; EMBED_PIN=''; showLock('오늘현황 로그인으로 연결하고 있습니다…'); embedAsk(); }  // 세션 만료 → 부모 로그인으로 다시 연결
+        else logout();
+      }
       else if(ITEMS.length){ toast('새로고침 실패 — 기존 목록 유지'); }
       else { $('list').innerHTML='<div class="empty">불러오지 못했습니다.<br><button class="chip" data-a="retry">다시 시도</button></div>'; }
       return;
@@ -634,6 +684,7 @@ function openFull(key){
 function logout(){
   try{ api({action:'logout',sid:SID}); }catch(e){}
   clearSession();
+  EMBED_BLOCK = true; EMBED_PIN = '';           // 내장 안에서 직접 로그아웃하면 다시 자동 로그인하지 않습니다
   showLock('로그아웃했습니다.');
 }
 
@@ -676,8 +727,20 @@ if(SID){
   LAST_LOAD=Date.now();
   api({action:'load',sid:SID,fresh:true,ts:Date.now()}).then(function(r){
     if(r.ok){ ROLE=r.role; showApp(); applyLoad(r); }
-    else { clearSession(); showLock('로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.'); }
-  }).catch(function(){ showLock('서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.'); });
+    else {
+      clearSession();
+      if(EMBED){ showLock(''); EMBED_TRIED=false; if(EMBED_PIN) embedLogin(EMBED_PIN); else embedAsk(); }
+      else showLock('로그인이 만료되었습니다. 비밀번호를 다시 입력해 주세요.');
+    }
+  }).catch(function(){
+    if(EMBED && EMBED_PIN){ clearSession(); showLock(''); EMBED_TRIED=false; embedLogin(EMBED_PIN); }
+    else if(EMBED) showLock('');
+    else showLock('서버에 연결하지 못했습니다. 잠시 뒤 다시 열어 주세요.');
+  });
+}else if(EMBED){
+  showLock('오늘현황 로그인으로 연결하고 있습니다…');
+  embedAsk();
+  if(EMBED_PIN) embedLogin(EMBED_PIN);
 }else{ showLock(''); }
 </script>
 </body>
