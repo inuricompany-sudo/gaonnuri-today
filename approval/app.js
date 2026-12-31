@@ -6,10 +6,18 @@
  * v11(2026-12-16, 예찬님·탄야깐 기준): 당분간 수동 발송 — 완성 문서는 대기열에만 두고 직접 확인 후
  *   개별 승인합니다. 일괄 발송은 해당 자동결제 토글(계약서·종료안내문)이 ON인 건만 허용하고,
  *   OFF(기본=수동)인 건은 대기열에 남겨 미리보기·개별 승인으로만 처리합니다.
+ * v13(2026-12-31): 오늘앱 내장(?embed=1) · 무재로그인 — esign/payslip 과 같은 규칙.
+ *   같은 출처(부모 창)가 보낸 gn-embed-auth 를 받아, 오늘앱이 admin 권한일 때만 그 비밀번호로
+ *   이 앱 서버(login)를 한 번 시도합니다(코드에 비밀번호 없음 · 서버 판정). 실패하면 조용히 로그인 화면만.
+ *   저장된 30일 토큰·수동 로그인·잠금은 그대로입니다.
  */
 var API = 'https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec';
 var KEY_AUTH = 'gaon_approval_auth_v1';
 var KEY_CACHE = 'gaon_approval_cache_v1';
+
+/* v13: 오늘앱 내장(?embed=1) 자동 로그인 상태 */
+var EMBED = /[?&]embed=1(&|$)/.test(location.search);
+var EMBED_PIN = '', EMBED_TRIED = false, EMBED_BUSY = false, EMBED_BLOCK = false, EMBED_TIMER = null;
 
 var state = {
   auth: null,          // { session: '...', exp: 123456789 }
@@ -120,7 +128,75 @@ function login() {
 function logout() {
   clearAuth();
   state.auth = null;
+  EMBED_BLOCK = true;          // v13: 내장 안에서 직접 잠그면 다시 자동 로그인하지 않습니다(새로 열면 다시)
+  EMBED_PIN = '';
   showLogin('잠갔습니다.');
+}
+
+/* ---------------- v13: 오늘앱 내장(?embed=1) 자동 로그인 -------------
+   · 같은 출처(location.origin)의 부모 창(window.parent)이 보낸 gn-embed-auth 메시지만 받습니다.
+   · 오늘앱이 admin 권한일 때만 그 비밀번호로 서버 login 을 한 번 시도합니다(코드에 비밀번호 없음).
+   · 실패하면 오류 문구·팝업·재시도 없이 기존 로그인 화면만 그대로 보여 줍니다. */
+function embedRequest_() {
+  try { if (window.parent !== window) window.parent.postMessage({ type: 'gn-embed-auth-request', app: 'approval' }, location.origin); } catch (e) { }
+}
+function embedWait_() {
+  if (!EMBED) return;
+  showLogin('');
+  $('btnLogin').disabled = true;
+  $('loginMsg').textContent = '오늘현황 로그인으로 연결하고 있습니다…';
+  embedRequest_();
+  clearTimeout(EMBED_TIMER);
+  EMBED_TIMER = setTimeout(function () {
+    if (!state.auth && !EMBED_BUSY) { $('btnLogin').disabled = false; $('loginMsg').textContent = ''; }
+  }, 6000);
+  if (EMBED_PIN && !EMBED_TRIED) embedLogin_(EMBED_PIN);
+}
+function embedLogin_(pin) {
+  if (!EMBED || EMBED_BLOCK || EMBED_TRIED || EMBED_BUSY || state.auth) return;
+  if (!pin) return;
+  EMBED_TRIED = true; EMBED_BUSY = true;
+  $('btnLogin').disabled = true;
+  $('loginMsg').textContent = '오늘현황 로그인으로 연결하고 있습니다…';
+  api({ action: 'login', password: pin }).then(function (r) {
+    if (!r || !r.ok) { EMBED_BUSY = false; $('btnLogin').disabled = false; $('loginMsg').textContent = ''; return; }
+    /* 관리자 권한 세션일 때만 내장 자동 로그인을 마칩니다 — 다른 권한이면 저장하지 않고 버립니다. */
+    return api({ action: 'me', session: r.session }).then(function (m) {
+      EMBED_BUSY = false;
+      if (!m || !m.ok || m.role !== 'admin') {
+        try { clearAuth(); } catch (e0) { }
+        $('btnLogin').disabled = false; $('loginMsg').textContent = ''; return;
+      }
+      clearTimeout(EMBED_TIMER);
+      state.auth = { session: r.session, exp: r.exp };
+      saveAuth(state.auth);
+      $('pw').value = '';
+      $('loginMsg').textContent = '';
+      enterMain();
+    });
+  }).catch(function () { EMBED_BUSY = false; $('btnLogin').disabled = false; $('loginMsg').textContent = ''; });
+}
+function embedApplyAuth_(d) {
+  if (EMBED_BLOCK) return;                    // 내장 안에서 [잠금]을 누른 뒤에는 다시 자동 로그인하지 않습니다
+  if (d.role !== 'admin') return;             // 관리자 권한일 때만
+  EMBED_PIN = String(d.pin || '');
+  if (!EMBED_PIN || state.auth) return;       // 이미 유효한 세션이 있으면 그대로
+  embedLogin_(EMBED_PIN);
+}
+function embedListen_() {
+  if (!EMBED) return;
+  window.addEventListener('message', function (ev) {
+    if (ev.origin !== location.origin) return;                              // 같은 출처만
+    if (window.parent === window || ev.source !== window.parent) return;   // 부모 창만
+    var d = ev.data;
+    if (!d || typeof d !== 'object' || d.type !== 'gn-embed-auth') return;
+    if (d.app && d.app !== 'approval') return;
+    embedApplyAuth_(d);
+  });
+}
+function sessionRoleOf_(sess) {
+  var p = String(sess || '').split('.');
+  return (p[0] === 'admin' || p[0] === 'general') ? p[0] : '';
 }
 
 /* ---------------- 화면 ---------------- */
@@ -716,15 +792,20 @@ $('btnPreviewPrint').addEventListener('click', printPreview);   // 2026-12-17: �
     });
   });
 
+  if (EMBED) embedListen_();
   state.auth = readAuth();
   if (state.auth) {
     api({ action: 'me', session: state.auth.session }).then(function (r) {
-      if (r.ok) enterMain();
-      else { clearAuth(); state.auth = null; showLogin(''); }
+      if (r.ok && (!EMBED || r.role === 'admin')) enterMain();
+      else if (r.ok) { clearAuth(); state.auth = null; embedWait_(); }   // v13: 내장은 관리자 세션만 사용
+      else { clearAuth(); state.auth = null; if (EMBED) embedWait_(); else showLogin(''); }
     }).catch(function () {
       // 서버에 잠깐 못 붙어도 저장한 화면부터 보여 준다.
+      if (EMBED && sessionRoleOf_(state.auth && state.auth.session) !== 'admin') { clearAuth(); state.auth = null; embedWait_(); return; }
       enterMain();
     });
+  } else if (EMBED) {
+    embedWait_();
   } else {
     showLogin('');
   }
