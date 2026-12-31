@@ -16,6 +16,10 @@
        전자계약·급여명세에 재로그인 없이 general 권한으로 들어갑니다 — 각 앱 서버가 general 로 판정하며 admin 승격은 없습니다.
        · 권한이 다르면 각 앱이 세션을 버리고 다시 로그인(기존 v80.2 규칙 유지). viewer_hold 는 두 앱 모두 general 권한입니다.
        · 급여명세는 자기 서버 meta 버전이 2.5.0 이상일 때만 자동 로그인을 시도합니다(그 미만이면 기존처럼 자체 로그인 화면). -->
+  <!-- v80.4 (2026-12-31 이예찬 님 지시): [오늘] '📅 캘린더 변경' 박스는 **바우처 변경이 필요한 건만** —
+       관리사 변경(O열) 또는 시작일 변경(F열) · I열 확정 지사(논산/계룡 정확히 일치) · 기존 O열 매칭됨 · 수정 건만.
+       종료일·진행현황·바우처·카드만·지역/성명 변경, O열 빈칸→최초배정, I열 (예정)/세종/일반/빈칸, 신규·취소·삭제는 박스에서 빠집니다
+       (원본 _캘린더동기화로그 기록은 그대로 — 감사 추적 보존 · 백엔드 웹앱.gs 변경 없음). 0건이면 배너 자체를 숨깁니다. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -4502,9 +4506,54 @@
          calChanges = { today:'YYYY-MM-DD', yesterday:'YYYY-MM-DD', count,
                         items:[{ t:'MM/DD HH:mm', d:'YYYY-MM-DD', kind:'신규|수정|취소|삭제', name, text }] }
        · 변경일이 오늘·어제(KST)인 항목만 — 서버가 이미 잘라 보내고, 화면에서도 오늘 날짜 기준으로 한 번 더 거릅니다.
-       · 0건이면 배너 자체를 그리지 않습니다. 3건까지 보이고 나머지는 '+N건 더보기' 로 폅니다. */
+       · 0건이면 배너 자체를 그리지 않습니다. 3건까지 보이고 나머지는 '+N건 더보기' 로 폅니다.
+       ══ v80.4 (2026-12-31 이예찬 님 지시): **바우처 변경이 필요한 건만** 표시 (명령큐 후보 필터와 동일 규칙) ══
+       예찬님: "캘린더 변경 사항을 기록하는 이유는 시트 뿐 아니라 바우처도 변경이 필요한 부분을 판단하기 위해서야 /
+                그래서 현재 바우처에서 관리사 매칭까지 된건지 아닌지를 판단하고 그 후 바우처에서 변경을 할 내용인지 아닌지를 판단해야해"
+       · 표시 조건: ① '관리사 변경'(O열)·'시작일 변경'(F열)만 (종료일·진행현황·바우처·카드만·지역/성명 등 제외)
+                     ② I열(바우처 등록여부)이 확정 지사 '논산'·'계룡' 정확히 일치 ((예정)·세종·일반·빈칸 제외) — DATA.motherAssign[이름].voucher
+                     ③ O열(관리사 매칭)이 바뀌기 전에도 이미 매칭돼 있었음 ('관리사 빈칸→…' 최초배정 제외)
+                     ④ kind '수정'만 (신규·취소·삭제 제외)
+       · 서버(웹앱.gs) 변경 없이 내려받은 data.calChanges·data.motherAssign 만으로 거릅니다. 원본 _캘린더동기화로그 기록은 그대로(감사 추적). */
     var CALCHG_OPEN = false;
     var CALCHG_LIMIT = 3;
+    var CALCHG_OK_VOUCHER = { '논산': 1, '계룡': 1 };
+    var CALCHG_EMPTY_MGR = { '': 1, '빈칸': 1, '없음': 1, '미확정': 1, '-': 1 };
+    function calChgHasMgr_(name) {          // 지금 O열(관리사 매칭)이 있는지 — 배정정보 관리사 파싱값으로
+      var ma = (DATA && DATA.motherAssign) || null;
+      var a = (ma && name) ? ma[name] : null;
+      if (!a) return false;
+      var cs = a.caregivers;
+      if (cs && cs.length) {
+        for (var i = 0; i < cs.length; i++) {
+          var nm = String((cs[i] && cs[i].name) || (typeof cs[i] === 'string' ? cs[i] : '') || '').trim();
+          if (nm && !CALCHG_EMPTY_MGR[nm]) return true;
+        }
+        return false;
+      }
+      var s = String(a.careAll || a.care1 || '').trim();
+      return !!s && !CALCHG_EMPTY_MGR[s];
+    }
+    function calChgNeedsVoucher_(it) {      // v80.4: 바우처 변경이 필요한 건인가
+      if (!it || it.kind !== '수정') return false;                 // ④ 신규·취소·삭제 제외
+      var name = String(it.name || '').trim();
+      var ma = (DATA && DATA.motherAssign) || null;
+      var a = (ma && name) ? ma[name] : null;
+      var v = a ? String(a.voucher || '').trim() : '';
+      if (!CALCHG_OK_VOUCHER[v]) return false;                     // ② I열 확정 논산·계룡만
+      var parts = String(it.text || '').split(' · ');
+      var mgrSeen = false, mgrOld = null, startOk = false, i, m, p;
+      for (i = 0; i < parts.length; i++) {
+        p = String(parts[i] || '').trim();
+        m = p.match(/^관리사\s+(.+?)\s*→\s*(.+)$/);
+        if (m) { mgrSeen = true; if (mgrOld === null) mgrOld = String(m[1] || '').trim(); continue; }
+        m = p.match(/^시작일\s+(.+?)\s*→\s*(.+)$/);
+        if (m) { if (!CALCHG_EMPTY_MGR[String(m[1] || '').trim()]) startOk = true; continue; }
+      }
+      if (mgrSeen) return !CALCHG_EMPTY_MGR[String(mgrOld || '').trim()];   // ① 관리사 변경 + ③ 바뀌기 전 매칭돼 있었음
+      if (!startOk) return false;                                  // ① 시작일 변경만 (종료일 등 제외)
+      return calChgHasMgr_(name);                                  // ③ 시작일 변경: 지금 O열 매칭 상태
+    }
     function calChgItems_(c) {
       var out = [], i, it, src = (c && c.items) || [];
       var td = (DATA && DATA.today && DATA.today.date) || '';
@@ -4520,6 +4569,7 @@
         it = src[i];
         if (!it) continue;
         if (td && it.d && it.d !== td && it.d !== yd) continue;   // 변경일 다음날까지만 노출
+        if (!calChgNeedsVoucher_(it)) continue;                    // v80.4: 바우처 변경이 필요한 건만
         out.push(it);
       }
       return out;
@@ -4548,7 +4598,7 @@
       return '<section class="calchg" id="calchg">' +
         '<div class="cchead"><span class="ccttl">📅 캘린더 변경</span>' +
         '<span class="cccnt">' + items.length + '건</span>' +
-        '<span class="cchint">오늘·어제</span></div>' +
+        '<span class="cchint">바우처 변경 필요</span></div>' +
         '<div class="cclist">' + h + '</div>' +
       '</section>';
     }
@@ -8414,7 +8464,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip' };
-    var APP_VER = 'v80.3';
+    var APP_VER = 'v80.4';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
