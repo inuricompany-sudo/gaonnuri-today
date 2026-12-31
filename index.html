@@ -4855,6 +4855,7 @@
       var nav = document.getElementById('daynav');
       if (nav) nav.innerHTML = navHtml(data);
       var list = document.getElementById('list');
+      if (!SLIDE_BUSY) slideClean_();   // v80.10: 스와이프로 남은 인라인 transform·opacity 제거(밀림 고정 방지 — 슬라이드 애니메이션 중에는 건드리지 않음)
       var html = '';
       if (VIEW.isPast) {
         // v30.1: 총 인원 요약 카드는 유지, 종료 서류는 v23~v26 상세 목록으로 복구 (예찬님 지시)
@@ -6457,6 +6458,12 @@
       if (!PIN || !date || DAY_BUSY) return;
       if (VIEW && date === VIEW.date) { if (!SLIDE_BUSY) slideBack_(); return; }
       if (!dir) dir = navDir_(date);
+      /* v80.10 (2026-12-31 17:55 순희 님 버그 제보 「로딩화면 추가 후 화면이 밀려서 고정되는 버그」):
+         v63.3 좌우 스와이프는 끌고 있는 동안 #list 에 인라인 transform(translate3d)·opacity 를 직접 넣습니다.
+         v80.9 에서 goDay 가 slidePaint_(끝나면 slideClean_ 로 인라인 스타일을 지움) 대신 rAF 로 바로 그리게 바뀌면서,
+         스와이프로 탭을 넘기면 그 인라인 transform·opacity·transition:none 이 지워지지 않고 남아
+         화면이 옆으로 밀린 채 고정되는 버그가 있었습니다. 탭을 옮기는 모든 경로에서 먼저 인라인 스타일을 지웁니다. */
+      slideClean_();
       navHighlight_(date);                          // ① 탭 하이라이트 즉시 전환
       loadShow_(navLoaderKey_(date), navLoaderTop_());   // ② 스켈레톤 로딩 즉시 표시
       // v30: 세 탭은 이미 받아 두었으므로 서버를 부르지 않고 그립니다. (프레임 분리 후 교체)
@@ -6571,6 +6578,7 @@
       if (Date.now() - SW.t > SW_MAX_MS) { slideBack_(); return; }                    // 천천히 끌었으면 넘기지 않음
       if (Math.abs(dx) < SW_MIN_PX) { slideBack_(); return; }                         // 살짝 누른 것·작은 흔들림
       if (Math.abs(dx) <= Math.abs(dy) * SW_RATIO) { slideBack_(); return; }
+      slideClean_();                                                                  // v80.10: 스와이프로 남은 인라인 transform·opacity 를 먼저 지움(밀림 고정 방지)
       swipeTab_(dx < 0 ? 1 : -1);                                                     // 왼쪽으로 = 다음 탭(예정)
     }, { passive: true });
 
@@ -8784,7 +8792,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.9';
+    var APP_VER = 'v80.10';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
