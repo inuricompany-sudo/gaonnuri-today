@@ -109,6 +109,12 @@
        · 발송 이력 — gn_cg_hist_v1 / gn_edu_hist_v1 (최근 30회차): [🕘 발송 이력] 토글, confirmBatch 때 회차 항목 생성·갱신,
          __gnSmsEvent 의 sent/done 수신 시 ok/fail 자동 갱신. 전화번호·이름 원문은 저장하지 않고 집계·미리보기 40자만 저장.
        · 기존 v79.2~v79.6 기능(실시간 전체 관리사 명단·끝인사 \n\n·연도 포함 N월 보호·#eduSmsTpl 자동 저장·markEduSmsSent)은 그대로. -->
+  <!-- v79.19 (2026-12-31 이예찬 님 지시 — #88153·#88166): [예정] 탭 카드 레이아웃·바우처 색 정리 —
+       · '주민번호 없음' 빨간 배지를 둘째 줄 배지 묶음에서 빼서 시작일·기간 메타 줄 오른쪽 끝에 따로 붙입니다.
+         → 아래 배지 5개(유형·바우처·계약서·예약금·자부담)는 카드마다 같은 자리·오른쪽 정렬 한 줄로 정리되고,
+           폭이 모자라면(360px) 잘리지 않고 다음 줄로 넘어갑니다(flex-wrap).
+       · 바우처 배지 중 '예정'이 든 미확정 값(논산(예정)·계룡(예정)·세종예정 등)은 초록 대신 계약서 '대기'와 같은 대기색(.wait)으로.
+       HTML/CSS 만 변경 · 백엔드(웹앱.gs) 그대로 · v79.15~v79.18 기능은 그대로입니다. -->
   <!-- v79.18 (2026-12-31 이예찬 님 지시 — #87973): [예정] 탭 산모 카드에 '주민번호 없음' 배지 —
        서버(웹앱.gs v80)가 polarisUpcoming[] 에 실어 주는 hasRrn(boolean, 산모정보 주민등록번호 숫자 13자리 보유 여부)만 보고
        hasRrn === false 인 산모에게 빨간 배지를 붙입니다(일반 산모 제외). 실제 주민번호 값은 서버가 내려보내지 않습니다.
@@ -775,7 +781,12 @@
     .mrow.bz .mi b{color:#8A8F8A;font-weight:600}
     .mnone{padding:16px 2px;font-size:12px;color:#6A6F69;line-height:1.65}
     .mnote{margin:12px 0 0;font-size:10.5px;color:#8A8F8A;line-height:1.55}
-    .pcard .pmeta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 5px;margin-top:6px;min-width:0}
+    /* v79.19 (2026-12-31 이예찬 님 지시): .pmeta 를 두 줄 고정으로 — ① .pmetarow(시작일·기간 ←→ 주민번호 없음 배지)
+       ② .pbadges(유형·바우처·계약서·예약금·자부담 5개 한 줄, 오른쪽 정렬). 예전에는 pterm 과 pbadges 를 한 flex 줄에
+       두어 '주민번호 없음' 이 배지 묶음에 끼면 묶음이 max-content 폭으로 줄지 않아 카드 밖으로 잘렸습니다. */
+    .pcard .pmeta{display:flex;flex-direction:column;gap:4px;margin-top:6px;min-width:0}
+    .pcard .pmetarow{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}
+    .pcard .pmetarow .pbadge{flex:0 0 auto}
     .pcard .pterm{flex:1 1 auto;min-width:0;font-size:11px;letter-spacing:-.01em;color:#8a8f8a;white-space:nowrap;
       overflow:hidden;text-overflow:ellipsis}
     .pcard .pterm b{color:#3c4043;font-weight:800;font-size:11.5px;font-variant-numeric:tabular-nums}
@@ -787,7 +798,17 @@
        모든 카드에서 바우처·계약서·예약금·자부담 위치가 세로 일렬로 맞습니다. */
     /* v62.3: 배지 폭을 글자에 맞춥니다(예전 고정 58px 에서 '계약서 서명대기'가 옆 배지를 덮었습니다).
        묶음은 오른쪽 정렬, 폭이 모자라면 묶음째 다음 줄로 — 카드마다 배지 위치가 어긋나지 않습니다. */
-    .pcard .pbadges{display:flex;flex:0 0 auto;flex-wrap:wrap;justify-content:flex-end;gap:3px 4px;margin-left:auto}
+    /* v79.19: 배지 묶음은 카드 안쪽 가득(flex column 자식 = stretch). 폭이 모자라면 묶음째 잘리지 않고
+       마지막 배지부터 다음 줄로 내려갑니다. 5개(유형·바우처·계약서·예약금·자부담)가 한 줄에 들어가도록
+       폰 폭에서는 배지 글자·여백을 조금 줄입니다(390px 342px / 360px 305px ≤ 카드 안쪽 348px / 318px). */
+    .pcard .pbadges{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:3px 4px;min-width:0;max-width:100%}
+    @media (max-width:420px){
+      .pcard .pbadges{gap:3px 3px}
+      .pcard .pbadges .pbadge{font-size:9.5px;padding:1.5px 4px;min-width:44px}
+    }
+    @media (max-width:395px){
+      .pcard .pbadges .pbadge{font-size:9px;letter-spacing:-.03em;min-width:42px}
+    }
     .pbadge{flex:0 0 auto;min-width:50px;font-size:10px;font-weight:700;border-radius:6px;padding:1.5px 6px;
       line-height:1.45;white-space:nowrap;text-align:center}
     .pbadge.ok{background:#e8f3e6;color:#2e6b2e}
@@ -4437,7 +4458,11 @@
          v55: 바우처(isVoucher)는 voucherKey_/voucherText_ 규칙을 씁니다.
          계약서·예약금·자부담 배지는 예전 규칙 그대로입니다. */
       if (isVoucher) {
-        return '<span class="pbadge ' + voucherKey_(t) + '">' + esc(label + ' ' + (voucherText_(t) || '-')) + '</span>';
+        /* v79.19 (2026-12-31 이예찬 님 추가 지시 #88166): [예정] 탭 바우처 배지에 '예정'이 든 미확정 상태
+           (논산(예정)·계룡(예정)·세종예정·(예정) 등)는 확정이 아니므로 초록(ok) 대신
+           계약서 '대기' 배지와 같은 대기색(.wait)으로 통일합니다. '예정' 없는 논산·계룡·세종·일반·대기는 기존 규칙 그대로. */
+        var vk = /예정/.test(t) ? 'wait' : voucherKey_(t);
+        return '<span class="pbadge ' + vk + '">' + esc(label + ' ' + (voucherText_(t) || '-')) + '</span>';
       }
       var k = (t === '완료' || /논산|계룡/.test(t)) ? 'ok' : ((t && t !== '없음') ? 'wait' : 'none');
       return '<span class="pbadge ' + k + '">' + esc(label + ' ' + (t || '-')) + '</span>';
@@ -5246,8 +5271,11 @@
           '<span class="pcarewrap">' + chips + '</span>' +
         '</div>' +
         '<div class="pmeta">' +
-          '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
-          '<span class="pbadges">' + rrnBadge + typeBadge + cardBadge +
+          '<div class="pmetarow">' +
+            '<span class="pterm" title="' + esc(termTxt) + '">' + termHtml + '</span>' +
+            rrnBadge +
+          '</div>' +
+          '<span class="pbadges">' + typeBadge + cardBadge +
             pBadge_('바우처', p.voucher, true) + contractBadge_(p.voucher, p.contract) + pBadge_('예약금', p.deposit) +
             pBadge_('자부담', p.selfPay) +
           '</span>' +
