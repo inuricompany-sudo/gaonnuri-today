@@ -122,6 +122,9 @@
           상세 화면 [PDF 다운로드]와 같은 saveFinalPdf() 로직을 함께 씁니다.
    · v85(2026-12-28, 예찬님 지시): 전자계약 목록 카드·상세 헤더에 산모 번호(관리현황 B열 No., 예: No.292) 표시 —
           ESIGN_API v37 list·detail 의 no 를 쓰고, 목록 검색어에도 번호를 포함합니다.
+   · v87(2026-12-31, 예찬님 지시): 오늘현황 viewer_hold(보기+지급보류)도 general 권한으로 자동 진입 —
+          부모 role viewer_hold 를 general 로 매핑하고(서버 ESIGN_API v26 이 general 로 판정, admin 승격 없음),
+          내장 자동 로그인에서 급여명세 people 비밀번호 로그인은 관리자일 때만 시도합니다(일반·viewer_hold 는 esign 토큰 warm).
    ============================================================= */
 var API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 var CONTRACT_PDF = 'contract.pdf';
@@ -2220,7 +2223,8 @@ function openGuideSheet(c, text, onDone, copied) {
    · 오늘현황(같은 출처) 안의 iframe 으로 열릴 때만 EMBED=true.
    · 부모(오늘현황)가 이미 입력받은 비밀번호를 postMessage(같은 출처·부모 창만)로 넘겨주면
      이 앱이 자기 서버(login)로 직접 검증해 자기 토큰(SID)을 받습니다. (코드에 비밀번호 없음 · 서버 판정)
-   · 부모가 준 권한(role)과 지금 세션의 권한이 어긋나면 세션을 버리고 다시 로그인합니다. */
+   · 부모가 준 권한(role)과 지금 세션의 권한이 어긋나면 세션을 버리고 다시 로그인합니다.
+   · v87: 부모 role viewer_hold(보기+지급보류)는 general 로 매핑합니다(ESIGN_API v26 이 그 비밀번호를 general 로 판정). */
 var EMBED = false, EMBED_WANT = '', EMBED_PIN = '', EMBED_WAITING = false, EMBED_LOGIN_BUSY = false, EMBED_AUTH_GOT = false, EMBED_TIMER = null, EMBED_BLOCK = false;
 function embedOn_() { return /[?&]embed=1(&|$)/.test(location.search); }
 function embedWait_() {
@@ -2245,7 +2249,8 @@ function embedLogin_(pin) {
     SID = r.token || r.sid; saveRole(r.role || '');
     try { sessionStorage.setItem(SIDKEY, SID); } catch (e) {}
     try {
-      if (window.EsignPpl && window.EsignPpl.login) {
+      /* v87: 급여명세 people 비밀번호 로그인은 관리자일 때만 시도합니다(그 API 는 admin 만 받고, 오입력은 전역 횟수에 쌓임) */
+      if (r.role === 'admin' && window.EsignPpl && window.EsignPpl.login) {
         var _pr = window.EsignPpl.login(pin);
         if (_pr && _pr.then) _pr.then(function (rr) { if (!rr || !rr.ok) { try { if (window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e0) {} } }).catch(function () {});
       } else if (window.EsignPpl && window.EsignPpl.warm) window.EsignPpl.warm();
@@ -2266,7 +2271,7 @@ function embedResetForRole_() {
 function embedApplyAuth_(d) {
   if (EMBED_BLOCK) return;              // 내장 안에서 [나가기]를 누른 뒤에는 다시 자동 로그인하지 않습니다(새로 열면 다시)
   EMBED_AUTH_GOT = true;
-  EMBED_WANT = d.role === 'admin' ? 'admin' : (d.role === 'viewer' ? 'general' : '');
+  EMBED_WANT = d.role === 'admin' ? 'admin' : ((d.role === 'viewer' || d.role === 'viewer_hold') ? 'general' : '');
   EMBED_PIN = String(d.pin || '');
   if (SID) {
     var cur = loadRole();
@@ -2368,7 +2373,8 @@ function showPass(msg0, opening) {
         /* v64: 로그인하면 작성 화면의 이름 자료(people)를 자동으로 연결해 둡니다 — 따로 [연결] 없이 자동완성
            (급여명세서 관리자 비밀번호가 전자서명 관리자 비밀번호와 같아, 방금 넣은 비밀번호로 조용히 연결합니다) */
         try {
-          if (window.EsignPpl && window.EsignPpl.login) {
+          /* v87: 급여명세 people 비밀번호 로그인은 관리자일 때만(일반·viewer_hold 는 esign 토큰 warm 만) */
+          if (r.role === 'admin' && window.EsignPpl && window.EsignPpl.login) {
             var _pr = window.EsignPpl.login(pw);
             /* v68: 급여명세서 비밀번호가 달라 로그인 연결이 안 되면, 방금 받은 esign 토큰(SID)으로 대신 연결합니다 */
             if (_pr && _pr.then) _pr.then(function (rr) { if (!rr || !rr.ok) { try { if (window.EsignPpl.warm) window.EsignPpl.warm(); } catch (e) {} } }).catch(function () {});
