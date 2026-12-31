@@ -1,4 +1,10 @@
-/* 가온누리 급여명세서 — v3.8 (2026-12-31 · 탄야깐)
+/* 가온누리 급여명세서 — v3.9 (2026-12-31 · 최선임)
+ *  v3.9: (1) 복사·카톡공유·PNG저장이 성공하면 서버 `logCopy` 로 이력 기록 — 시트 `명세서복사이력` 탭에 쌓입니다.
+ *        (2) 관리자(admin) 로그인의 기본 화면 = 「복사 이력 리스트」(누가·언제·어떤 명세서를 복사했는지, 최신 200건).
+ *            상단 탭 [복사 이력 | 명세서 작성]으로 언제든 기존 명세서 편집 화면을 씁니다.
+ *        (3) general/hold 등 나머지 로그인은 빈 기본명세서로 엽니다 — 남아 있던 localStorage 초안을 복원하지 않고 비웁니다.
+ *            예외: 오늘앱 [종료] 탭에서 산모를 눌러 `from=today` 링크로 들어온 경우만 기본사항을 채웁니다.
+ *        (4) 세션 토큰 4칸(role.actor.exp.sig)의 로그인 구분(actor)을 읽습니다(예전 3칸 토큰은 actor=role).
  *  v3.8: 오늘현황 viewer_hold(보기+지급보류)도 general 권한으로 자동 진입 — 부모 role viewer_hold 를 general 로 매핑합니다.
  *        단, 급여명세 백엔드 meta 버전이 2.5.0 이상일 때만 그 비밀번호를 서버 login 으로 보냅니다(그 전 백엔드는 오입력을 전역으로 세어
  *        5회면 10분 잠금이라 위험 — 미만이면 기존처럼 자체 로그인 화면). 백엔드 v2.5.0 이 viewer_hold 비밀번호를 general 로 판정합니다.
@@ -32,7 +38,7 @@
 
   /* 배포한 Apps Script 웹앱 주소 (exec) — v2.0.0 (2026-12-09 최선임) */
   var API = 'https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec';
-  var VER = 'v3.8';
+  var VER = 'v3.9';
 
   /* v3.5.4(보안): 비밀번호 확인은 서버가 합니다. 화면 코드에는 해시도 두지 않습니다. */
   var K_SESS = 'gn_ps_sess', K_EXP = 'gn_ps_exp', K_DRAFT = 'gn_ps_draft2';
@@ -43,6 +49,11 @@
   var EMBED_TRIED = false;
 
   var SESS = '', OFFLINE = false, CUR_ID = '';
+  /* v3.9: 로그인 구분 — ROLE: 'admin' | 'general', ACTOR: 'admin' | 'general' | 'hold' */
+  var ROLE = '', ACTOR = '';
+  var VIEW = 'edit';            /* admin: 'logs'(기본) | 'edit' */
+  var ENTERED = false;          /* 첫 진입 초기 채움 1회 */
+  var LOGS = [], LOG_FILTER = 'all';
 
   /* 시트에서 읽어 온 규칙 (서버 `rules`) */
   var RULES = { daily: 110000, fullDays: 20, fullAmount: 50000, transDefault: 5000, taxRate: 0.033 };
@@ -158,6 +169,7 @@
   }
   function setSession(tok, remember, exp) {
     SESS = tok || '';
+    var sf = sessOf_(tok); ROLE = sf.role; ACTOR = sf.actor;
     if (!tok) {
       store('local', K_SESS, null); store('local', K_EXP, null);
       store('session', K_SESS, null); store('session', K_EXP, null);
@@ -173,6 +185,17 @@
      · 같은 출처의 부모(오늘현황)만 postMessage 를 주고받습니다. 코드에 비밀번호는 없습니다.
      · 부모가 넘겨준 비밀번호를 이 앱 서버(login)가 검증해 세션을 만듭니다. 부모 권한과 다른 세션은 버립니다. */
   function sessRole_(tok) { var p = String(tok || '').split('.'); return (p[0] === 'admin' || p[0] === 'general') ? p[0] : ''; }
+  /* v3.9: 토큰에서 권한과 로그인 구분(actor)을 읽습니다 — 4칸(role.actor.exp.sig), 예전 3칸(role.exp.sig → actor=role) */
+  function sessOf_(tok) {
+    var p = String(tok || '').split('.'), role = '', actor = '';
+    if (p.length === 4) { role = p[0]; actor = p[1]; }
+    else if (p.length === 3) { role = p[0]; actor = p[0]; }
+    if (role !== 'admin' && role !== 'general') return { role: '', actor: '' };
+    if (actor !== 'admin' && actor !== 'general' && actor !== 'hold') actor = role;
+    if (role === 'admin') actor = 'admin';
+    if (role === 'general' && actor === 'admin') actor = 'general';
+    return { role: role, actor: actor };
+  }
   /* v3.8: 서버 meta.version 이 기준 버전 이상인지 (예: 2.5.0) */
   function embVerAtLeast_(v, a, b, c) {
     var m = String(v || '').match(/(\d+)\.(\d+)\.(\d+)/);
@@ -206,6 +229,7 @@
         api('login', { password: pin }).then(function (r) {
           if (!r || !r.ok || (want && r.role && r.role !== want)) { if (btn) btn.disabled = false; gateMsg(''); return; }
           setSession(r.session, false, r.exp);
+          if (r.actor) ACTOR = r.actor;
           enter(false);
         }).catch(function () { if (btn) btn.disabled = false; gateMsg(''); });
       };
@@ -235,6 +259,7 @@
         gateMsg('로그인하지 못했습니다. 잠시 뒤 다시 해 주세요.'); return;
       }
       setSession(r.session, $('remember').checked, r.exp);
+      if (r.actor) ACTOR = r.actor;
       enter(false);
     }).catch(function () {
       /* 서버에 못 닿았을 때: 이미 로그인한 적이 있는 기기만 오프라인으로 연다
@@ -245,12 +270,65 @@
     });
   }
 
+  /* v3.9: 로그인 역할에 따른 첫 화면 채움
+     · admin        : 남아 있던 초안(오늘앱 초안 → 이 앱 초안)을 그대로 복원하고 「복사 이력」 화면으로 엽니다.
+     · general/hold : 빈 기본명세서. 초안(localStorage)은 복원하지 않고 비웁니다.
+       단, 오늘앱에서 산모를 눌러 `from=today` 링크로 들어온 경우만 기본사항을 채웁니다(예외). */
+  function initialFill_() {
+    var todayLink = !!(params && params.from === 'today' && hasLinkParams(params));
+    if (ROLE === 'admin') {
+      VIEW = todayLink ? 'edit' : 'logs';
+      if (!restoreDraft()) {
+        if (pendingParams && pendingParams.name) S.name = pendingParams.name;
+        if (pendingParams && pendingParams.month) S.month = pendingParams.month;
+      }
+      recalc({ silent: true });
+      return;
+    }
+    VIEW = 'edit';
+    try { localStorage.removeItem(K_DRAFT); } catch (e) {}
+    if (todayLink) {
+      if (!restoreDraft()) {
+        if (pendingParams && pendingParams.name) S.name = pendingParams.name;
+        if (pendingParams && pendingParams.month) S.month = pendingParams.month;
+      }
+    } else {
+      try { localStorage.removeItem(K_TODAY); } catch (e2) {}
+      blank(true);
+    }
+    recalc({ silent: true });
+  }
+
+  /* v3.9: 역할별 화면 — admin 만 상단 탭(복사 이력 | 명세서 작성)과 복사 이력 화면을 봅니다. */
+  function applyRoleView_() {
+    var adm = (ROLE === 'admin');
+    try { document.documentElement.classList.toggle('adm', adm); } catch (e0) {}
+    var tabs = $('admTabs'); if (tabs) tabs.classList.toggle('hidden', !adm);
+    var logsOn = adm && VIEW === 'logs';
+    var cl = $('copyLogs'); if (cl) cl.classList.toggle('hidden', !logsOn);
+    ['topBar', 'slipStage', 'fab', 'saveState'].forEach(function (id) {
+      var el = $(id); if (el) el.classList.toggle('hidden', logsOn);
+    });
+    var tl = $('admTabLogs'), te = $('admTabEdit');
+    if (tl) tl.classList.toggle('on', VIEW === 'logs');
+    if (te) te.classList.toggle('on', VIEW === 'edit');
+    if (logsOn) loadCopyLogs();
+  }
+
+  function setView(v) {
+    VIEW = (ROLE === 'admin') ? (v === 'logs' ? 'logs' : 'edit') : 'edit';
+    applyRoleView_();
+    if (VIEW === 'edit') paint();
+  }
+
   function enter(offline) {
     OFFLINE = !!offline;
     $('gate').classList.add('hidden');
     $('app').classList.remove('hidden');
     $('offlineBar').classList.toggle('hidden', !OFFLINE);
+    if (!ENTERED) { ENTERED = true; initialFill_(); }
     if (!OFFLINE) { loadAdmins(); loadRules(); loadMothers(); }
+    applyRoleView_();
     paint();
     afterLogin();
     /* 오늘앱 초안·이력으로 채운 화면도 만근은 그 달 전체 근무일수로 판정합니다 */
@@ -260,6 +338,9 @@
   function lock() {
     setSession('', false);
     SESS = '';
+    ROLE = ''; ACTOR = ''; ENTERED = false; EMBED_TRIED = false;
+    VIEW = 'edit'; LOGS = []; LOG_FILTER = 'all';
+    try { document.documentElement.classList.remove('adm'); } catch (e1) {}
     CUR_ID = '';
     $('app').classList.add('hidden');
     $('gate').classList.remove('hidden');
@@ -268,6 +349,8 @@
     gateMsg('');
     closeSheet();
     $('history').classList.add('hidden');
+    var cl = $('copyLogs'); if (cl) cl.classList.add('hidden');
+    var at = $('admTabs'); if (at) at.classList.add('hidden');
   }
 
   /* ---------- 계산 ---------- */
@@ -1158,6 +1241,7 @@
       if (btn) btn.disabled = false;
       downloadPng(blob);
       toast(isTouchDevice() ? 'PNG를 저장했습니다 · 갤러리(다운로드)에서 확인하세요' : 'PNG 파일을 저장했습니다. (다운로드 · 갤러리)');
+      logCopy_('png');   /* v3.9: 복사·공유·저장 이력 */
     }).catch(function () {
       if (btn) btn.disabled = false;
       toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
@@ -1200,7 +1284,7 @@
       invokeWebShare(cachedBlob, function (aborted) {
         shareOpening = false;
         if (btn) btn.disabled = false;
-        if (!aborted) toast('명세표 이미지를 보냈습니다.');
+        if (!aborted) { toast('명세표 이미지를 보냈습니다.'); logCopy_('share'); }
       }, function () {
         shareOpening = false;
         if (btn) btn.disabled = false;
@@ -1221,7 +1305,7 @@
       invokeWebShare(blob, function (aborted) {
         shareOpening = false;
         if (btn) btn.disabled = false;
-        if (!aborted) toast('명세표 이미지를 보냈습니다.');
+        if (!aborted) { toast('명세표 이미지를 보냈습니다.'); logCopy_('share'); }
       }, function () {
         shareOpening = false;
         if (btn) btn.disabled = false;
@@ -1251,6 +1335,18 @@
   }
 
   function sharePng() { startShare(); }
+
+  /* ---------- v3.9: 복사·공유·저장 이력 기록 — 실패해도 사용자의 복사·공유 동작은 막지 않습니다 ---------- */
+  function logCopy_(op) {
+    if (OFFLINE || !SESS) return;
+    try {
+      var t = totals();
+      api('logCopy', {
+        op: op, name: S.name || '', month: S.month || '', period: periodText(),
+        note: S.note || '', pay: Number(t.pay) || 0, net: Number(t.net) || 0
+      }).catch(function () {});
+    } catch (e) {}
+  }
 
   /* ---------- 복사 (PC — 이미지 클립보드) ---------- */
   function canClipboardImage() {
@@ -1291,6 +1387,7 @@
     write.then(function () {
       btn.disabled = false;
       toast('복사했습니다. 카톡·슬랙에 붙여넣으세요.');
+      logCopy_('copy');   /* v3.9: 복사·공유·저장 이력 */
     }).catch(function () {
       btn.disabled = false;
       copyFallback('fail');
@@ -1380,6 +1477,7 @@
   /* ---------- 임시 저장 ---------- */
   var draftTimer = null;
   function saveDraft() {
+    if (ROLE !== 'admin') return;   /* v3.9: general/hold 는 초안을 남기지 않습니다(빈 기본명세서 원칙) */
     clearTimeout(draftTimer);
     draftTimer = setTimeout(function () {
       try { localStorage.setItem(K_DRAFT, JSON.stringify(collect())); } catch (e) {}
@@ -1413,6 +1511,69 @@
       fill(d);
       return true;
     } catch (e) { return false; }
+  }
+
+  /* ---------- v3.9: 복사 이력 (관리자 admin 전용) ---------- */
+  var ACTOR_TXT = { admin: '관리자(admin)', general: '일반(general)', hold: '보류(hold)' };
+  function actorClass_(a) { return (a === 'admin' || a === 'general' || a === 'hold') ? a : 'general'; }
+
+  function loadCopyLogs() {
+    if (ROLE !== 'admin') return;   /* 관리자에게만 보여 줍니다 */
+    if (OFFLINE) {
+      $('logList').innerHTML = '<div class="empty">서버에 연결되지 않아 복사 이력을 볼 수 없습니다.</div>';
+      $('logSum').textContent = '';
+      return;
+    }
+    $('logList').innerHTML = '<div class="empty">불러오는 중…</div>';
+    api('copyLogs', { limit: 200 }).then(function (r) {
+      if (!r || !r.ok) {
+        LOGS = [];
+        $('logSum').textContent = '';
+        $('logList').innerHTML = '<div class="empty">' +
+          (r && r.error === 'forbidden' ? '관리자만 볼 수 있습니다.' : '복사 이력을 불러오지 못했습니다.') + '</div>';
+        return;
+      }
+      LOGS = r.logs || [];
+      paintCopyLogs();
+    }).catch(function () {
+      $('logList').innerHTML = '<div class="empty">복사 이력을 불러오지 못했습니다. 연결을 확인해 주세요.</div>';
+    });
+  }
+
+  function paintCopyLogs() {
+    var cnt = { all: LOGS.length, admin: 0, general: 0, hold: 0 };
+    LOGS.forEach(function (x) { if (cnt[x.actor] !== undefined) cnt[x.actor]++; });
+    var chips = $('logChips') ? $('logChips').querySelectorAll('.chip') : [];
+    Array.prototype.forEach.call(chips, function (c) {
+      var a = c.getAttribute('data-actor');
+      c.classList.toggle('on', a === LOG_FILTER);
+      c.textContent = ({ all: '전체', admin: '관리자(admin)', general: '일반(general)', hold: '보류(hold)' }[a] || a) + ' ' + (cnt[a] || 0);
+    });
+    var list = LOG_FILTER === 'all' ? LOGS : LOGS.filter(function (x) { return x.actor === LOG_FILTER; });
+    $('logSum').textContent = list.length ? (list.length + '건 · 최신순') : '';
+    if (!list.length) {
+      $('logList').innerHTML = '<div class="empty">' +
+        (LOGS.length ? '이 로그인 구분의 기록이 없습니다.' : '아직 복사 이력이 없습니다.<br>명세서를 복사·공유·저장하면 여기에 쌓입니다.') + '</div>';
+      return;
+    }
+    $('logList').innerHTML = list.map(function (x) {
+      var ac = actorClass_(x.actor);
+      var meta = [];
+      if (x.month) meta.push('귀속월 ' + x.month);
+      if (x.period) meta.push('근무기간 ' + x.period);
+      if (x.note) meta.push(x.note);
+      var amt = [];
+      if (x.net) amt.push('실수령 ' + Number(x.net).toLocaleString('ko-KR') + '원');
+      if (x.pay && x.pay !== x.net) amt.push('지급합계 ' + Number(x.pay).toLocaleString('ko-KR') + '원');
+      return '<div class="lrow">' +
+        '<div class="l1"><span class="lactor a-' + ac + '">' + esc(ACTOR_TXT[ac] || x.actor || '-') + '</span>' +
+        '<span class="lop">' + esc(x.op || '복사') + '</span>' +
+        '<span class="ltime">' + esc(x.time || '') + '</span></div>' +
+        '<div class="lname">' + esc(x.name || '(이름 없음)') + '</div>' +
+        (meta.length ? '<div class="lmeta">' + esc(meta.join(' · ')) + '</div>' : '') +
+        (amt.length ? '<div class="lamt">' + esc(amt.join(' · ')) + '</div>' : '') +
+        '</div>';
+    }).join('');
   }
 
   /* ---------- 초기화 ---------- */
@@ -1634,6 +1795,17 @@
       toast('새 명세서입니다. 관리사 성명을 적고 [불러오기]를 눌러 주세요.');
     });
     $('btnLock').addEventListener('click', lock);
+    /* v3.9: 관리자 화면 전환(복사 이력 | 명세서 작성) · 복사 이력 새로고침 · 로그인 구분 필터 */
+    $('admTabLogs').addEventListener('click', function () { setView('logs'); });
+    $('admTabEdit').addEventListener('click', function () { setView('edit'); });
+    $('admLock').addEventListener('click', lock);
+    $('btnLogsRefresh').addEventListener('click', loadCopyLogs);
+    $('logChips').addEventListener('click', function (e) {
+      var c = e.target.closest ? e.target.closest('.chip') : null;
+      if (!c) return;
+      LOG_FILTER = c.getAttribute('data-actor') || 'all';
+      paintCopyLogs();
+    });
     $('btnPng').addEventListener('click', function () { savePng(); });
     $('btnShare').addEventListener('click', function () { startShare(); });
     $('btnCopy').addEventListener('click', copyPng);
@@ -1657,16 +1829,14 @@
     /* 오늘앱에서 넘어온 링크 */
     if (hasLinkParams(params)) pendingParams = params;
 
-    if (!restoreDraft()) {
-      if (pendingParams && pendingParams.name) S.name = pendingParams.name;
-      if (pendingParams && pendingParams.month) S.month = pendingParams.month;
-    }
+    /* v3.9: 초안 복원·빈 양식 분기는 로그인 역할을 안 뒤 enter() → initialFill_() 에서 합니다 */
     recalc({ silent: true });
 
     if (EMBED) { try { document.documentElement.classList.add('embed'); } catch (e0) {} }
     var tok = read(K_SESS), exp = Number(read(K_EXP) || 0);
     if (tok && exp > Date.now()) {
       SESS = tok;
+      var sf0 = sessOf_(tok); ROLE = sf0.role; ACTOR = sf0.actor;
       enter(false);
       api('meta').then(function () {}).catch(function () {});
       if (EMBED) embedAsk_();        // v3.7: 부모 권한과 다르면 다시 로그인하도록 요청
