@@ -76,6 +76,12 @@
        · compact:1·ifRev 요청·decodeCompact_ 복원·unchanged 즉시 유지·하단 5탭·지연 로딩·3단계 권한·동명이인 매핑·target_device 발신 폰 지정 그대로.
        · 쓰기(setCard·retroCard 등)는 기존처럼 Apps Script 직접 호출, 성공하면 로컬 즉시 반영 뒤 originFresh_ 로 원본 GAS 를 강제 재확인(refresh:1)해 Worker/KV 재동기화를 보장.
        · 쓰기 액션(smsQueue*·toggleAutomation·markEduSmsSent 등)은 기존 GAS_URL 직접 호출 그대로. 위젯·다른 앱은 변경 없음. -->
+  <!-- v80.15 (2027-01-02 이예찬 님 승인 "[#90645] 그래 문제가 없도록 잘 진행해줘"): 안전 핫픽스 — 기능·API·속도·권한 변경 없음
+       · callApi() 타임아웃 타이머 누수 수정: 성공 경로뿐 아니라 네트워크 오류·abort·예외(reject) 때도 clearTimeout(tid) 실행.
+       · showLock() 상태 초기화: 잠그는 순간 ROLE 을 'viewer' 로 되돌리고(setRole_) BPAGE·BPAGE_LOADED 도 비우며 설정·자동문자 페이지 DOM 도 지움 — 같은 탭에서 admin → 보기전용(deskfront1/viewer)으로 계정을 바꿔 재로그인할 때 이전 권한·페이지 잔상이 남지 않게.
+       · 옛 4자리 PIN 예시 주석 제거(검증 로직 isLegacyPin_ 는 그대로 유지).
+       · ?v= 캐시 버스팅 숫자를 ASSET_VER 상수 하나로 통일(로고·하단 내장 앱 URL) · APP_VER = 'v80.15'.
+       · 경량 전역 오류 기록 버퍼(window.__gnErrLog, 최근 20건 · 메모리만 · console.warn) — window error / unhandledrejection. PIN·개인정보 값은 기록하지 않음. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1653,7 +1659,7 @@
     <header>
       <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
       <!-- v80.1 (#88360): 제목 왼쪽 엄마·아기 아이콘 — 시안 캡처에서 크롭한 assets/logo-icon.png(96×96, 투명 배경) -->
-      <h1><img class="hlogo" src="assets/logo-icon.png?v=814" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
+      <h1><img class="hlogo" id="hlogo" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
         <span class="count" id="count">카드체크 0/0</span>
@@ -1727,6 +1733,10 @@
     /* v80.14: loadAll 전용 Cloudflare Workers + KV 비공개 엣지 캐시 주소 — 실패·타임아웃 시 GAS_URL 로 즉시 폴백 */
     var CF_EDGE_URL = 'https://gaonnuri-today-cache.gaonnuritoday.workers.dev/loadAll';
     var CF_EDGE_TIMEOUT = 3500;
+    /* v80.15: 캐시 버스팅 숫자(?v=)는 ASSET_VER 한 곳에서만 관리합니다 — 로고(assets/logo-icon.png?v=) · 하단 내장 앱 URL(?v=) 공통 */
+    var ASSET_VER = '8015';
+    var APP_VER = 'v80.15';
+    try { var hlogoImg_ = document.getElementById('hlogo'); if (hlogoImg_) hlogoImg_.src = 'assets/logo-icon.png?v=' + ASSET_VER; } catch (eLg) {}
 
     /* ── 서버 호출 (Apps Script doPost JSON API) ──
        Content-Type 헤더를 붙이지 않아 text/plain simple request 가 되고,
@@ -1736,15 +1746,20 @@
       var opt = { method: 'POST', body: JSON.stringify(payload), redirect: 'follow', cache: 'no-store' };
       var ctl = null, tid = null;
       try { ctl = new AbortController(); opt.signal = ctl.signal; } catch (e) {}
+      /* v80.15: 성공·실패 어느 경로에서도 타이머를 한 번만 해제 — 네트워크 오류·abort·예외(reject) 때 30초 타이머가 남지 않게 */
+      var clearTid = function () { if (tid) { try { clearTimeout(tid); } catch (eC) {} tid = null; } };
       if (ctl) tid = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 30000);
       var t0 = nowMs_();
       return fetch(GAS_URL, opt).then(function (res) {
-        if (tid) clearTimeout(tid);
+        clearTid();
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.text();
       }).then(function (txt) {
         try { var out = JSON.parse(txt); PERF.apiMs = Math.round(nowMs_() - t0); return out; }
         catch (e) { throw new Error('서버 응답을 읽지 못했습니다.'); }
+      }, function (eR) {
+        clearTid();
+        throw eR;
       });
     }
 
@@ -1793,6 +1808,44 @@
     function nowMs_() { try { return (window.performance && performance.now) ? performance.now() : Date.now(); } catch (e) { return Date.now(); } }
     var BOOT_T0 = nowMs_();
 
+    /* ── v80.15: 경량 전역 오류 기록 버퍼 — window.__gnErrLog (메모리 · 최근 20건) ──
+       window error 리스너(window.onerror 와 같은 역할 + 리소스 로드 실패) · unhandledrejection 리스너가
+       메시지·파일명·줄번호만 짧게 잘라 남기고 console.warn 한 줄도 찍습니다.
+       현장에서 "조용히 안 됨"을 빨리 찾기 위한 최소 기록이며, PIN·개인정보 값은 절대 적지 않습니다. */
+    (function () {
+      var BUF = [];
+      try { window.__gnErrLog = BUF; } catch (e0) {}
+      function gnErrPush_(kind, msg, src, line, col) {
+        try {
+          var e = {
+            t: new Date().toISOString(), kind: kind || 'error',
+            msg: String(msg == null ? '' : msg).replace(/\s+/g, ' ').slice(0, 200),
+            src: String(src == null ? '' : src).split('/').pop().split('?')[0].slice(0, 80),
+            line: Number(line) || 0, col: Number(col) || 0
+          };
+          BUF.push(e);
+          while (BUF.length > 20) BUF.shift();
+          try { console.warn('[gnErr]', e.kind, e.msg, e.src + ':' + e.line + ':' + e.col); } catch (eW) {}
+        } catch (eP) {}
+      }
+      try {
+        window.addEventListener('error', function (ev) {
+          try {
+            if (ev && ev.message) { gnErrPush_('error', ev.message, ev.filename, ev.lineno, ev.colno); return; }
+            var t = ev && ev.target;
+            if (t && t !== window) gnErrPush_('resource', (t.tagName || '') + ' ' + String(t.src || t.href || '').split('/').pop(), '', 0, 0);
+          } catch (e2) {}
+        }, true);
+        window.addEventListener('unhandledrejection', function (ev) {
+          try {
+            var r = ev && ev.reason;
+            var m = (r && (r.message || r)) || 'unhandledrejection';
+            gnErrPush_('rejection', m, '', 0, 0);
+          } catch (e3) {}
+        });
+      } catch (eB) {}
+    })();
+
     /* ── 잠금 상태 ── */
     var PIN = '';        // 잠금이 풀린 뒤에만 값이 들어갑니다. (메모리에만 보관)
     var PIN_BUSY = false;
@@ -1832,7 +1885,7 @@
       try { if (l) l.removeItem(PIN_KEY); } catch (e) {}
       try { if (s) s.removeItem(PIN_KEY); } catch (e) {}
     }
-    /* v78 (2026-12-22): 폐기된 옛 4자리 PIN(0548·2048 등) — 서버도 legacy_pin 으로 거부합니다.
+    /* v78 (2026-12-22): 폐기된 옛 4자리 PIN — 서버도 legacy_pin 으로 거부합니다.
        저장돼 있으면 부르지 않고 지워서, 옛 PIN 이 오입력 횟수에 쌓이지 않게 합니다. */
     function isLegacyPin_(p) { return /^\d{4}$/.test(String(p == null ? '' : p).trim()); }
 
@@ -2221,6 +2274,11 @@
     function showLock(msg, isErr) {
       PIN = '';
       try { LOADALL_REV = ''; LOADALL_FULL = false; } catch (eL0) {}   // v80.13: 잠그면 ifRev 상태 초기화
+      /* v80.15: 잠그는 순간 권한을 보기전용으로 되돌리고(재로그인 전 관리자 권한 잔상 방지) 페이지 상태·내용도 비웁니다 */
+      try { setRole_('viewer'); } catch (eR0) {}
+      try { BPAGE = ''; BPAGE_LOADED = { sms: false, settings: false }; } catch (eB0) {}
+      try { var pgS0_ = document.getElementById('pgSettingsBox'); if (pgS0_) pgS0_.innerHTML = ''; } catch (eS0) {}   // 관리자 전용 앱 카드·자동화 설정 잔상 제거
+      try { var pgM0_ = document.getElementById('pgSmsBox'); if (pgM0_) pgM0_.innerHTML = ''; } catch (eM0) {}
       try { bnavDestroyPanels_(); bnavAdminExtrasDestroy_(); bnavSet_('home'); } catch (eP) {}   // v80.2/v80.9: 잠그면 내장 패널·관리자 전용 요소까지 전부 내림(권한 바뀐 채 남지 않게)
       lockMsg(msg || '', !!isErr);
       pwEnabled(true);
@@ -9093,16 +9151,16 @@
        v80.9 (2026-12-31 순희 님 지시 17:29): 관리자 전용 4개 앱(제공인력 급여관리·최종 결재함·통화·문자 조치·가온누리 리모컨)의 iframe 은
        정적 HTML 에 두지 않고 isAdmin_() 일 때만 JS 로 만들어(createElement) 됩니다. 비관리자 DOM 에는 이름·버튼·iframe 모두 0건. */
     var BNAV_URL = {
-      esign: 'esign/admin.html?embed=1&v=814',
-      payslip: 'payslip/?embed=1&v=814',
-      voucherPay: 'payslip/voucher-pay/?embed=1&v=814',
-      callAction: 'call-action/?embed=1&v=814',
-      approval: 'approval/?embed=1&v=814',
+      esign: 'esign/admin.html?embed=1&v=' + ASSET_VER,
+      payslip: 'payslip/?embed=1&v=' + ASSET_VER,
+      voucherPay: 'payslip/voucher-pay/?embed=1&v=' + ASSET_VER,
+      callAction: 'call-action/?embed=1&v=' + ASSET_VER,
+      approval: 'approval/?embed=1&v=' + ASSET_VER,
       remote: 'https://script.google.com/macros/s/AKfycbzy3kukBf140DjxAkA0ki-rnZu7pA_qvYoEd87FARdjgJSMp3z8EhYsF7Ln3h0Kv-g/exec'
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.14';
+    /* APP_VER('v80.15') · ASSET_VER('8015') 는 스크립트 위쪽 상수 한 곳에서 정의합니다 (v80.15) */
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
