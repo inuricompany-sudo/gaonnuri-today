@@ -5,7 +5,8 @@ quickjs 로 Code.gs 를 그대로 불러와, Apps Script 객체(SpreadsheetApp·
 schedule_() · prefill_() · monthly_() 를 실제 코드 그대로 실행합니다.
 
 사용:  pip install quickjs  →  python3 payslip/test/parse_and_days_test.py [Code.gs경로]
-       (기본은 이 파일 옆 ../Code.gs — 저장소의 배포본과 같은 파일을 그대로 시험합니다)
+       (2027-01-02부터 Code.gs 는 공개 저장소에서 제거되어 비공개 저장소 inuricompany-sudo/all 의
+        gaonnuri-today/payslip/Code.gs 에만 있습니다 — 경로 인자 또는 PAYSLIP_CODE 환경변수로 주세요)
 """
 import json
 import os
@@ -14,7 +15,11 @@ import sys
 import quickjs
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-CODE = sys.argv[1] if len(sys.argv) > 1 else os.path.join(_HERE, '..', 'Code.gs')
+CODE = sys.argv[1] if len(sys.argv) > 1 else (os.environ.get('PAYSLIP_CODE') or os.path.join(_HERE, '..', 'Code.gs'))
+if not os.path.exists(CODE):
+    sys.exit('Code.gs 를 찾을 수 없습니다: %s\n'
+             '  2027-01-02부터 Code.gs 는 공개 저장소에서 제거되어 비공개 저장소 inuricompany-sudo/all 의 '
+             'gaonnuri-today/payslip/Code.gs 에만 있습니다. 그 파일 경로를 인자 또는 PAYSLIP_CODE 환경변수로 주세요.' % CODE)
 
 PRELUDE = r'''
 /* ---- Apps Script 가짜 객체 ---- */

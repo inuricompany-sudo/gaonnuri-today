@@ -5,7 +5,7 @@
 최선임·홍대리·탄야깐·뮤즈·문대리가 같은 방을 함께 봅니다.
 
 - 화면: https://inuricompany-sudo.github.io/gaonnuri-today/messenger/
-- 소스: `messenger/index.html` (프론트) · `messenger/Code.gs` (Apps Script 백엔드 원본)
+- 소스: `messenger/index.html` (프론트) · Apps Script 백엔드 `Code.gs` 는 비공개 저장소 `inuricompany-sudo/all` 의 `gaonnuri-today/messenger/Code.gs` (2027-01-02부터 공개 저장소에서 제거)
 
 ## v15 (2026-12-14) — 입력 딜레이 해결 (낙관적 전송·병렬 조회·30초 메타 갱신)
 
@@ -240,7 +240,7 @@ POST {"action":"send","room_id":"general","author":"이예찬","text":"",
 
 ## 유지보수
 
-1. `Code.gs` 수정 → Apps Script 편집기에서 `Code.gs` 전체를 붙여넣고 저장(편집기에서 Ctrl+A → Ctrl+V)
+1. `Code.gs`(비공개 저장소 `inuricompany-sudo/all` 의 `gaonnuri-today/messenger/Code.gs`) 수정 → Apps Script 편집기에서 `Code.gs` 전체를 붙여넣고 저장(편집기에서 Ctrl+A → Ctrl+V)
    - v9부터는 `DriveApp` 권한(드라이브 파일 생성)이 필요하므로, 처음 배포할 때 편집기에서 관리용 함수(`imageFolderStatus`)를 한 번 실행해 권한을 승인합니다.
 2. 배포 → 배포 관리 → 수정 → 버전 `새 버전` → 배포 (URL 유지)
 3. `cleanupTestData()`는 편집기에서 직접 실행하는 관리용 함수입니다(테스트 대화·핑 정리, 웹앱에는 노출되지 않음). `cacheStatus()`로 현재 캐시 키를 확인할 수 있습니다.
