@@ -1,9 +1,9 @@
 {
-  "versionCode": 51,
-  "versionName": "2.35",
+  "versionCode": 52,
+  "versionName": "2.36",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.35 — 이예찬 님 지시(탄야깐 전달, AI 메신저 mmyd0swaar525): 예정 열 2줄 표시 + (v2.34 통합) 원격 문자 예약 큐 발신 폰 지정(target_device). ① 예정 열 2줄 — 산모·관리사 근무쌍 밑 2줄째에 '유형 · 단축/표준/연장'(예 A통합1 · 연장, A통합2 · 표준, 일반)을 산모 이름 시작선(38dp)에 맞춰 8.5sp 은은한 보조 텍스트로 표시. 데이터는 polarisUpcoming[].vtype(관리현황 J열) + sCol(S열 유형구분, 백엔드 v85+ · viewer 응답 포함) 우선, 없으면 vtypeKind — 한쪽만 있으면 그것만, 둘 다 없으면 2줄째 없음(빈칸, 기존 1줄 그대로). 2줄째가 있는 줄은 줄 높이(20+12dp)를 반영해 예정 열 줄 수를 세고 넘치면 마지막 줄 '+N'. 종료·오늘 열, 색 규칙, 배지(0/19+2), 3열 비율은 그대로. ② v2.34 — 원격 문자 예약 큐 발신 폰 지정: RemoteQueue.Job.targetDevice 파싱, planSync(store, jobs, now, device)에서 target_device 가 다른 기기 지정·이미 다른 기기 선점(picked_device) 건은 건너뜀, RemoteQueueSync 가 동기화 때 기기 등록(smsQueueDeviceRegister)·목록에 device 전달·smsQueuePicked 거부(already_picked/device_mismatch) 시 로컬 알람 취소(중복 발송 방지). ③ 버전: versionCode 51 / versionName 2.35, UA 3곳 GaonnuriTodayWidget/2.35 (Android). 단위시험 330건 0 failures(신규 V235Test 14건 · V234Test 12건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
-  "size": 172800,
-  "sha256": "154aa9690f90ec9b811177505f17e017ae10788207ced63b261f879318fcccea",
+  "notes": "v2.36 — 이예찬 님 지시(탄야깐 전달, AI 메신저 mmyd2y3m1d2j4): 예정 열 '바우처 없음' 표시. ① polarisUpcoming[] 항목 중 유형 정보(vtype=관리현황 J열, sCol=S열 유형구분, 없으면 vtypeKind 폴백)가 모두 비어 있는 줄은 2줄째 보조 텍스트에 '바우처 없음'을 표시합니다. ② '일반', 'A통합1 · 연장', 'A통합2 · 표준' 등 값이 있는 줄은 기존 그대로이고, startsNext(내일 시작)는 빈칸 그대로입니다. ③ 2줄째 레이아웃(widget_line_upcoming.xml — paddingStart 38dp · 8.5sp · 은은한 색)과 줄 높이 계산(capacityUpcoming — ROW_DP+SUB_DP, 넘치면 마지막 줄 '+N'), 종료·오늘 열, 색 규칙, 배지, 3열 비율은 변경 없음. v2.34 원격 예약 큐 target_device 패치 그대로 유지. ④ 버전: versionCode 52 / versionName 2.36, UA 3곳 GaonnuriTodayWidget/2.36 (Android). 단위시험 344건 0 failures(신규 V236Test 14건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 172876,
+  "sha256": "47b411f294737a172fa962f874bf153e31042f675cca80960bc8f7e2c6129b6e",
   "updatedAt": "2027-01-01"
 }
