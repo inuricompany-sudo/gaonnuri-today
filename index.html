@@ -63,6 +63,13 @@
        · 📡 원격 예약 자동 수신 패널에 '등록된 발신 폰'(모델명·별칭·마지막 확인) 목록 + [✏️ 별칭] 변경(smsQueueDeviceRegister).
        · smsQueueList 호출에 all:true(관리 화면 전체 보기) · 응답 devices[] 보관 · sent_device(발송 기기) 표시.
        · 백엔드 v87(배포 90): 문자예약큐.gs K target_device · L sent_device · M source · N doc_type · O source_ref, smsQueueDeviceRegister 신설 · admin·viewer_hold 허용 유지. -->
+  <!-- v80.13 (2027-01-01 이예찬 님 승인 "[#90487] 적용"): 오늘앱 로딩 속도 최적화 (백엔드 웹앱.gs v88)
+       · loadAll 호출에 compact:1(중복 걷어낸 본) · ifRev(직전 rev) 을 함께 보냄 — 서버 rev 가 그대로면 {unchanged:true} 만 초고속 반환, 화면은 재파싱·재렌더 없이 유지.
+       · compact 응답 복원(decodeCompact_): motherAssign ← motherAssignByNo + motherAssignNo(이름→No, 동명이인까지 정확), today items ← days.today.items,
+         days.ended/upcoming 의 빠진 공통 키(trainees·eduAsks·closeSum·retroMonths 등)는 top-level 에서 채웁니다. 옛 서버 응답(compact 없음)은 그대로 통과.
+       · 첫 부팅(로컬 캐시 그림) 때는 ifRev 를 보내지 않고 전체 응답(allCaregivers 포함)을 한 번 받은 뒤부터 ifRev 사용 — 잠그면 초기화.
+       · 하단 탭 지연 로딩: 전자계약·급여명세 iframe 은 첫 페이지 로드 때 src 를 넣지 않고 사용자가 그 탭을 처음 누를 때 로드(v80.2 지연 구조 유지·확인).
+       · 기능·데이터·권한·하단 5탭·무재로그인·target_device 발신 폰 지정 그대로. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1640,7 +1647,7 @@
     <header>
       <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
       <!-- v80.1 (#88360): 제목 왼쪽 엄마·아기 아이콘 — 시안 캡처에서 크롭한 assets/logo-icon.png(96×96, 투명 배경) -->
-      <h1><img class="hlogo" src="assets/logo-icon.png?v=801" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
+      <h1><img class="hlogo" src="assets/logo-icon.png?v=813" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
         <span class="count" id="count">카드체크 0/0</span>
@@ -1899,12 +1906,57 @@
     }
     function applyResponse(r) {
       if (!r || r.ok === false || !r.days) return false;
+      LOADALL_FULL = true;   // v80.13: 전체 응답 확인(이후 ifRev 가능)
       /* v79.2: loadAll 재조회(앱 다시 열기·새로고침·조용한 동기화) 시 미동기화 edu 기록은 한 번 더 재시도 */
       var rl = r.role || (r.days && ((r.days.upcoming || {}).role || (r.days.ended || {}).role)) || '';
       EDU_SYNC_PENDING_FORCE = (rl === 'admin');
       return setAll(r, r.days.ended, r.days.upcoming);
     }
-    function callAll(pin) { return callApi({ action: 'loadAll', pin: pin }); }
+    /* v80.13: loadAll 속도 최적화 — compact:1(중복 제거본) · ifRev(직전 rev) · unchanged 즉시 처리
+       · LOADALL_FULL 은 이번 페이지에서 전체 응답(allCaregivers 포함)을 한 번 받은 뒤에만 true — 첫 부팅(로컬 캐시 그림) 때는
+         ifRev 를 보내지 않아 전체 관리사 명단(CG_ALL)을 빠뜨리지 않습니다. 잠그면 초기화(showLock). */
+    var LOADALL_REV = '', LOADALL_FULL = false;
+    function callAll(pin) {
+      var req = { action: 'loadAll', pin: pin, compact: 1 };
+      if (LOADALL_FULL && LOADALL_REV) req.ifRev = LOADALL_REV;
+      return callApi(req).then(function (r) {
+        if (!r || r.ok === false || r.unchanged) return r;
+        r = decodeCompact_(r);
+        if (r && r.rev) LOADALL_REV = String(r.rev);
+        return r;
+      });
+    }
+    /* v80.13: compact 응답 복원 — 서버 v88 이 중복(motherAssign·days 공통 키·top-level items)을 걷어낸 응답을
+       화면 코드가 그대로 쓰는 모양으로 되돌립니다. 옛 서버(compact 없음) 응답은 그대로 통과합니다. */
+    function decodeCompact_(r) {
+      if (!r || r.ok === false || !r.compact || !r.days) return r;
+      try {
+        var byNo = r.motherAssignByNo || {}, idx = r.motherAssignNo || {}, ma = {}, nm, k, c, e, no;
+        for (nm in idx) {
+          if (!Object.prototype.hasOwnProperty.call(idx, nm)) continue;
+          e = byNo[String(idx[nm])]; if (!e) continue;
+          c = {}; for (k in e) if (Object.prototype.hasOwnProperty.call(e, k) && k !== 'name') c[k] = e[k];
+          ma[nm] = c;
+        }
+        for (no in byNo) {
+          if (!Object.prototype.hasOwnProperty.call(byNo, no)) continue;
+          e = byNo[no]; if (!e || !e.name || ma[e.name]) continue;
+          c = {}; for (k in e) if (Object.prototype.hasOwnProperty.call(e, k) && k !== 'name') c[k] = e[k];
+          ma[e.name] = c;
+        }
+        r.motherAssign = ma;
+        if (!r.items && r.days.today && r.days.today.items) r.items = r.days.today.items;
+        var FILL = ['today', 'closeSum', 'closeDays', 'startsNext', 'trainees', 'eduAsks', 'polarisUpcoming', 'continuing', 'plan', 'tomorrowStarts', 'tomorrowShort', 'tomorrowDate', 'motherStats', 'retroMonths', 'hasTodayColumn', 'hasDateColumn', 'ok', 'role', 'canSeeHoldPay', 'holdPayment'];
+        var dks = ['ended', 'upcoming'], i, j, p;
+        for (i = 0; i < dks.length; i++) {
+          p = r.days[dks[i]]; if (!p) continue;
+          for (j = 0; j < FILL.length; j++) { var f = FILL[j]; if (!Object.prototype.hasOwnProperty.call(p, f) && Object.prototype.hasOwnProperty.call(r, f)) p[f] = r[f]; }
+          if (!p.motherAssign) p.motherAssign = ma;
+          if (typeof p.motherAssignByNo === 'undefined') p.motherAssignByNo = null;
+        }
+      } catch (eC) {}
+      return r;
+    }
     function payloadOf(key) { return ALL[key] || null; }
     function findPayload(date) { return (date && INDEX[date]) || null; }
     function viewKey_() {
@@ -2100,6 +2152,7 @@
     }
     function showLock(msg, isErr) {
       PIN = '';
+      try { LOADALL_REV = ''; LOADALL_FULL = false; } catch (eL0) {}   // v80.13: 잠그면 ifRev 상태 초기화
       try { bnavDestroyPanels_(); bnavAdminExtrasDestroy_(); bnavSet_('home'); } catch (eP) {}   // v80.2/v80.9: 잠그면 내장 패널·관리자 전용 요소까지 전부 내림(권한 바뀐 채 남지 않게)
       lockMsg(msg || '', !!isErr);
       pwEnabled(true);
@@ -2138,6 +2191,11 @@
           lockMsg('');
           var inpOk = document.getElementById('pwInput');
           if (inpOk) { try { inpOk.value = ''; } catch (e2) {} }
+          if (r.unchanged) {             // v80.13: 서버 rev 그대로 — 캐시 화면 유지(재파싱·재렌더 없음)
+            LAST_LOAD = Date.now();
+            PERF.netPaint = Math.round(nowMs_() - BOOT_T0);
+            return;
+          }
           applyResponse(r);              // v30: 세 탭을 한 번에 받아 메모리에
           // v36.1: 위젯에서 지정한 탭(종료/예정)이 있으면 그 탭부터, 없으면 보던 탭 그대로
           var k0 = (START_TAB && payloadOf(START_TAB)) ? START_TAB : viewKey_();
@@ -7737,6 +7795,12 @@
       callAll(PIN).then(function (r) {
         HOME_LOADING = false;
         if (!r || r.ok === false) { lockNow((r && r.message) || '다시 잠겼습니다.', !!(r && r.locked)); return; }
+        if (r.unchanged) {                // v80.13: 변경 없음 — 지금 화면 그대로 다시 그림
+          renderPayload(viewKey_());
+          refreshModal();
+          if (!BPAGE && !panelVisible_()) loadHide_();
+          return;
+        }
         applyResponse(r);                 // v30: 세 탭을 한 번에
         // v36.1: 위젯에서 지정한 탭이 남아 있으면 그 탭부터
         var k1 = (START_TAB && payloadOf(START_TAB)) ? START_TAB : viewKey_();
@@ -7774,6 +7838,7 @@
           if (r.locked) lockNow(r.message || '잠갔습니다. 비밀번호를 입력하세요.', true);   // v78: 저장 비번은 유지
           return;
         }
+        if (r.unchanged) { LAST_LOAD = Date.now(); return; }   // v80.13: 변경 없음 — 그리지 않음
         applyResponse(r);                 // v30: 세 탭을 조용히 갱신
         renderPayload(viewKey_());
         loadStats(false);
@@ -8959,16 +9024,16 @@
        v80.9 (2026-12-31 순희 님 지시 17:29): 관리자 전용 4개 앱(제공인력 급여관리·최종 결재함·통화·문자 조치·가온누리 리모컨)의 iframe 은
        정적 HTML 에 두지 않고 isAdmin_() 일 때만 JS 로 만들어(createElement) 됩니다. 비관리자 DOM 에는 이름·버튼·iframe 모두 0건. */
     var BNAV_URL = {
-      esign: 'esign/admin.html?embed=1&v=805',
-      payslip: 'payslip/?embed=1&v=809',
-      voucherPay: 'payslip/voucher-pay/?embed=1&v=809',
-      callAction: 'call-action/?embed=1&v=809',
-      approval: 'approval/?embed=1&v=809',
+      esign: 'esign/admin.html?embed=1&v=813',
+      payslip: 'payslip/?embed=1&v=813',
+      voucherPay: 'payslip/voucher-pay/?embed=1&v=813',
+      callAction: 'call-action/?embed=1&v=813',
+      approval: 'approval/?embed=1&v=813',
       remote: 'https://script.google.com/macros/s/AKfycbzy3kukBf140DjxAkA0ki-rnZu7pA_qvYoEd87FARdjgJSMp3z8EhYsF7Ln3h0Kv-g/exec'
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.12';
+    var APP_VER = 'v80.13';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
