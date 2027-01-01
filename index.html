@@ -70,6 +70,12 @@
        · 첫 부팅(로컬 캐시 그림) 때는 ifRev 를 보내지 않고 전체 응답(allCaregivers 포함)을 한 번 받은 뒤부터 ifRev 사용 — 잠그면 초기화.
        · 하단 탭 지연 로딩: 전자계약·급여명세 iframe 은 첫 페이지 로드 때 src 를 넣지 않고 사용자가 그 탭을 처음 누를 때 로드(v80.2 지연 구조 유지·확인).
        · 기능·데이터·권한·하단 5탭·무재로그인·target_device 발신 폰 지정 그대로. -->
+  <!-- v80.14 (2027-01-02 이예찬 님 승인 "[#90542] 그렇게 해줘" · "[#90547] 있을꺼야"): Cloudflare Workers + KV 비공개 엣지 캐시 (백엔드 웹앱.gs v89)
+       · loadAll 요청만 새 엣지 주소(https://gaonnuri-today-cache.gaonnuritoday.workers.dev/loadAll)를 먼저 호출 — KV 스냅샷 0.05~0.2초(X-Source: kv).
+       · 엣지 실패·타임아웃(3.5초)·응답 오류 시 즉시 기존 Apps Script /exec 로 자동 폴백(기존 동작 100% 유지).
+       · compact:1·ifRev 요청·decodeCompact_ 복원·unchanged 즉시 유지·하단 5탭·지연 로딩·3단계 권한·동명이인 매핑·target_device 발신 폰 지정 그대로.
+       · 쓰기(setCard·retroCard 등)는 기존처럼 Apps Script 직접 호출, 성공하면 로컬 즉시 반영 뒤 originFresh_ 로 원본 GAS 를 강제 재확인(refresh:1)해 Worker/KV 재동기화를 보장.
+       · 쓰기 액션(smsQueue*·toggleAutomation·markEduSmsSent 등)은 기존 GAS_URL 직접 호출 그대로. 위젯·다른 앱은 변경 없음. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1647,7 +1653,7 @@
     <header>
       <!-- v79.15: 제목 옆 권한 배지 · 2행 왼쪽 오늘 날짜 · 오른쪽 탭 카운터 (버튼 4개 제거, 3개 탭 공통) -->
       <!-- v80.1 (#88360): 제목 왼쪽 엄마·아기 아이콘 — 시안 캡처에서 크롭한 assets/logo-icon.png(96×96, 투명 배경) -->
-      <h1><img class="hlogo" src="assets/logo-icon.png?v=813" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
+      <h1><img class="hlogo" src="assets/logo-icon.png?v=814" alt="" width="30" height="30" aria-hidden="true">가온누리 오늘 현황<span class="rolebadge viewer" id="roleBadge" title="보기 전용 — 조회만 할 수 있어요">보기전용</span></h1>
       <div class="sub">
         <span id="dateLabel">…</span>
         <span class="count" id="count">카드체크 0/0</span>
@@ -1718,6 +1724,9 @@
 
   <script>
     var GAS_URL = 'https://script.google.com/macros/s/AKfycbwtDjHQrU92nhzA6gKY8BVvmICHavxLiFJIz1Ca50oQMtzxGxZaV-uWTv6nyea4rBq3/exec';
+    /* v80.14: loadAll 전용 Cloudflare Workers + KV 비공개 엣지 캐시 주소 — 실패·타임아웃 시 GAS_URL 로 즉시 폴백 */
+    var CF_EDGE_URL = 'https://gaonnuri-today-cache.gaonnuritoday.workers.dev/loadAll';
+    var CF_EDGE_TIMEOUT = 3500;
 
     /* ── 서버 호출 (Apps Script doPost JSON API) ──
        Content-Type 헤더를 붙이지 않아 text/plain simple request 가 되고,
@@ -1916,14 +1925,73 @@
        · LOADALL_FULL 은 이번 페이지에서 전체 응답(allCaregivers 포함)을 한 번 받은 뒤에만 true — 첫 부팅(로컬 캐시 그림) 때는
          ifRev 를 보내지 않아 전체 관리사 명단(CG_ALL)을 빠뜨리지 않습니다. 잠그면 초기화(showLock). */
     var LOADALL_REV = '', LOADALL_FULL = false;
-    function callAll(pin) {
+    /* v80.14: 엣지(Cloudflare Worker + KV) 우선 호출 — text/plain 본문이라 CORS preflight 없음 · 3.5초 안에 응답 없으면 즉시 폴백 */
+    function callAllEdge_(req) {
+      var opt = { method: 'POST', body: JSON.stringify(req), redirect: 'follow', cache: 'no-store' };
+      var ctl = null, tid = null;
+      try { ctl = new AbortController(); opt.signal = ctl.signal; } catch (e) {}
+      if (ctl) tid = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, CF_EDGE_TIMEOUT);
+      var t0 = nowMs_();
+      return fetch(CF_EDGE_URL, opt).then(function (res) {
+        if (tid) clearTimeout(tid);
+        if (!res.ok) throw new Error('edge HTTP ' + res.status);
+        var src = '';
+        try { src = res.headers.get('X-Source') || ''; } catch (eH) {}
+        return res.text().then(function (txt) {
+          var out;
+          try { out = JSON.parse(txt); } catch (eP) { throw new Error('edge parse'); }
+          if (!out || typeof out !== 'object' || out.ok === false) throw new Error('edge not ok');
+          PERF.apiMs = Math.round(nowMs_() - t0);
+          PERF.edgeMs = PERF.apiMs;
+          PERF.edgeSrc = src || 'kv';
+          return out;
+        });
+      }, function (e) { if (tid) clearTimeout(tid); throw e; });
+    }
+    /* callAll(pin, opts) — opts.origin:true 면 엣지를 건너뛰고 원본 Apps Script 직접 호출(+refresh:1) */
+    function callAll(pin, opts) {
+      opts = opts || {};
       var req = { action: 'loadAll', pin: pin, compact: 1 };
       if (LOADALL_FULL && LOADALL_REV) req.ifRev = LOADALL_REV;
-      return callApi(req).then(function (r) {
+      var finish = function (r) {
         if (!r || r.ok === false || r.unchanged) return r;
         r = decodeCompact_(r);
         if (r && r.rev) LOADALL_REV = String(r.rev);
         return r;
+      };
+      if (opts.origin) {
+        if (opts.refresh) req.refresh = 1;
+        return callApi(req).then(finish);
+      }
+      return callAllEdge_(req).then(finish, function () {
+        /* 엣지 실패(네트워크·타임아웃·401·빈 KV 폴백 실패 등) → 기존 Apps Script /exec 로 자동 폴백 */
+        return callApi(req).then(finish);
+      });
+    }
+    /* v80.14: 쓰기 성공 뒤 원본 Apps Script 를 refresh:1 로 강제 재확인(refresh=1 + compact) → 응답 rev 로 Worker/KV 재동기화 유도.
+       로컬 반영은 이미 끝난 상태이고, 이 호출은 화면을 최신 서버 값으로 맞추며 조용히 갱신합니다. */
+    var ORIGIN_FRESH_BUSY = false, ORIGIN_FRESH_AGAIN = false;
+    function originFresh_() {
+      if (!PIN) return;
+      if (PENDING > 0 || ORIGIN_FRESH_BUSY) { ORIGIN_FRESH_AGAIN = true; return; }
+      ORIGIN_FRESH_BUSY = true;
+      callAll(PIN, { origin: true, refresh: true }).then(function (r) {
+        ORIGIN_FRESH_BUSY = false;
+        if (r && r.ok === false) {
+          if (r.locked) lockNow(r.message || '잠갔습니다. 비밀번호를 입력하세요.', true);
+        } else if (r) {
+          if (!r.unchanged) {
+            applyResponse(r);
+            renderPayload(viewKey_());
+            loadStats(false);
+            refreshModal();
+          }
+          LAST_LOAD = Date.now();
+        }
+        if (ORIGIN_FRESH_AGAIN) { ORIGIN_FRESH_AGAIN = false; setTimeout(originFresh_, 80); }
+      }, function () {
+        ORIGIN_FRESH_BUSY = false;
+        if (ORIGIN_FRESH_AGAIN) { ORIGIN_FRESH_AGAIN = false; setTimeout(originFresh_, 1500); }
       });
     }
     /* v80.13: compact 응답 복원 — 서버 v88 이 중복(motherAssign·days 공통 키·top-level items)을 걷어낸 응답을
@@ -8065,6 +8133,7 @@
         updateCount();
         refreshModal();
         paintDays_();   // v68: 일수 표시를 새로 그립니다
+        try { originFresh_(); } catch (eOF) {}   // v80.14: 쓰기 성공 → 원본 GAS 재확인 + Worker/KV 재동기화
       }, function (e) {
         PENDING--;
         cb.disabled = false;
@@ -9024,16 +9093,16 @@
        v80.9 (2026-12-31 순희 님 지시 17:29): 관리자 전용 4개 앱(제공인력 급여관리·최종 결재함·통화·문자 조치·가온누리 리모컨)의 iframe 은
        정적 HTML 에 두지 않고 isAdmin_() 일 때만 JS 로 만들어(createElement) 됩니다. 비관리자 DOM 에는 이름·버튼·iframe 모두 0건. */
     var BNAV_URL = {
-      esign: 'esign/admin.html?embed=1&v=813',
-      payslip: 'payslip/?embed=1&v=813',
-      voucherPay: 'payslip/voucher-pay/?embed=1&v=813',
-      callAction: 'call-action/?embed=1&v=813',
-      approval: 'approval/?embed=1&v=813',
+      esign: 'esign/admin.html?embed=1&v=814',
+      payslip: 'payslip/?embed=1&v=814',
+      voucherPay: 'payslip/voucher-pay/?embed=1&v=814',
+      callAction: 'call-action/?embed=1&v=814',
+      approval: 'approval/?embed=1&v=814',
       remote: 'https://script.google.com/macros/s/AKfycbzy3kukBf140DjxAkA0ki-rnZu7pA_qvYoEd87FARdjgJSMp3z8EhYsF7Ln3h0Kv-g/exec'
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.13';
+    var APP_VER = 'v80.14';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
@@ -9469,6 +9538,7 @@
             RETRO.tag = '(소급)';    // 한 건 넣은 뒤 리셋돼도 기본값 '(소급)' 유지 (2026-12-16 이예찬 지시)
           } else toast('기록을 지웠어요');
           refreshModal();
+          try { originFresh_(); } catch (eOF) {}   // v80.14: 쓰기 성공 → 원본 GAS 재확인 + Worker/KV 재동기화
         }, function (e) {
           PENDING--;
           setRetroBusy(false);
