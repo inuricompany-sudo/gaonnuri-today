@@ -1,9 +1,9 @@
 {
-  "versionCode": 49,
-  "versionName": "2.33",
+  "versionCode": 51,
+  "versionName": "2.35",
   "apkUrl": "https://drive.usercontent.google.com/download?id=1Su641jV2nkGJCSPtL2Z-I_TnTUJHZDUv&export=download&confirm=t",
-  "notes": "v2.33 — 이예찬 님 지시(탄야깐 전달): 원격 문자 예약 큐 연동 + 전용 「예약 문자 관리」 페이지(웹 v79.11). ① RemoteQueue — 시트 문자예약큐(대기/폰등록/발송완료/실패/취소/만료) 파싱(KST 'YYYY-MM-DD HH:MM'·ISO-8601 +09:00·epoch ms), job_id 기준 로컬 id(rq_<job_id>) 중복 방지, 30분 초과 만료 판정, 동기화 계획. ② JobScheduler 15분 주기(Android OS 최소 주기) + 앱 열림/복귀(45초 스로틀)·부팅·수동 [지금 동기화] 즉시 조회 — 서버 상태를 폰등록으로 회신, 내용 변경 시 AlarmManager 재등록, 취소·만료 시 AlarmManager 취소. ③ 발송 완료/실패/만료 시 서버 큐에 결과(result_log) 회신. 기존 로컬 [예약 발송]·안전장치 4종·기타 탭 H열 동기화·재부팅 복구 그대로. ④ 앱 「원격 예약 자동 수신」 토글 — 기본 OFF, 관리자 비밀번호는 앱 저장소(SharedPreferences)에만 저장(APK·소스 하드코딩 없음). ⑤ GaonnuriSms 브릿지 추가 — listSchedulesDetail(수신자 이름·번호)·getRemoteQueueState·setRemoteQueue·syncRemoteQueue. ⑥ 버전: versionCode 49 / versionName 2.33, UA 3곳 GaonnuriTodayWidget/2.33 (Android). 단위시험 304건 0 failures(신규 V233Test 29건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
-  "size": 170328,
-  "sha256": "a465a894751b3f4d4f9f736df8cf97a7ecf8a2f92295eb5c65e5b07258e12941",
-  "updatedAt": "2026-12-27"
+  "notes": "v2.35 — 이예찬 님 지시(탄야깐 전달, AI 메신저 mmyd0swaar525): 예정 열 2줄 표시 + (v2.34 통합) 원격 문자 예약 큐 발신 폰 지정(target_device). ① 예정 열 2줄 — 산모·관리사 근무쌍 밑 2줄째에 '유형 · 단축/표준/연장'(예 A통합1 · 연장, A통합2 · 표준, 일반)을 산모 이름 시작선(38dp)에 맞춰 8.5sp 은은한 보조 텍스트로 표시. 데이터는 polarisUpcoming[].vtype(관리현황 J열) + sCol(S열 유형구분, 백엔드 v85+ · viewer 응답 포함) 우선, 없으면 vtypeKind — 한쪽만 있으면 그것만, 둘 다 없으면 2줄째 없음(빈칸, 기존 1줄 그대로). 2줄째가 있는 줄은 줄 높이(20+12dp)를 반영해 예정 열 줄 수를 세고 넘치면 마지막 줄 '+N'. 종료·오늘 열, 색 규칙, 배지(0/19+2), 3열 비율은 그대로. ② v2.34 — 원격 문자 예약 큐 발신 폰 지정: RemoteQueue.Job.targetDevice 파싱, planSync(store, jobs, now, device)에서 target_device 가 다른 기기 지정·이미 다른 기기 선점(picked_device) 건은 건너뜀, RemoteQueueSync 가 동기화 때 기기 등록(smsQueueDeviceRegister)·목록에 device 전달·smsQueuePicked 거부(already_picked/device_mismatch) 시 로컬 알람 취소(중복 발송 방지). ③ 버전: versionCode 51 / versionName 2.35, UA 3곳 GaonnuriTodayWidget/2.35 (Android). 단위시험 330건 0 failures(신규 V235Test 14건 · V234Test 12건). 같은 서명 키라 삭제 없이 덮어쓰기 업데이트.",
+  "size": 172800,
+  "sha256": "154aa9690f90ec9b811177505f17e017ae10788207ced63b261f879318fcccea",
+  "updatedAt": "2027-01-01"
 }
