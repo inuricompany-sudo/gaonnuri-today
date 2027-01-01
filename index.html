@@ -56,6 +56,13 @@
        · isAdmin_() 는 그대로 'admin' 만 true — 카드체크(setCard)·소급(retroCard)·자동화 ON/OFF·삭제·관리자 전용 앱(통화·문자 조치·결재함·리모컨)은
          화면·서버 모두 viewer_hold 에서 기존처럼 차단됩니다. 기본 보기전용(viewer)은 문자·예약 큐 모두 계속 차단.
        · 백엔드 웹앱.gs v86.1 + 문자예약큐.gs v86.1 — markEduSmsSent·smsQueue*(6개)만 admin·viewer_hold 허용 · loadAll allCaregivers 를 viewer_hold 에도 전달. -->
+  <!-- v80.12 (2027-01-01 이예찬 님 지시 · 탄야깐 전달): 원격 문자 예약 큐 발신 폰 지정(target_device) + '발신폰 → 수신자' 표시
+       · 예약 문자 관리 카드마다 '발신폰 → 수신자' 줄(.mgrouting) — 실제 집어 간 기기(picked_device) 우선, 없으면 지정(target_device), 둘 다 없으면 '자동(미지정)'. 기기 별칭은 서버 devices[] 로 치환.
+       · 「＋ 원격 예약 등록」 폼(발송 시각·발신 폰 select[자동(아무 폰)/등록 기기 목록]·수신자·문구) 추가 → smsQueueAdd(target_device 포함).
+       · 원격 예약 수정 폼에 '발신 폰' select 추가 → smsQueueUpdate(target_device).
+       · 📡 원격 예약 자동 수신 패널에 '등록된 발신 폰'(모델명·별칭·마지막 확인) 목록 + [✏️ 별칭] 변경(smsQueueDeviceRegister).
+       · smsQueueList 호출에 all:true(관리 화면 전체 보기) · 응답 devices[] 보관 · sent_device(발송 기기) 표시.
+       · 백엔드 v87(배포 90): 문자예약큐.gs K target_device · L sent_device · M source · N doc_type · O source_ref, smsQueueDeviceRegister 신설 · admin·viewer_hold 허용 유지. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1110,6 +1117,20 @@
     .mgareasm{font-size:11.5px}
     .mgedit .mlbl{display:flex;flex-wrap:wrap;gap:4px;font-size:11.5px;font-weight:800;color:#1f4b8f}
     .mgedit .mhint{font-size:10px;color:#70757a;font-weight:400}
+    /* ── v80.12 (2027-01-01 이예찬 님 지시 · 탄야깐 전달): 원격 문자 예약 큐 발신 폰 지정(target_device)·발신폰→수신자 표시 ── */
+    .mgrouting{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin:5px 0 2px;font-size:11.5px;font-weight:700;color:#1f4b8f;line-height:1.45}
+    .mgrouting .mgfrom{display:inline-block;background:#e8f0fe;border:1px solid #b8cdf5;border-radius:6px;padding:1px 6px;font-weight:800;max-width:62%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .mgrouting .mgfrom.mgauto{background:#f1f3f4;border-color:#e3e5e2;color:#5f6368}
+    .mgrouting .mgarr{color:#5f6368;font-weight:800}
+    .mgrouting .mgrcpt{color:#1f3d18;font-weight:800;flex:1 1 auto;min-width:0;word-break:break-all}
+    .mgdevs{margin:4px 0 2px;display:flex;flex-direction:column;gap:3px}
+    .mgdev{display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:10.5px;color:#3c4043;line-height:1.45}
+    .mgdev b{font-weight:800;color:#1f4b8f}
+    .mgdevalias{border:1px solid #c7d7ef;background:#fff;border-radius:7px;font-family:inherit;font-size:10px;font-weight:700;color:#1f4b8f;padding:1px 5px;margin-left:auto}
+    .mgaddbtn{width:100%;box-sizing:border-box;border:1px dashed #b8cdf5;background:#f4f8ff;border-radius:10px;padding:7px 8px;font-family:inherit;font-size:12px;font-weight:800;color:#1f4b8f;margin:0 0 8px}
+    .mgaddbox{margin:0 0 8px;padding:8px 9px;border:1px solid #c7d7ef;border-radius:12px;background:#fff}
+    .mgaddbox .mlbl{display:flex;flex-wrap:wrap;gap:4px;font-size:11.5px;font-weight:800;color:#1f4b8f}
+    .mgaddbox .mhint{font-size:10px;color:#70757a;font-weight:400}
     @keyframes gnRowIn{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:none}}
     @media (prefers-reduced-motion: reduce){
       #list.sliding,.moreanim{transition:none !important}
@@ -3568,8 +3589,8 @@
        · 원격 예약 자동 수신 ON/OFF 토글(앱 v2.33+, 기본 OFF) · [지금 동기화] · 15분 주기 안내.
        · 원격 수정: smsQueueUpdate(관리자) → 시트의 scheduled_at/message/수신자 변경 → 앱이 다음 확인에서 알람 재등록.
        · 원격 취소: smsQueueCancel(관리자) + 앱 GaonnuriSms.cancelSchedule(로컬 AlarmManager 취소). */
-    var MG = { filter: 'plan', local: [], remote: { ok: false, loading: false, jobs: [], error: '' },
-      rq: null, editing: '', busy: false, syncing: false, expanded: {} };
+    var MG = { filter: 'plan', local: [], remote: { ok: false, loading: false, jobs: [], devices: [], error: '' },
+      rq: null, editing: '', busy: false, syncing: false, expanded: {}, adding: false, addingBusy: false };
 
     function hasAppRemote_() {
       try {
@@ -3663,6 +3684,104 @@
       if (it.kind === 'remote') return !!it.jobId && (it.status === '대기' || it.status === '폰등록');
       return it.status === 'pending';
     }
+    /* ── v80.12 (2027-01-01 이예찬 님 지시 · 탄야깐 전달): 원격 문자 예약 큐 발신 폰 지정(target_device)·표시 ── */
+    function mgDevs_() { return (MG.remote && MG.remote.ok && MG.remote.devices) ? MG.remote.devices : []; }
+    function mgDevLabel_(id) {
+      var d = String(id == null ? '' : id).trim();
+      if (!d) return '자동(미지정)';
+      var list = mgDevs_();
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i] || {};
+        if (r.id === d || r.model === d || r.alias === d) return String(r.alias || r.model || r.id || d);
+      }
+      return d;
+    }
+    function mgDevOptionsHtml_(sel) {
+      var list = mgDevs_(), s = String(sel == null ? '' : sel).trim(), h = '', found = !s;
+      h += '<option value=""' + (s ? '' : ' selected') + '>자동(아무 폰)</option>';
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i] || {}, id = String(r.id || '');
+        if (!id) continue;
+        var lbl = String(r.alias || r.model || id) + (r.alias && r.model && r.alias !== r.model ? ' · ' + r.model : '');
+        var hit = (id === s || r.model === s || r.alias === s);
+        if (hit) found = true;
+        h += '<option value="' + esc(id) + '"' + (hit ? ' selected' : '') + '>' + esc(lbl) + '</option>';
+      }
+      if (!found && s) h += '<option value="' + esc(s) + '" selected>' + esc(s) + ' (미등록)</option>';
+      return h;
+    }
+    function mgRecipSummary_(it) {
+      var rec = it.recipients || [];
+      if (!rec.length) return (Number(it.total) || 0) + '명';
+      var r0 = rec[0] || {}, nm0 = r0.name || '', ph0 = r0.phone || '';
+      var one = ((nm0 ? nm0 + ' ' : '') + (ph0 || '')).trim() || '(이름 없음)';
+      return rec.length > 1 ? one + ' 외 ' + (rec.length - 1) + '명' : one;
+    }
+    function mgAddFormHtml_() {
+      if (!canSmsRole_()) return '';
+      if (!MG.adding) return '<button type="button" class="mgaddbtn" id="mgAddOpen">＋ 원격 예약 등록</button>';
+      var atv = schedAtLocalInput_((new Date().getTime() + 10 * 60000));
+      return '<div class="mgaddbox" id="mgAddBox">' +
+        '<div class="mlbl"><span>➕ 원격 예약 등록</span><span class="mhint">ON 기기가 다음 확인에 받아 폰 알람으로 잡습니다</span></div>' +
+        '<label class="mgfl">발송 시각</label>' +
+        '<input type="datetime-local" class="mgfin" id="mgAddAt" value="' + esc(atv) + '">' +
+        '<label class="mgfl">발신 폰</label>' +
+        '<select class="mgfin" id="mgAddDev">' + mgDevOptionsHtml_('') + '</select>' +
+        '<label class="mgfl">수신자 (한 줄에 하나: 이름,전화번호)</label>' +
+        '<textarea class="mgfin mgareasm" id="mgAddTo" rows="3" placeholder="이예찬,010-1234-5678"></textarea>' +
+        '<label class="mgfl">문구</label>' +
+        '<textarea class="mgfin" id="mgAddMsg" rows="4"></textarea>' +
+        '<div class="smactions">' +
+          '<button type="button" class="smsbtn primary" id="mgAddSave"' + (MG.addingBusy ? ' disabled' : '') + '>' + (MG.addingBusy ? '등록 중…' : '등록') + '</button>' +
+          '<button type="button" class="smsbtn" id="mgAddCancel">닫기</button>' +
+        '</div>' +
+      '</div>';
+    }
+    function mgSaveAdd_() {
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }
+      if (MG.addingBusy) return;
+      var atEl = document.getElementById('mgAddAt'), msgEl = document.getElementById('mgAddMsg'), toEl = document.getElementById('mgAddTo'), devEl = document.getElementById('mgAddDev');
+      var at = schedInputToMs_(atEl ? atEl.value : '');
+      var now = new Date().getTime();
+      if (!at) { toast('발송 시각을 골라 주세요.'); return; }
+      if (at < now + 60000) { toast('발송 시각은 지금부터 1분 뒤부터 설정할 수 있어요.'); return; }
+      var message = msgEl ? String(msgEl.value || '').trim() : '';
+      if (!message) { toast('보낼 문구를 입력해 주세요.'); return; }
+      if (message.length > 2000) { toast('문구는 2,000자 이내로 입력해 주세요.'); return; }
+      var pr = mgParseRecipients_(toEl ? toEl.value : '');
+      if (!pr.list.length) { toast('수신자를 한 줄에 하나씩 "이름,전화번호" 형식으로 입력해 주세요.'); return; }
+      if (pr.bad) toast('번호 형식이 맞지 않는 ' + pr.bad + '줄은 빼고 등록합니다.');
+      var phones = [], names = [];
+      for (var i = 0; i < pr.list.length; i++) { phones.push(pr.list[i].phone); names.push(pr.list[i].name); }
+      var dev = devEl ? String(devEl.value || '').trim() : '';
+      MG.addingBusy = true; schedPagePaint_();
+      callApi({ action: 'smsQueueAdd', pin: PIN, scheduled_at: mgWhenText_(at), message: message,
+        target_phones: phones, target_names: names, target_device: dev }).then(function (r) {
+        MG.addingBusy = false;
+        if (r && r.ok !== false) {
+          MG.adding = false;
+          toast('원격 예약을 등록했습니다' + (r.duplicate ? ' (같은 예약이 이미 있어 기존 건을 보여 줍니다)' : '') + (dev ? ' · 발신 폰 ' + mgDevLabel_(dev) : ' · 자동(아무 폰)'));
+          schedPageFetch_();
+          try { if (hasAppRemote_() && MG.rq && MG.rq.enabled) { MG.syncing = true; window.GaonnuriSms.syncRemoteQueue(); } } catch (e) {}
+        } else {
+          toast((r && (r.message || r.error)) || '원격 예약을 등록하지 못했어요.');
+          schedPagePaint_();
+        }
+      }, function (e) {
+        MG.addingBusy = false; toast((e && e.message) || '원격 예약을 등록하지 못했어요.'); schedPagePaint_();
+      });
+    }
+    function mgEditAlias_(model, cur) {
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }
+      var val = null;
+      try { val = window.prompt('발신 폰 별칭 (예: 예찬 폴드 · 사무실 폰)\n비우면 모델명 그대로 씁니다.', cur || ''); } catch (e) { val = null; }
+      if (val === null) return;
+      val = String(val).trim().slice(0, 40);
+      callApi({ action: 'smsQueueDeviceRegister', pin: PIN, device: model, model: model, alias: val }).then(function (r) {
+        if (r && r.ok !== false) { toast(val ? ('별칭을 "' + val + '"(으)로 저장했습니다.') : '별칭을 지웠습니다(모델명으로 표시).'); schedPageFetch_(); }
+        else toast((r && (r.message || r.error)) || '별칭을 저장하지 못했어요.');
+      }, function (e) { toast((e && e.message) || '별칭을 저장하지 못했어요.'); });
+    }
     function mgBuildItems_() {
       var locals = MG.local || [], rjobs = (MG.remote && MG.remote.ok) ? (MG.remote.jobs || []) : [];
       var localByJob = {}, used = {}, out = [], i, k;
@@ -3686,6 +3805,8 @@
           at: at, status: stt, total: ph.length || (loc ? Number(loc.total) || 0 : 0),
           recipients: rec, message: String(j.message || ''), preview: '', template: '',
           resultLog: String(j.result_log || ''), pickedDevice: String(j.picked_device || ''),
+          targetDevice: String(j.target_device || ''), sentDevice: String(j.sent_device || ''),
+          source: String(j.source || ''), docType: String(j.doc_type || ''), sourceRef: String(j.source_ref || ''),
           useMms: false, hasImage: false, imageName: '',
           error: (stt === '실패' || stt === '만료') ? String(j.result_log || '') : '',
           updatedAt: String(j.updated_at || ''), localStatus: loc ? String(loc.status || '') : '' });
@@ -3759,6 +3880,8 @@
         '<div class="mlbl"><span>✏️ 원격 예약 수정</span><span class="mhint">저장하면 다음 확인에서 폰 알람도 다시 잡힙니다</span></div>' +
         '<label class="mgfl">발송 시각</label>' +
         '<input type="datetime-local" class="mgfin" id="mgEditAt" value="' + esc(atv) + '">' +
+        '<label class="mgfl">발신 폰</label>' +
+        '<select class="mgfin" id="mgEditDev">' + mgDevOptionsHtml_(it.targetDevice) + '</select>' +
         '<label class="mgfl">수신자 (한 줄에 하나: 이름,전화번호)</label>' +
         '<textarea class="mgfin mgareasm" id="mgEditTo" rows="3">' + esc(lines.join('\n')) + '</textarea>' +
         '<label class="mgfl">문구</label>' +
@@ -3781,8 +3904,19 @@
           '</div>';
       }
       var extra = '';
+      /* v80.12: '발신폰 → 수신자' 한눈에 — 실제 집어 간 기기(picked_device) 우선, 없으면 지정(target_device), 둘 다 없으면 자동(미지정) */
+      var fromRaw = (it.kind === 'remote') ? String(it.pickedDevice || it.targetDevice || '') : '';
+      var fromLbl = (it.kind === 'remote') ? mgDevLabel_(fromRaw) : '이 기기';
+      var isAutoDev = (it.kind === 'remote') && !fromRaw;
+      var routing = '<div class="mgrouting" title="발신 폰 → 수신자">' +
+        '<span class="mgfrom' + (isAutoDev ? ' mgauto' : '') + '">' + esc(fromLbl) + '</span>' +
+        '<span class="mgarr">→</span>' +
+        '<span class="mgrcpt">' + esc(mgRecipSummary_(it)) + '</span></div>';
       if (it.kind === 'remote') {
-        if (it.pickedDevice && (it.status === '폰등록' || it.status === '발송완료' || it.status === '실패')) extra += '<div class="mgextra">기기: ' + esc(it.pickedDevice) + '</div>';
+        if (it.sentDevice) extra += '<div class="mgextra">발송 기기: ' + esc(mgDevLabel_(it.sentDevice)) + (it.targetDevice && it.targetDevice !== it.sentDevice ? ' · 지정: ' + esc(mgDevLabel_(it.targetDevice)) : '') + '</div>';
+        else if (it.pickedDevice && (it.status === '폰등록' || it.status === '발송완료' || it.status === '실패')) extra += '<div class="mgextra">선점 기기: ' + esc(mgDevLabel_(it.pickedDevice)) + (it.targetDevice && it.targetDevice !== it.pickedDevice ? ' · 지정: ' + esc(mgDevLabel_(it.targetDevice)) : '') + '</div>';
+        else if (it.targetDevice) extra += '<div class="mgextra">발신 폰 지정: ' + esc(mgDevLabel_(it.targetDevice)) + '</div>';
+        if (it.docType || it.sourceRef) extra += '<div class="mgextra">' + esc([it.docType, it.sourceRef].filter(function (x) { return !!x; }).join(' · ')) + '</div>';
         if (it.resultLog && !it.error && !mgIsPlan_(it)) extra += '<div class="mgextra">결과: ' + esc(it.resultLog) + '</div>';
       } else {
         if (it.src) extra += '<div class="mgextra">발송 시트: ' + esc(it.src === 'edu' ? '기타(교육)' : (it.src === 'cg' ? '전체 관리사' : '오늘')) + '</div>';
@@ -3795,6 +3929,7 @@
           (left ? '<span class="mgleft">' + esc(left) + '</span>' : '') +
           '<span class="smsbadge ' + cls + '">' + esc(lbl) + '</span>' +
         '</div>' +
+        routing +
         mgRecipientsHtml_(it) +
         mgMsgHtml_(it) +
         ((it.error) ? '<div class="schederr">' + esc(it.error) + '</div>' : '') +
@@ -3837,6 +3972,23 @@
         if (st.lastSyncText) h += '<div class="mgpmeta">마지막 확인: ' + esc(st.lastSyncText) + (st.lastResult ? ' · ' + esc(st.lastResult) : '') + '</div>';
         if (st.lastError) h += '<div class="mgperr">' + esc(st.lastError) + '</div>';
         if (!canSmsRole_()) h += '<div class="mgpnote">관리자로 로그인해야 원격 수신 토글·수정·취소를 할 수 있어요.</div>';
+      }
+      /* v80.12: 등록된 발신 폰(모델명·별칭) — 앱이 동기화 때 등록, 여기서 별칭 변경 */
+      var dvL = mgDevs_();
+      if (canSmsRole_() && MG.remote && MG.remote.ok) {
+        if (dvL.length) {
+          h += '<div class="mgpnote" style="font-weight:800;color:#1f4b8f">📱 등록된 발신 폰</div><div class="mgdevs">';
+          for (var di = 0; di < dvL.length; di++) {
+            var d = dvL[di] || {};
+            h += '<div class="mgdev"><b>' + esc(d.alias || d.model || d.id) + '</b>' +
+                 (d.alias && d.model && d.alias !== d.model ? ' <span>(' + esc(d.model) + ')</span>' : '') +
+                 (d.last_seen ? ' <span>· ' + esc(d.last_seen) + '</span>' : '') +
+                 ' <button type="button" class="mgdevalias" data-mgdev="' + esc(d.model || d.id || '') + '" data-mgdevalias="' + esc(d.alias || '') + '">✏️ 별칭</button></div>';
+          }
+          h += '</div>';
+        } else {
+          h += '<div class="mgpnote">아직 등록된 발신 폰이 없어요. 앱(v2.34 이상)에서 원격 예약 자동 수신을 켜고 동기화하면 모델명이 여기에 등록됩니다.</div>';
+        }
       }
       h += '</div>';
       return h;
@@ -3887,6 +4039,7 @@
         '<div class="meta">이 기기의 로컬 예약과 원격 문자 예약 큐(문자예약큐)를 한 곳에서 보고 관리합니다.</div>' +
         mgRemotePanelHtml_() +
         remoteNote +
+        mgAddFormHtml_() +
         mgFilterBarHtml_(c) +
         '<div class="mglist" id="mgList">' + mgListHtml_(list) + '</div>' +
         callActHtml_() +   /* v80.9: 관리자 전용 — 📞 통화·문자 조치 */
@@ -3910,17 +4063,18 @@
     function mgFetchRemote_() {
       if (!canSmsRole_() || !PIN) { MG.remote = { ok: false, loading: false, jobs: [], error: '' }; schedPageMaybePaint_(); bpageDone_('sms'); return; }   // v80.11
       MG.remote.loading = true;
-      callApi({ action: 'smsQueueList', pin: PIN }).then(function (r) {
+      callApi({ action: 'smsQueueList', pin: PIN, all: true }).then(function (r) {   // v80.12: 관리 화면은 전체 건 + devices
         if (r && r.ok !== false) {
           var js = (r.jobs && typeof r.jobs.length === 'number') ? r.jobs : ((r.items && typeof r.items.length === 'number') ? r.items : []);
-          MG.remote = { ok: true, loading: false, jobs: js, error: '' };
+          var dv = (r.devices && typeof r.devices.length === 'number') ? r.devices : [];
+          MG.remote = { ok: true, loading: false, jobs: js, devices: dv, error: '' };
         } else {
-          MG.remote = { ok: false, loading: false, jobs: [], error: (r && (r.message || r.error)) || '원격 예약 큐를 불러오지 못했어요.' };
+          MG.remote = { ok: false, loading: false, jobs: [], devices: [], error: (r && (r.message || r.error)) || '원격 예약 큐를 불러오지 못했어요.' };
         }
         schedPageMaybePaint_();
         bpageDone_('sms');   // v80.9: 로딩 스켈레톤 숨김
       }, function (e) {
-        MG.remote = { ok: false, loading: false, jobs: [], error: (e && e.message) || '원격 예약 큐를 불러오지 못했어요.' };
+        MG.remote = { ok: false, loading: false, jobs: [], devices: [], error: (e && e.message) || '원격 예약 큐를 불러오지 못했어요.' };
         schedPageMaybePaint_();
         bpageDone_('sms');
       });
@@ -3980,11 +4134,13 @@
       var pr = mgParseRecipients_(toEl ? toEl.value : '');
       if (!pr.list.length) { toast('수신자를 한 줄에 하나씩 "이름,전화번호" 형식으로 입력해 주세요.'); return; }
       if (pr.bad) toast('번호 형식이 맞지 않는 ' + pr.bad + '줄은 빼고 저장합니다.');
+      var devEl = document.getElementById('mgEditDev');   // v80.12: 다시 그리기 전에 읽어야 선택값이 유지됩니다
+      var targetDev = devEl ? String(devEl.value || '').trim() : String(it.targetDevice || '');
       MG.busy = true; schedPagePaint_();
       var phones = [], names = [];
       for (var i = 0; i < pr.list.length; i++) { phones.push(pr.list[i].phone); names.push(pr.list[i].name); }
       callApi({ action: 'smsQueueUpdate', pin: PIN, job_id: it.jobId,
-        scheduled_at: mgWhenText_(at), message: message, target_phones: phones, target_names: names }).then(function (r) {
+        scheduled_at: mgWhenText_(at), message: message, target_phones: phones, target_names: names, target_device: targetDev }).then(function (r) {
         MG.busy = false;
         if (r && r.ok !== false) {
           MG.editing = '';
@@ -8140,6 +8296,11 @@
       if (mgcancel) { mgCancel_(mgcancel.getAttribute('data-mgcancel')); return; }
       if (ev.target.id === 'mgEditSave') { mgSaveEdit_(MG.editing); return; }
       if (ev.target.id === 'mgEditCancel') { mgEditCancel_(); return; }
+      if (ev.target.id === 'mgAddOpen') { MG.adding = true; schedPagePaint_(); return; }
+      if (ev.target.id === 'mgAddCancel') { MG.adding = false; schedPagePaint_(); return; }
+      if (ev.target.id === 'mgAddSave') { mgSaveAdd_(); return; }
+      var mgdev = ev.target.closest ? ev.target.closest('[data-mgdev]') : null;
+      if (mgdev) { mgEditAlias_(mgdev.getAttribute('data-mgdev'), mgdev.getAttribute('data-mgdevalias')); return; }
       var rqtog = ev.target.closest ? ev.target.closest('#rqToggle') : null;
       if (rqtog) { if (!rqtog.disabled) mgRemoteToggle_(); return; }
       if (ev.target.id === 'rqSyncBtn') { mgRemoteSync_(); return; }
@@ -8807,7 +8968,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.11';
+    var APP_VER = 'v80.12';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
