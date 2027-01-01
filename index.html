@@ -24,7 +24,7 @@
        종료 화면(홈 > 종료) 맨 아래에 있던 두 카테고리를 설정 탭으로, 전체 관리사 문자 보내기를 자동문자 탭으로 옮깁니다.
        · '⚙️ 자동화 ON/OFF' · '🔗 연동 ON/OFF' 카드 → [설정] 바텀시트(새로고침·잠금/권한 변경 아래). 관리자만 보입니다(그대로).
          설정 시트를 열 때 action:'getAutomations' 로 목록을 받습니다(기존 60초 캐시·toggleAutomation 그대로).
-       · '👥 전체 관리사' 카드([열기] 명단·검색·[📮 일괄 문자 보내기]) → [자동문자] 탭(예약 문자 관리) 맨 위. 관리자만 보입니다(그대로).
+       · '👥 전체 관리사' 카드([열기] 명단·검색·[📮 일괄 문자 보내기]) → [자동문자] 탭(예약 문자 관리) 맨 위. 관리자만 보입니다(그대로 · v80.11 부터 viewer_hold 도).
          자동문자 탭에서 연 일괄 문자 시트를 닫으면 예약 문자 관리 페이지로 돌아옵니다.
        · 종료 화면은 요약(어제 카드체크) + 종료 서류만. 기능·이벤트·API·권한·다른 탭은 그대로입니다. -->
   <!-- v80.6 (2026-12-31 순희 님 지시 16:36·16:40): [오늘] 바우처 '(예정)' 배지 + [종료] 관리사 여러 명 가로 배치
@@ -49,6 +49,13 @@
        ② 바우처 값이 비었거나 '-'·'없음' 등 미등록이면 '바우처 -' 대신 '바우처 미등록'(대기색 .wait). 논산·논산(예정)·일반 등은 그대로.
        ③ 2줄(.pmeta): 시작일·기간 + 오른쪽 [바우처] [계약서] [예약금] [자부담] 4개 한 줄. 카드 패딩·줄 간격·카드 사이 여백을 목표 이미지 수준으로 줄입니다.
        · [오늘]·[종료]·다른 탭과 배지 색·기능·데이터·권한은 그대로입니다. -->
+  <!-- v80.11 (2027-01-01 이예찬 님 지시 「열어」): viewer_hold(보기+지급보류)에게 문자 발송·일괄 문자·원격 예약 큐 개방
+       · 새 헬퍼 canSmsRole_() = ROLE 'admin' 또는 'viewer_hold' — 문자 관련 분기에만 사용.
+       · [자동문자] 페이지의 원격 예약 큐(문자예약큐) 조회·수정·취소·원격 수신 토글, '👥 전체 관리사' 카드·[📮 일괄 문자 보내기],
+         '🎓 교육·문의'의 [📮 일괄 문자 보내기], [오늘] 하단 '📮 문자 발송' 막대·[📮 일괄 문자 보내기]가 viewer_hold 에서도 열립니다.
+       · isAdmin_() 는 그대로 'admin' 만 true — 카드체크(setCard)·소급(retroCard)·자동화 ON/OFF·삭제·관리자 전용 앱(통화·문자 조치·결재함·리모컨)은
+         화면·서버 모두 viewer_hold 에서 기존처럼 차단됩니다. 기본 보기전용(viewer)은 문자·예약 큐 모두 계속 차단.
+       · 백엔드 웹앱.gs v86.1 + 문자예약큐.gs v86.1 — markEduSmsSent·smsQueue*(6개)만 admin·viewer_hold 허용 · loadAll allCaregivers 를 viewer_hold 에도 전달. -->
   <!-- v64: 카톡으로 보내기 = 전자서명 앱과 같은 카카오 공유(Kakao.Share) · JavaScript 키는 공개 키(등록 도메인에서만 동작) -->
   <!-- v66 (2026-12-11 이예찬 님 지시): 일반산모(일반·일반연장·일반20일·일반3일)는 종료안내문·보건소 메일 제외 -->
   <!-- v67 (2026-12-12 이예찬 님 확정): [N월근무표]는 실근무 기준 · 바우처 카드체크만 '(카드)'(카드만)·'(소급)'(대타·소급) 표기
@@ -1927,6 +1934,9 @@
        isAdmin_() 는 그대로 'admin' 만 true — 다른 관리자 전용 기능의 viewer_hold 제한은 바꾸지 않습니다. */
     function isViewerHold_() { return ROLE === 'viewer_hold'; }
     function canVtypeNotice_() { return ROLE === 'admin' || ROLE === 'viewer_hold'; }
+    /* v80.11 (2027-01-01 이예찬 님 지시 「열어」): viewer_hold(보기+지급보류)도 문자 발송·일괄 문자·원격 예약 큐를 쓸 수 있습니다.
+       isAdmin_() 는 그대로 'admin' 만 true — 카드체크·소급·자동화 토글 등 다른 관리자 기능은 viewer_hold 에서 계속 차단. */
+    function canSmsRole_() { return ROLE === 'admin' || ROLE === 'viewer_hold'; }
     function setRole_(role) {
       ROLE = (role === 'admin' || role === 'viewer_hold') ? role : 'viewer';   // v79.14: viewer_hold 보존
       try { bnavAdminExtras_(); } catch (eX) {}   // v80.9: 관리자일 때만 4개 앱 iframe·급여명세 서브탭 생성(비관리자는 제거)
@@ -2973,7 +2983,7 @@
     }
     /* [오늘] 목록 최하단 카드 — '📮 문자 발송' 막대(+ v79: '문자 안내 문구' 한 카드). 앱 안에서만 보입니다(관리자). */
     function smsBarHtml_() {
-      if (!hasAppSms_() || !isAdmin_()) return '';
+      if (!hasAppSms_() || !canSmsRole_()) return '';   // v80.11: 관리자 + viewer_hold
       var c = smsCounts_();
       var f = function (k, lbl) {
         return '<button type="button" class="smsfilter' + (SMS_FILTER === k ? ' on' : '') + '" data-smsfilter="' + k + '">' + lbl + '</button>';
@@ -3015,7 +3025,7 @@
     }
     function openSmsSheet_() {
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11: 관리자 + viewer_hold
       SMS_SEL = {};
       SMS_SF = 'all';
       SMS_BUSY = false;
@@ -3815,7 +3825,7 @@
       } else {
         var on = !!st.enabled;
         h += '<div class="mgptog">' +
-          '<button type="button" class="autog' + (on ? ' on' : '') + '" id="rqToggle" aria-label="원격 예약 자동 수신 토글"' + (isAdmin_() ? '' : ' disabled') + '><i></i></button>' +
+          '<button type="button" class="autog' + (on ? ' on' : '') + '" id="rqToggle" aria-label="원격 예약 자동 수신 토글"' + (canSmsRole_() ? '' : ' disabled') + '><i></i></button>' +
           '<span class="mgpstate" id="rqState">' + (on ? '켜짐' : '꺼짐') + '</span>' +
           '<button type="button" class="smsbtn" id="rqSyncBtn"' + (on && !MG.syncing ? '' : ' disabled') + '>' + (MG.syncing ? '확인 중…' : '↻ 지금 동기화') + '</button>' +
         '</div>';
@@ -3826,7 +3836,7 @@
         if (st.device) h += '<div class="mgpmeta">기기: ' + esc(st.device) + '</div>';
         if (st.lastSyncText) h += '<div class="mgpmeta">마지막 확인: ' + esc(st.lastSyncText) + (st.lastResult ? ' · ' + esc(st.lastResult) : '') + '</div>';
         if (st.lastError) h += '<div class="mgperr">' + esc(st.lastError) + '</div>';
-        if (!isAdmin_()) h += '<div class="mgpnote">관리자로 로그인해야 원격 수신 토글·수정·취소를 할 수 있어요.</div>';
+        if (!canSmsRole_()) h += '<div class="mgpnote">관리자로 로그인해야 원격 수신 토글·수정·취소를 할 수 있어요.</div>';
       }
       h += '</div>';
       return h;
@@ -3865,7 +3875,7 @@
         return (b.at || 0) - (a.at || 0);
       });
       var remoteNote = '';
-      if (!isAdmin_()) remoteNote = '<div class="mgpnote">관리자로 로그인하면 원격 예약 큐(문자예약큐)도 볼 수 있어요.</div>';
+      if (!canSmsRole_()) remoteNote = '<div class="mgpnote">관리자로 로그인하면 원격 예약 큐(문자예약큐)도 볼 수 있어요.</div>';
       else if (MG.remote.loading) remoteNote = '<div class="mgpnote" id="mgRemoteNote">원격 예약 큐를 불러오는 중…</div>';
       else if (!MG.remote.ok && MG.remote.error) remoteNote = '<div class="mgpnote warn" id="mgRemoteNote">원격 예약 큐: ' + esc(MG.remote.error) + '</div>';
       box.innerHTML =
@@ -3898,7 +3908,7 @@
       return MG.local;
     }
     function mgFetchRemote_() {
-      if (!isAdmin_() || !PIN) { MG.remote = { ok: false, loading: false, jobs: [], error: '' }; schedPageMaybePaint_(); bpageDone_('sms'); return; }
+      if (!canSmsRole_() || !PIN) { MG.remote = { ok: false, loading: false, jobs: [], error: '' }; schedPageMaybePaint_(); bpageDone_('sms'); return; }   // v80.11
       MG.remote.loading = true;
       callApi({ action: 'smsQueueList', pin: PIN }).then(function (r) {
         if (r && r.ok !== false) {
@@ -3935,7 +3945,7 @@
       if (!it) return;
       if (it.kind === 'local') { schedEditStart_(it.localId); return; }   // 로컬은 원래 발송 시트에서 수정
       if (!mgCanEdit_(it)) { toast('이미 발송되었거나 취소된 예약은 수정할 수 없어요.'); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11
       MG.editing = (MG.editing === key) ? '' : key;
       schedPagePaint_();
       try { var el = document.getElementById('mgEditBox'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }); } catch (e) {}
@@ -3955,7 +3965,7 @@
       return { list: out, bad: bad };
     }
     function mgSaveEdit_(key) {
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11
       var it = mgFindItem_(key);
       if (!it || it.kind !== 'remote') return;
       if (MG.busy) return;
@@ -3993,7 +4003,7 @@
       var it = mgFindItem_(key);
       if (!it) return;
       if (it.kind === 'local') { schedCancelAsk_(it.localId); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11
       if (!mgCanCancel_(it)) { toast('이미 발송되었거나 취소된 예약이에요.'); return; }
       var okc = false;
       try { okc = window.confirm('원격 예약을 취소할까요?\n' + mgWhenText_(it.at) + ' · ' + (Number(it.total) || 0) + '명\n(시트 큐 status=취소 + 폰 알람 취소)'); } catch (e) { okc = false; }
@@ -4016,7 +4026,7 @@
     }
     function mgRemoteToggle_() {
       if (!hasAppRemote_()) { toast('원격 예약 자동 수신은 가온누리 오늘현황 앱 v2.33 이상에서 사용할 수 있어요.'); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11
       var st = mgRemoteState_() || {};
       var next = !st.enabled;
       var res = '';
@@ -4229,7 +4239,7 @@
     }
     function cgShownText_(n) { return '표시 ' + n + '명 / 전체 ' + ((CG_ALL || []).length) + '명'; }
     function cgSectionHtml_() {
-      if (!isAdmin_()) return '';   // v79.6: 관리자 전용 — viewer·viewer_hold 에서는 섹션 자체가 없습니다.
+      if (!canSmsRole_()) return '';   // v80.11: 관리자 + viewer_hold — 기본 viewer 에서는 섹션 자체가 없습니다.
       var list = CG_ALL || [], c = cgCounts_();
       var smsBtn = '<button type="button" class="smsbtn primary" id="cgSmsOpen">📮 일괄 문자 보내기</button>';
       if (!list.length) {
@@ -4396,7 +4406,7 @@
     }
     function openCgSmsSheet_() {
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11: 관리자 + viewer_hold
       CG_BACK_SCHED = (BNAV_ON === 'sms');   // v80.5: 자동문자 탭에서 열었으면 닫을 때 예약 문자 관리 페이지로
       CG_SMS_BUSY = false; SMS_WARN = null;
       SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
@@ -4932,7 +4942,7 @@
       saveCache();   // v30: 세 탭을 이 기기에 저장 (잠그면 지움)
       // v79.2: 관리자면 기타 탭 H열에 아직 못 올린 발송 기록(unsynced edu)을 조용히 재시도
       //        (loadAll 재조회 직후 한 번은 실패 간격을 건너뛰고 바로 재시도)
-      if (isAdmin_() && PIN) {
+      if (canSmsRole_() && PIN) {   // v80.11: 관리자 + viewer_hold
         try { var ef = EDU_SYNC_PENDING_FORCE; EDU_SYNC_PENDING_FORCE = false; eduSyncSchedule_(400, ef); } catch (e4) {}
       }
       if (VIEW.isToday && !data.hasTodayColumn) toast(data.sheetName + '에 오늘 날짜 열이 없습니다.');
@@ -6837,7 +6847,7 @@
         '<button type="button" class="smsfilter' + (EDU_SF === 'all' ? ' on' : '') + '" data-edusf="all">전체</button>' +
         '<button type="button" class="smsfilter' + (EDU_SF === 'unsent' ? ' on' : '') + '" data-edusf="unsent">미발송</button>' +
         '<button type="button" class="smsfilter' + (EDU_SF === 'sent' ? ' on' : '') + '" data-edusf="sent">발송완료</button>' +
-        (hasAppSms_() && isAdmin_() ? '<button type="button" class="smsbtn primary" id="eduSmsOpen">📮 일괄 문자 보내기</button>' : '') +
+        (hasAppSms_() && canSmsRole_() ? '<button type="button" class="smsbtn primary" id="eduSmsOpen">📮 일괄 문자 보내기</button>' : '') +   // v80.11
       '</div>';
       if (parts.length) {
         h += '<div class="edunote">📅 자동 발송일: ' + esc(parts.join(' · ')) +
@@ -6976,7 +6986,7 @@
     }
     function openEduSmsSheet_() {
       if (!hasAppSms_()) { toast('앱에서만 일괄 문자를 보낼 수 있어요.'); return; }
-      if (!isAdmin_()) { toast(VIEWER_MSG); return; }
+      if (!canSmsRole_()) { toast(VIEWER_MSG); return; }   // v80.11: 관리자 + viewer_hold
       EDU_SMS_SEL = {}; EDU_SMS_SF = 'all'; EDU_SMS_BUSY = false; SMS_WARN = null;
       SCHED_BUSY = false; SCHED_EDIT_ID = ''; SCHED_EDIT_PREV = null;   // v79.10: 예약 수정 상태 초기화
       SMS_KIT_UI.edu.lib = false; SMS_KIT_UI.edu.hist = false; SMS_KIT_UI.edu.loaded = '';
@@ -7220,7 +7230,7 @@
       try { if (MODAL && MODAL.kind === 'edusms') eduSmsSheetPaint_(); } catch (e2) {}
     }
     function eduSyncSchedule_(delay, force) {
-      if (!eduSyncHasBridge_() || !isAdmin_() || !PIN) return;
+      if (!eduSyncHasBridge_() || !canSmsRole_() || !PIN) return;   // v80.11: 관리자 + viewer_hold
       if (force) EDU_SYNC_FORCE = true;
       if (EDU_SYNC_TIMER) { clearTimeout(EDU_SYNC_TIMER); EDU_SYNC_TIMER = null; }
       EDU_SYNC_TIMER = setTimeout(function () {
@@ -7243,7 +7253,7 @@
     }
     function eduSyncFlush_(force) {
       if (!eduSyncHasBridge_()) return;              // 앱 밖(일반 브라우저)에서는 할 일 없음
-      if (!PIN || !isAdmin_()) return;               // 관리자만 — 보기전용은 거부 방지 + 로컬 기록 유지
+      if (!PIN || !canSmsRole_()) return;               // v80.11: 관리자·viewer_hold 만 — 기본 보기전용은 거부 방지 + 로컬 기록 유지
       if (EDU_SYNC_BUSY) return;
       var q = eduSyncQueue_();
       if (!q.length) return;
@@ -8797,7 +8807,7 @@
     };
     var BNAV_IFR = { esign: 'pnEsign', payslip: 'pnPayslip', voucherPay: 'pnVoucherPay', callAction: 'pnCallAction', approval: 'pnApproval', remote: 'pnRemote' };
     var BNAV_APP = { esign: 'esign', payslip: 'payslip', voucherPay: 'voucherPay', callAction: 'callAction', approval: 'approval' };   // remote 는 교차 출처 → 인증 전달 없음
-    var APP_VER = 'v80.10';
+    var APP_VER = 'v80.11';
     function bnavSet_(key) {
       BNAV_ON = key || 'home';
       var els = document.querySelectorAll('#bnav .bn'), i;
