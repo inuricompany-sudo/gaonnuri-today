@@ -135,7 +135,7 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 | 프로젝트 | `가온누리 급여명세서 API (v2)` — youjinyena2 소유 (스크립트 ID `10Osw4kYq8PD1z_iyB-tnvwl_wWG94bhWR6LWvKTY765kyD9gA1zeZlRT`) |
 | 배포(exec) | `https://script.google.com/macros/s/AKfycbyVHLMXeJ-z-c5fhfcZAVY3Wlk1SJlMGp13JeLKFtLr1G-UyI-zV02k8zx-xiRcPVWmRQ/exec` |
 | 실행/액세스 | 나(youjinyena2) / 모든 사용자 · 버전 14 (v2.3.0) |
-| 소스 | 이 폴더의 `Code.gs` (배포본과 같은 내용) |
+| 소스 | 비공개 저장소 `inuricompany-sudo/all` 의 `gaonnuri-today/payslip/Code.gs` (2027-01-02부터 공개 저장소에서 제거 · 배포본과 같은 내용) |
 | 비밀값 | 코드에 두지 않고 **스크립트 속성**에 둡니다: `PS_SECRET`(세션 서명키·32바이트 랜덤), `PS_GENERAL_SHA`·`PS_ADMIN_SHA`(비밀번호 SHA-256). Project Settings → 스크립트 속성에서 관리합니다. |
 | 이전 v1 | 탄야깐의 `가온누리 급여명세서 API`(10cw9iQc…, inuricompany 소유)는 그대로 두었습니다. 화면은 v2 주소를 봅니다 |
 
@@ -216,7 +216,7 @@ payslip/?from=today&name=이소원&month=2026-12&start=2026-12-10&end=2026-12-11
 
 ## 코드를 고칠 때
 
-1. `Code.gs`를 고친다 → 이 저장소에 push
+1. `Code.gs`를 고친다 → 비공개 저장소 `inuricompany-sudo/all` 의 `gaonnuri-today/payslip/Code.gs` 에 커밋 (공개 저장소 `gaonnuri-today` 에는 2027-01-02부터 두지 않습니다)
 2. Apps Script 편집기(위 스크립트 ID `/edit`)에서 코드 전체를 바꿔 붙여넣고 저장
 3. `배포 > 배포 관리 > 수정 > 버전: 새 버전 > 배포` (exec 주소는 그대로)
 4. 화면 파일을 고치면 `index.html`의 `?v=` 숫자를 올려 push (캐시 때문)
