@@ -10,10 +10,18 @@
  *   같은 출처(부모 창)가 보낸 gn-embed-auth 를 받아, 오늘앱이 admin 권한일 때만 그 비밀번호로
  *   이 앱 서버(login)를 한 번 시도합니다(코드에 비밀번호 없음 · 서버 판정). 실패하면 조용히 로그인 화면만.
  *   저장된 30일 토큰·수동 로그인·잠금은 그대로입니다.
+ * v14(2027-01-01, 순희님 지시): 이미 완료된 건은 기본(대기) 목록에서 자동으로 숨깁니다.
+ *   완료 판정은 결재큐 상태(완료·승인·발송중·반려·실패·취소)뿐 아니라 실제 전자결재 정보
+ *   (전자서명 앱 완료 done → signed · 발송완료 sent · esignDone)를 함께 봅니다.
+ *   대기 중이지만 전자서명이 끝난 건은 [완료] 탭에서 서명 완료 이력으로 볼 수 있습니다.
+ *   승인·수동 완료·반려 직후에는 응답 즉시 목록에서 사라지게 하고 서버 목록도 다시 받습니다.
+ *   결재 API 의 signed 가 비어 있는 전자서명 대기 건은 전자서명 앱 get 을 토큰으로 경량 조회해
+ *   실제 status=완료 면 signed 를 채워 숨깁니다(읽기 전용 · 링크 토큰이 바뀐 건 보완).
  */
 var API = 'https://script.google.com/macros/s/AKfycbx63Tv3Qx46mKS5yvETEIb1zbVC_qcPVsAbh2IMHXL-bynjcsJKZD-LjBxw41Ly3MX2jg/exec';
 var KEY_AUTH = 'gaon_approval_auth_v1';
 var KEY_CACHE = 'gaon_approval_cache_v1';
+var ESIGN_API = 'https://script.google.com/macros/s/AKfycbxNkgjaS8ERq4ZYywNroxxsROdofkLe6HEzxQDRnFSraBJGu0yKoXAEE5zc0ZpcI5G8/exec';
 
 /* v13: 오늘앱 내장(?embed=1) 자동 로그인 상태 */
 var EMBED = /[?&]embed=1(&|$)/.test(location.search);
@@ -26,6 +34,8 @@ var state = {
   counts: { 대기: 0, 완료: 0, 전체: 0 },
   tab: 'wait',
   busy: false,
+  reloadQueued: false,
+  lastTime: '',
   detail: null
 };
 
@@ -220,36 +230,61 @@ function applyData(r, quiet) {
   state.items = r.items || [];
   state.settings = r.settings || {};
   state.counts = r.counts || { 대기: 0, 완료: 0, 전체: state.items.length };
-  $('cWait').textContent = (state.counts['대기'] || 0) + (state.counts['예정'] || 0);
-  $('cDone').textContent = state.counts['완료'] || 0;
-  $('cAll').textContent = state.counts['전체'] || state.items.length;
+  state.lastTime = r.time || '';
   $('topTime').textContent = (quiet ? '' : '기준 ') + (r.time || '');
   renderSettings();
+  renderCounts();
   renderList();
   renderBulkBar();
+  refreshEsignDone_();
+}
+
+/* v14: 배지 숫자는 서버 합계가 아니라 실제 보이는 목록(대기=completed 제외, 완료=완료 이력) 기준 */
+function renderCounts() {
+  var w = 0, d = 0;
+  state.items.forEach(function (it) {
+    if (inTab(it, 'wait')) w++;
+    if (inTab(it, 'done')) d++;
+  });
+  $('cWait').textContent = w;
+  $('cDone').textContent = d;
+  $('cAll').textContent = state.items.length;
   var br = bridge();
   if (br && br.onPendingCount) {
-    try { br.onPendingCount(String(state.counts['대기'] || 0)); } catch (e) { }
+    try { br.onPendingCount(String(w)); } catch (e) { }
   }
+}
+
+function saveCache_() {
+  try {
+    localStorage.setItem(KEY_CACHE, JSON.stringify({ items: state.items, settings: state.settings, counts: state.counts, time: state.lastTime || '' }));
+  } catch (e) { }
+}
+
+function drainReload_() {
+  if (state.reloadQueued) { state.reloadQueued = false; load(false); }
 }
 
 function load(showToast) {
   if (!state.auth) { showLogin(); return; }
-  if (state.busy) return;
+  if (state.busy) { state.reloadQueued = true; return; }
   state.busy = true;
   api({ action: 'list', session: state.auth.session }).then(function (r) {
     state.busy = false;
     if (!r.ok) {
       if (r.error === 'unauthorized') { clearAuth(); state.auth = null; showLogin('다시 열어 주세요. (30일이 지났거나 서버가 바뀌었습니다)'); return; }
       toast('불러오지 못했습니다: ' + (r.message || r.error || ''));
+      drainReload_();
       return;
     }
     applyData(r);
-    try { localStorage.setItem(KEY_CACHE, JSON.stringify({ items: r.items, settings: r.settings, counts: r.counts, time: r.time })); } catch (e) { }
+    saveCache_();
     if (showToast) toast('최신 상태입니다');
+    drainReload_();
   }).catch(function (e) {
     state.busy = false;
     toast(String(e.message || e));
+    drainReload_();
   });
 }
 
@@ -294,16 +329,109 @@ function toggleSetting(code, btn) {
 }
 
 function statusChip(s) {
-  var cls = s === '대기' ? 'wait' : (s === '예정' ? 'plan' : ((s === '완료' || s === '승인') ? 'done' : ((s === '반려' || s === '실패' || s === '취소') ? 'no' : '')));
+  var cls = s === '대기' ? 'wait' : (s === '예정' ? 'plan' : ((s === '완료' || s === '승인' || s === '발송중' || s === '서명완료' || s === '발송완료') ? 'done' : ((s === '반려' || s === '실패' || s === '취소') ? 'no' : '')));
   return '<span class="chip ' + cls + '">' + esc(s) + '</span>';
 }
 
+/* v14: 완료 판정 — 결재큐 상태 + 실제 전자결재 정보(전자서명 완료 signed/esignDone, 발송 sent) */
+var CLOSED_STATUS = { '완료': 1, '승인': 1, '발송중': 1, '반려': 1, '실패': 1, '취소': 1 };
+function isCompleted(it) {
+  if (!it) return false;
+  if (CLOSED_STATUS[it.status]) return true;
+  return !!(it.signed || it.sent || it.esignDone);
+}
+function isDoneItem(it) {
+  if (!it) return false;
+  if (it.status === '완료' || it.status === '승인' || it.status === '발송중') return true;
+  return (it.status === '대기' || it.status === '예정') && !!(it.signed || it.sent || it.esignDone);
+}
+function displayStatus(it) {
+  if ((it.status === '대기' || it.status === '예정') && (it.signed || it.esignDone)) return '서명완료';
+  if ((it.status === '대기' || it.status === '예정') && it.sent) return '발송완료';
+  return it.status;
+}
+function inTab(it, t) {
+  if (t === 'wait') return (it.status === '대기' || it.status === '예정') && !isCompleted(it);
+  if (t === 'done') return isDoneItem(it);
+  return true;
+}
 function filtered() {
-  var t = state.tab;
-  return state.items.filter(function (it) {
-    if (t === 'wait') return it.status === '대기' || it.status === '예정';
-    if (t === 'done') return it.status === '완료' || it.status === '승인' || it.status === '발송중';
-    return true;
+  return state.items.filter(function (it) { return inTab(it, state.tab); });
+}
+
+/* ---------------- v14: 전자서명 앱 실제 완료 여부 경량 확인 ----------------
+   · 결재 API 의 signed 는 전자서명 앱 완료(done) 시각이지만, 결재큐 링크 토큰이 바뀐 건은 비어 있을 수 있다.
+   · 기본(대기) 목록에 남은 전자서명 대기 건만, 항목의 링크·본문에 있는 토큰으로 전자서명 앱 get 을
+     병렬 조회해 실제 status=완료 · done 이면 signed 로 채워 기본 목록에서 자동으로 숨긴다(읽기 전용). */
+var ESIGN_TTL = 2 * 60 * 1000;
+var esignCache = {};      // token -> { at, res }
+var esignInflight = {};   // token -> Promise
+function esignTokens_(it) {
+  var s = [it.link, it.preview, it.body].join(' ');
+  var found = s.match(/[?&]t=([0-9a-f]{12,})/g) || [];
+  var out = [], seen = {};
+  found.forEach(function (x) {
+    var t = String(x).replace(/^[?&]t=/, '');
+    if (!seen[t]) { seen[t] = 1; out.push(t); }
+  });
+  return out;
+}
+function esignGet_(token) {
+  var c = esignCache[token];
+  if (c && (Date.now() - c.at) < ESIGN_TTL) return Promise.resolve(c.res);
+  if (esignInflight[token]) return esignInflight[token];
+  var p = fetch(ESIGN_API, {
+    method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ action: 'get', token: token }), redirect: 'follow'
+  }).then(function (r) { return r.text(); }).then(function (t) {
+    var j = null; try { j = JSON.parse(t); } catch (e) { }
+    var c0 = (j && j.contract) || {};
+    var res = { ok: !!(j && j.ok), status: c0.status || '', done: c0.done || '', name: c0.name || '', type: c0.type || '' };
+    esignCache[token] = { at: Date.now(), res: res };
+    delete esignInflight[token];
+    return res;
+  }).catch(function () {
+    delete esignInflight[token];
+    return { ok: false, status: '', done: '', name: '', type: '' };
+  });
+  esignInflight[token] = p;
+  return p;
+}
+function refreshEsignDone_() {
+  var targets = state.items.filter(function (it) {
+    if (it.type !== 'contract' && it.type !== 'closing_notice') return false;
+    if (it.status !== '대기' && it.status !== '예정') return false;
+    if (isCompleted(it)) return false;
+    return esignTokens_(it).length > 0;
+  });
+  if (!targets.length) return;
+  var jobs = [];
+  targets.forEach(function (it) {
+    esignTokens_(it).forEach(function (tok) { jobs.push(esignGet_(tok)); });
+  });
+  if (!jobs.length) return;
+  Promise.all(jobs).then(function () {
+    var changed = false;
+    targets.forEach(function (it) {
+      if (!state.items.some(function (x) { return x.id === it.id; })) return;
+      if (isCompleted(it)) return;
+      var toks = esignTokens_(it);
+      for (var i = 0; i < toks.length; i++) {
+        var c = esignCache[toks[i]] && esignCache[toks[i]].res;
+        if (c && c.ok && c.status === '완료' && (!c.name || !it.target || c.name === it.target)) {
+          it.signed = c.done || it.signed || '';
+          it.esignDone = true;
+          changed = true;
+          break;
+        }
+      }
+    });
+    if (changed) {
+      renderCounts();
+      renderList();
+      renderBulkBar();
+      saveCache_();
+    }
   });
 }
 
@@ -334,7 +462,7 @@ function renderList() {
         : '→ 발송지 아직 없음(준비 전)') + '</div>';
     }
     card.innerHTML =
-      '<div class="card-top">' + statusChip(it.status) +
+      '<div class="card-top">' + statusChip(displayStatus(it)) +
       '<span class="chip">' + esc(it.typeName || it.type) + '</span>' +
       '<span class="card-when">' + esc(shortTime(it.created)) + '</span></div>' +
       '<div class="card-target">' + esc(it.target || '(대상자 없음)') + '</div>' +
@@ -342,7 +470,8 @@ function renderList() {
       toLine +
       (sum ? '<div class="card-sum">' + esc(sum) + '</div>' : '') +
       dtLine(it);
-    if (it.status === '예정') {
+    var pendingNow = (it.status === '대기' || it.status === '예정') && !isCompleted(it);
+    if (it.status === '예정' && pendingNow) {
       var note = document.createElement('div');
       note.className = 'plan-note';
       note.textContent = cardReady(it)
@@ -350,8 +479,8 @@ function renderList() {
         : '준비 대기 중 — 실제 준비(영수증 PDF)가 끝나면 내용이 채워지고 승인할 수 있어요.';
       card.appendChild(note);
     }
-    var canApprove = it.status === '대기' || (it.status === '예정' && cardReady(it));
-    if (it.status === '대기' || it.status === '예정') {
+    var canApprove = pendingNow && (it.status === '대기' || cardReady(it));
+    if (pendingNow) {
       var acts = document.createElement('div');
       acts.className = 'card-acts';
       acts.innerHTML = '<button class="soft" data-act="preview">발송문서 미리보기</button>' + (it.status === '예정'
@@ -364,7 +493,7 @@ function renderList() {
       acts.querySelector('[data-act="manual"]').addEventListener('click', function (e) { e.stopPropagation(); doManual(it); });
       acts.querySelector('[data-act="reject"]').addEventListener('click', function (e) { e.stopPropagation(); doReject(it); });
     }
-    if (!(it.status === '대기' || it.status === '예정')) {
+    if (!pendingNow) {
       var pvActs = document.createElement('div');
       pvActs.className = 'card-acts';
       pvActs.innerHTML = '<button class="soft" data-act="preview">발송문서 미리보기</button>';
@@ -378,7 +507,7 @@ function renderList() {
 
 /* 완료 건의 발송일시·서명일시 — 처리한 때와 서명한 때를 카드에 함께 적는다 */
 function dtLine(it) {
-  if (!(it.status === '완료' || it.status === '승인' || it.status === '발송중')) return '';
+  if (!isDoneItem(it)) return '';
   var isDoc = (it.type === 'closing_notice' || it.type === 'contract');
   var sent = it.sent || it.handled || '';
   var parts = [];
@@ -403,7 +532,7 @@ function openModal(it) {
   state.detail = it;
   $('mType').textContent = it.typeName || it.type || '';
   $('mTarget').textContent = it.target || '(대상자 없음)';
-  $('mStatus').innerHTML = statusChip(it.status);
+  $('mStatus').innerHTML = statusChip(displayStatus(it));
   $('mToDt').textContent = it.type === 'health_mail' ? '받는 곳' : (it.type === 'closing_notice' || it.type === 'contract' ? '연락처' : '수신자');
   $('mTo').textContent = (it.to || '—') + (it.branchName ? '  (' + it.branchName + ')' : '');
   var isMail = it.type === 'health_mail';
@@ -418,7 +547,7 @@ function openModal(it) {
   $('mCopyBox').classList.toggle('hidden', !(isMail && it.copyBody));
   $('mCopyBody').textContent = it.copyBody || '';
 
-  var doneish = (it.status === '완료' || it.status === '승인' || it.status === '발송중');
+  var doneish = isDoneItem(it);
   var isDoc = (it.type === 'closing_notice' || it.type === 'contract');
   var showSent = doneish && !!(it.sent || it.handled);
   $('mSentDt').classList.toggle('hidden', !showSent);
@@ -435,9 +564,9 @@ function openModal(it) {
   renderFiles(it);
   hidePreview();
 
-  var pending = it.status === '대기' || (it.status === '예정' && cardReady(it));
+  var pending = (it.status === '대기' || (it.status === '예정' && cardReady(it))) && !isCompleted(it);
   $('btnApprove').classList.toggle('hidden', !pending);
-  $('btnReject').classList.toggle('hidden', !(pending || it.status === '예정'));
+  $('btnReject').classList.toggle('hidden', !(pending || (it.status === '예정' && !isCompleted(it))));
   $('btnReject').textContent = it.status === '예정' ? '예정 취소' : '반려';
   $('modal').classList.remove('hidden');
 }
@@ -571,10 +700,11 @@ function autoOn(code) {
 function bulkEsignTargets(items) {
   var doneKeys = {}, seen = {}, out = [], excluded = [];
   (items || []).forEach(function (it) {
-    if (it.status === '완료' || it.status === '승인' || it.status === '발송중') doneKeys[docKeyOf(it)] = 1;
+    if (isDoneItem(it)) doneKeys[docKeyOf(it)] = 1;
   });
   (items || []).forEach(function (it) {
     if (it.status !== '대기') return;
+    if (isCompleted(it)) return;       // v14: 전자서명 완료(signed)·발송완료 건은 일괄 발송 대상에서 제외
     if (it.type !== 'closing_notice' && it.type !== 'contract') return;
     var k = docKeyOf(it);
     if (doneKeys[k]) { excluded.push({ it: it, why: '이미 발송·완료된 같은 대상' }); return; }
@@ -665,6 +795,36 @@ function renderBulkBar() {
 }
 
 /* ---------------- 승인 / 반려 ---------------- */
+function nowStr_() {
+  var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function findItem_(id) {
+  for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return { i: i, it: state.items[i] };
+  return null;
+}
+function afterLocalChange_(cur) {
+  if (state.detail && cur && state.detail.id === cur.id) state.detail = cur;
+  renderCounts();
+  renderList();
+  renderBulkBar();
+  saveCache_();
+}
+function applyLocalStatus_(it, status, patch) {
+  var f = findItem_(it && it.id);
+  var cur = f ? f.it : it;
+  if (!cur) return;
+  if (status) cur.status = status;
+  if (patch) for (var k in patch) if (Object.prototype.hasOwnProperty.call(patch, k)) cur[k] = patch[k];
+  afterLocalChange_(cur);
+}
+function applyLocalItem_(oldIt, newIt) {
+  if (!newIt || !newIt.id) return false;
+  var f = findItem_(newIt.id);
+  if (f) state.items[f.i] = newIt; else state.items.unshift(newIt);
+  afterLocalChange_(newIt);
+  return true;
+}
 function doApprove(it) {
   if (it.status === '예정' && !cardReady(it)) { toast('아직 준비 전인 예정 건입니다. 준비가 끝나면 승인할 수 있어요.'); return; }
   var msg;
@@ -708,6 +868,10 @@ function doApprove(it) {
     } else {
       toast('승인했습니다.');
     }
+    /* v14: 서버 목록을 기다리지 않고 응답 즉시 기본 목록에서 사라지게 한다 */
+    if (!(r.item && r.item.id && r.item.status && applyLocalItem_(it, r.item))) {
+      applyLocalStatus_(it, it.type === 'health_mail' ? '완료' : '승인', { handled: nowStr_() });
+    }
     closeModal();
     load(false);
   }).catch(function (e) {
@@ -736,6 +900,9 @@ function doManual(it) {
       load(false);
       return;
     }
+    if (!(r.item && r.item.id && r.item.status && applyLocalItem_(it, r.item))) {
+      applyLocalStatus_(it, '완료', { handled: nowStr_() });
+    }
     toast('수동 완료로 기록했습니다.');
     closeModal();
     load(false);
@@ -749,6 +916,9 @@ function doReject(it) {
   if (reason === null) return;
   api({ action: 'reject', session: state.auth.session, id: it.id, reason: reason }).then(function (r) {
     if (!r.ok) { toast((planned ? '취소하지 못했습니다: ' : '반려하지 못했습니다: ') + (r.memo || r.error || '')); return; }
+    if (!(r.item && r.item.id && r.item.status && applyLocalItem_(it, r.item))) {
+      applyLocalStatus_(it, planned ? '취소' : '반려', { handled: nowStr_() });
+    }
     toast(planned ? '예정을 취소했습니다.' : '반려했습니다.');
     closeModal();
     load(false);
